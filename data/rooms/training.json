@@ -2,17 +2,47 @@
   "meta": { "id": "training", "name": "[Paul]", "author": "[Paul]" },
   "shell": [
     { "id": "floor", "pos": [0, -0.1, 0], "size": [14, 0.2, 10], "material": "floor-concrete" },
-    { "id": "ceiling", "pos": [0, 3.6, 0], "size": [14, 0.2, 10], "material": "ceiling" },
-    { "id": "wall-n", "pos": [0, 1.75, -5.1], "size": [14.4, 3.5, 0.2], "material": "wall-white" },
-    { "id": "wall-s", "pos": [0, 1.75, 5.1], "size": [14.4, 3.5, 0.2], "material": "wall-white" },
-    { "id": "wall-w", "pos": [-7.1, 1.75, 0], "size": [0.2, 3.5, 10], "material": "wall-white" },
-    { "id": "wall-e", "pos": [7.1, 1.75, 0], "size": [0.2, 3.5, 10], "material": "wall-white" },
-    { "id": "bench-a", "pos": [-3, 0.45, -3.8], "size": [2.4, 0.9, 0.9], "material": "bench-top" },
-    { "id": "bench-b", "pos": [3, 0.45, -3.8], "size": [2.4, 0.9, 0.9], "material": "bench-top" }
+    { "id": "ceiling", "pos": [0, 3.5, 0], "size": [14, 0.2, 10], "material": "ceiling" },
+    { "id": "wall-n", "pos": [0, 1.7, -5.1], "size": [14.4, 3.6, 0.2], "material": "wall-white" },
+    { "id": "wall-s", "pos": [0, 1.7, 5.1], "size": [14.4, 3.6, 0.2], "material": "wall-white" },
+    { "id": "wall-w", "pos": [-7.1, 1.7, 0], "size": [0.2, 3.6, 10], "material": "wall-white" },
+    { "id": "wall-e", "pos": [7.1, 1.7, 0], "size": [0.2, 3.6, 10], "material": "wall-white" }
   ],
+  "prims": [
+    { "id": "wall-stripe-n", "shape": "box", "pos": [0, 1.5, -4.96], "size": [13.9, 0.7, 0.08], "colour": "#2f7fd1", "behaviour": "decor" },
+    { "id": "wall-stripe-s", "shape": "box", "pos": [0, 1.5, 4.96], "size": [13.9, 0.7, 0.08], "colour": "#2f7fd1", "behaviour": "decor" },
+    { "id": "bench-a-top", "shape": "box", "pos": [-3, 0.88, -3.8], "size": [2.4, 0.08, 0.9], "colour": "#3c4148", "behaviour": "solid", "surface": "laminate" },
+    { "id": "bench-a-leg1", "shape": "box", "pos": [-4.1, 0.42, -4.05], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-a-leg2", "shape": "box", "pos": [-1.9, 0.42, -4.05], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-a-leg3", "shape": "box", "pos": [-4.1, 0.42, -3.55], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-a-leg4", "shape": "box", "pos": [-1.9, 0.42, -3.55], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-a-shelf", "shape": "box", "pos": [-3, 0.25, -3.8], "size": [2.3, 0.05, 0.8], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-b-top", "shape": "box", "pos": [3, 0.88, -3.8], "size": [2.4, 0.08, 0.9], "colour": "#3c4148", "behaviour": "solid", "surface": "laminate" },
+    { "id": "bench-b-leg1", "shape": "box", "pos": [1.9, 0.42, -4.05], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-b-leg2", "shape": "box", "pos": [4.1, 0.42, -4.05], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-b-leg3", "shape": "box", "pos": [1.9, 0.42, -3.55], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-b-leg4", "shape": "box", "pos": [4.1, 0.42, -3.55], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-b-shelf", "shape": "box", "pos": [3, 0.25, -3.8], "size": [2.3, 0.05, 0.8], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" }
+  ],
+  "voxels": {
+    "size": 0.1,
+    "origin": [5.2, 0, -4.5],
+    "fills": [
+      { "min": [0, 0, 0], "max": [10, 4, 6], "material": "safety-yellow" }
+    ]
+  },
+  "lights": [
+    { "id": "ceiling-a", "kind": "rect", "pos": [-3, 3.38, -1], "rot": [0, 0, 0], "colour": "#ffffff", "intensity": 6, "range": 6, "rectSize": [2.2, 1.2] },
+    { "id": "ceiling-b", "kind": "rect", "pos": [3, 3.38, -1], "rot": [0, 0, 0], "colour": "#ffffff", "intensity": 6, "range": 6, "rectSize": [2.2, 1.2] },
+    { "id": "warm-fill", "kind": "point", "pos": [0, 2.6, 2.5], "colour": "#fff2dd", "intensity": 14, "range": 9 }
+  ],
+  "lighting": { "ambient": "#dfe6ee", "ambientIntensity": 0.55, "background": "#dfe5ec" },
   "playerStart": { "pos": [0, 0, 3.5], "yaw": 0 },
   "benches": [
-    { "id": "tensile-1", "kind": "tensile", "pos": [-3, 0.9, -3.8], "facing": 0, "reach": 1.8 },
-    { "id": "press-1", "kind": "press", "pos": [3, 0.9, -3.8], "facing": 0, "reach": 1.8 }
+    { "id": "tensile-1", "kind": "tensile", "pos": [-3, 0.92, -3.8], "facing": 0, "reach": 1.8 },
+    { "id": "press-1", "kind": "press", "pos": [3, 0.92, -3.8], "facing": 0, "reach": 1.8 }
+  ],
+  "doors": [
+    { "id": "storage-door", "pos": [7.0, 1.0, 1.5], "size": [0.2, 2.0, 1.4], "requires": ["material-properties"] }
   ]
 }

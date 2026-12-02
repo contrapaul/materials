@@ -54,3 +54,61 @@ export function mean(values: readonly number[]): number {
   for (const v of values) s += v;
   return s / values.length;
 }
+
+// P4 heat rigs: temperature colour, thermal camera, puddle placement.
+
+export interface HeatStop { t: number; colour: string | null }
+
+/** Temperature colour: below the first stop, the base material colour;
+ *  then a linear blend toward the glow colours. Stops must be sorted by t
+ *  and the first colour may be null (meaning: keep the base). */
+export function temperatureColourRgb(
+  base: [number, number, number],
+  tempC: number,
+  stops: readonly HeatStop[],
+): [number, number, number] {
+  if (stops.length === 0) return base;
+  if (tempC <= stops[0]!.t) return base;
+  for (let i = 1; i < stops.length; i++) {
+    const s = stops[i]!;
+    if (tempC <= s.t) {
+      const p = stops[i - 1]!;
+      const pRgb = p.colour === null ? base : hexToRgb(p.colour);
+      const sRgb = s.colour === null ? base : hexToRgb(s.colour);
+      const f = s.t === p.t ? 1 : (tempC - p.t) / (s.t - p.t);
+      return [
+        pRgb[0] + (sRgb[0] - pRgb[0]) * f,
+        pRgb[1] + (sRgb[1] - pRgb[1]) * f,
+        pRgb[2] + (sRgb[2] - pRgb[2]) * f,
+      ];
+    }
+  }
+  const last = stops[stops.length - 1]!;
+  return last.colour === null ? base : hexToRgb(last.colour);
+}
+
+/** Thermal camera: 0 at the cold end, 1 at the hot end, mapped to a blue -> red ramp. */
+export function thermalColourRgb(
+  t: number,
+  coldT: number,
+  hotT: number,
+  coldHex: string,
+  hotHex: string,
+): [number, number, number] {
+  const span = hotT - coldT;
+  let f = span > 0 ? (t - coldT) / span : 0;
+  f = Math.max(0, Math.min(1, f));
+  const cold = hexToRgb(coldHex);
+  const hot = hexToRgb(hotHex);
+  return [cold[0] + (hot[0] - cold[0]) * f, cold[1] + (hot[1] - cold[1]) * f, cold[2] + (hot[2] - cold[2]) * f];
+}
+
+/** Melted node: dropped to the hearth (y = 0) and spread outward from the
+ *  block's centre by the given factor. x and z keep their cell offsets. */
+export function puddlePosition(
+  x: number, _y: number, z: number,
+  centreX: number, centreZ: number,
+  spread: number,
+): [number, number, number] {
+  return [centreX + (x - centreX) * spread, 0, centreZ + (z - centreZ) * spread];
+}

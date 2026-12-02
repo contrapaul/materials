@@ -172,3 +172,209 @@ export function createScaleMachine(opts: {
     dispose() { pieces.forEach((p) => p.geometry.dispose()); },
   };
 }
+
+// P4 heat rigs: furnace, expansion, hotplate, multimeter. All built from
+// three.js primitives; plain materials. Units are lattice units.
+
+const steelThin = new THREE.MeshStandardMaterial({ color: "#5c636b", roughness: 0.55, metalness: 0.5 });
+const darkPlate = new THREE.MeshStandardMaterial({ color: "#1d2024", roughness: 0.8 });
+const blueBath = new THREE.MeshStandardMaterial({ color: "#3f7fd0", transparent: true, opacity: 0.45, roughness: 0.2 });
+const insulator = new THREE.MeshStandardMaterial({ color: "#e8e2d2", roughness: 0.9 });
+
+function matBox(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+}
+
+function disc(r: number, h: number, mat: THREE.Material): THREE.Mesh {
+  return new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), mat);
+}
+
+/** Furnace: box body with an open door (hinged at one side), a hearth plate
+ *  the block sits on, and inner walls that glow with the block's surface
+ *  temperature (the experiment does not expose its furnace air temperature). */
+export function createFurnaceMachine(opts: { size: number }): {
+  group: THREE.Group;
+  hearthTop: number;
+  glowMaterial: THREE.MeshStandardMaterial;
+  dispose(): void;
+} {
+  const { size } = opts;
+  const cz = (size - 1) / 2;
+  const group = new THREE.Group();
+  const pieces: THREE.Mesh[] = [];
+  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+    m.position.set(x, y, z);
+    group.add(m);
+    pieces.push(m);
+  };
+  const wall = 0.55;
+  const base = size + 1.4;
+  // base slab, back wall, side walls, top slab; front open with door
+  add(matBox(base, 0.3, base, darkPlate), size / 2, 0.15, cz); // base
+  const bodyH = size + 1.1;
+  add(matBox(base, bodyH, wall, steelThin), size / 2, 0.3 + bodyH / 2, -wall / 2); // back
+  add(matBox(wall, bodyH, base, steelThin), -wall / 2, 0.3 + bodyH / 2, cz); // left
+  add(matBox(wall, bodyH, base, steelThin), size + 0.5 + wall / 2, 0.3 + bodyH / 2, cz); // right
+  add(matBox(base, wall, base, steelThin), size / 2, 0.3 + bodyH + wall / 2, cz); // top
+  // inner glow plates just inside the back and sides
+  const glowMaterial = new THREE.MeshStandardMaterial({ color: "#241d18", emissive: "#000000", emissiveIntensity: 1, roughness: 0.9 });
+  add(matBox(size + 0.6, bodyH - 0.4, 0.05, glowMaterial), size / 2, 0.3 + bodyH / 2, -wall + 0.03); // back glow
+  add(matBox(0.05, bodyH - 0.4, size + 0.6, glowMaterial), 0.05, 0.3 + bodyH / 2, cz); // left glow
+  add(matBox(0.05, bodyH - 0.4, size + 0.6, glowMaterial), size + 0.45, 0.3 + bodyH / 2, cz); // right glow
+  // hearth plate; black iron
+  add(matBox(size + 0.5, 0.14, size + 0.5, darkPlate), size / 2, 0.37, cz);
+  // door standing open, hinged at the left edge
+  const door = matBox(0.05, size + 0.6, size + 1.0, steelThin);
+  door.position.set(-0.55, 0.3 + (size + 0.6) / 2, cz);
+  door.rotation.y = -1.9;
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(-0.28, 0, cz - (size + 1.0) / 2);
+  doorPivot.add(door);
+  door.position.set(0, 0.3 + (size + 0.6) / 2, (size + 1.0) / 2);
+  group.add(doorPivot);
+  pieces.push(door);
+  return {
+    group,
+    hearthTop: 0.44,
+    glowMaterial,
+    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+  };
+}
+
+/** Expansion: a shallow translucent bath with the bar lying in it on two
+ *  rollers, and a dial gauge at one end whose needle follows the bar's
+ *  growth in mm (times the exaggeration control). */
+export function createExpansionMachine(opts: { length: number; width: number }): {
+  group: THREE.Group;
+  needle: THREE.Mesh;
+  dispose(): void;
+} {
+  const { length, width } = opts;
+  const cz = (width - 1) / 2;
+  const group = new THREE.Group();
+  const pieces: THREE.Mesh[] = [];
+  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+    m.position.set(x, y, z);
+    group.add(m);
+    pieces.push(m);
+  };
+  add(matBox(length + 3.5, 0.12, width + 2.6, steelThin), length / 2, 0.06, cz); // base
+  // bath: shallow translucent box
+  const bathD = width + 1.8;
+  const bath = matBox(length + 1.4, 0.65, bathD, blueBath);
+  add(bath, length / 2, 0.46, cz);
+  // two rollers (short cylinders) under the bar
+  for (const rx of [length * 0.22, length * 0.78]) {
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, width + 1.2, 12), steelThin);
+    roller.rotation.x = Math.PI / 2;
+    add(roller, rx, 0.72, cz);
+  }
+  // dial gauge at one end (x = length + 1.4), upright facing the operator
+  const dialX = length + 1.5;
+  add(matBox(0.35, 1.6, 0.35, darkPlate), dialX, 0.9, cz); // post
+  const dial = disc(0.75, 0.28, darkPlate);
+  dial.rotation.x = Math.PI / 2;
+  add(dial, dialX, 2.0, cz);
+  const face = disc(0.62, 0.02, new THREE.MeshStandardMaterial({ color: "#f2efe6", roughness: 0.7 }));
+  face.rotation.x = Math.PI / 2;
+  add(face, dialX, 2.0, cz + 0.15);
+  const needleGeo = new THREE.BoxGeometry(0.08, 0.5, 0.05);
+  const needle = new THREE.Mesh(needleGeo, new THREE.MeshStandardMaterial({ color: "#c42b1c" }));
+  needle.position.set(dialX, 2.0, cz + 0.19);
+  needle.geometry.translate(0, 0.25, 0);
+  group.add(needle);
+  pieces.push(needle);
+  return {
+    group,
+    needle,
+    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+  };
+}
+
+/** Hotplate: a dark disc on a box under the bar, a cooling cap on top, and
+ *  three thermometer clips at a quarter, half and three quarter height. */
+export function createHotplateMachine(opts: { width: number; height: number }): {
+  group: THREE.Group;
+  dispose(): void;
+} {
+  const { width, height } = opts;
+  const cz = (width - 1) / 2;
+  const group = new THREE.Group();
+  const pieces: THREE.Mesh[] = [];
+  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+    m.position.set(x, y, z);
+    group.add(m);
+    pieces.push(m);
+  };
+  const base = matBox(width + 2.2, 0.4, width + 2.2, steelThin);
+  add(base, width / 2, 0.2, cz);
+  const plate = disc(width * 0.62 + 0.5, 0.22, darkPlate);
+  add(plate, width / 2, 0.51, cz);
+  // cooling cap on top (water filled, drawn as a shallow box)
+  const capH = 0.9;
+  const cap = matBox(width + 0.9, capH, width + 0.9, new THREE.MeshStandardMaterial({ color: "#6f9bd0", roughness: 0.3, transparent: true, opacity: 0.85 }));
+  add(cap, width / 2, height + 0.55 + capH / 2, cz);
+  // three thermometer clips
+  for (const f of [0.25, 0.5, 0.75]) {
+    const y = 0.61 + (height - 0.6) * f;
+    const clip = matBox(width + 0.35, 0.16, 0.16, darkPlate);
+    add(clip, width / 2, y, -0.72);
+    const stem = matBox(0.1, 0.5, 0.1, steelThin);
+    add(stem, width / 2, y + 0.17, -0.82);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: "#e33b2b" }));
+    add(bulb, width / 2, y + 0.42, -0.82);
+  }
+  return {
+    group,
+    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+  };
+}
+
+/** Multimeter: the bar lying on two insulating blocks, a probe at each end
+ *  face, its leads running to a meter box with a screen. No moving parts. */
+export function createMultimeterMachine(opts: { length: number; width: number }): {
+  group: THREE.Group;
+  dispose(): void;
+} {
+  const { length, width } = opts;
+  const cz = (width - 1) / 2;
+  const group = new THREE.Group();
+  const pieces: THREE.Mesh[] = [];
+  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+    m.position.set(x, y, z);
+    group.add(m);
+    pieces.push(m);
+  };
+  add(matBox(length + 2.2, 0.16, width + 2.2, steelThin), length / 2, 0.08, cz); // base
+  // two insulating blocks
+  for (const bx of [length * 0.28, length * 0.72]) {
+    add(matBox(0.8, 0.7, width + 0.7, insulator), bx, 0.51, cz);
+  }
+  // probes at the two end faces
+  for (const px of [-0.25, length + 0.5]) {
+    const probe = matBox(0.22, 1.4, width + 0.5, darkPlate);
+    add(probe, px + 0.11, 1.16, cz);
+  }
+  // meter box with a screen, beside the bar
+  const meterX = length + 2.3;
+  add(matBox(1.35, 1.35, 0.55, darkPlate), meterX, 1.15, cz); // housing
+  const screen = boxScreen(1.05, 0.62);
+  add(screen, meterX, 1.32, cz + 0.29);
+  // leads from each probe down to the meter
+  for (const px of [0.0, length + 0.5]) {
+    const lead = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, Math.abs(meterX - px) + 1.2, 8),
+      new THREE.MeshStandardMaterial({ color: "#c42b1c" }),
+    );
+    lead.rotation.z = Math.PI / 2;
+    add(lead, (px + meterX) / 2, 0.42, cz + (0.55 + (px < length / 2 ? 0 : 0)));
+  }
+  return {
+    group,
+    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+  };
+}
+
+function boxScreen(w: number, h: number): THREE.Mesh {
+  return new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), new THREE.MeshStandardMaterial({ color: "#9fe8a0", emissive: "#3d7a3d", emissiveIntensity: 0.6 }));
+}

@@ -12,5 +12,26 @@
     "multimeter": 0.3
   },
   "hotColour": "#ff5a1f",
-  "brokenScale": 0.35
+  "brokenScale": 0.35,
+  "heatStops": [
+    {
+      "t": 400,
+      "colour": null
+    },
+    {
+      "t": 500,
+      "colour": "#7a1e12"
+    },
+    {
+      "t": 900,
+      "colour": "#ff7a1f"
+    },
+    {
+      "t": 1300,
+      "colour": "#fff3c4"
+    }
+  ],
+  "thermalColdColour": "#1630a8",
+  "thermalHotColour": "#ff2a1a",
+  "puddleSpread": 1.5
 }

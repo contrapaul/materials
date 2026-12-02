@@ -61,6 +61,11 @@ export interface ReadoutInput {
   solver: string; // "WebGPU" | "CPU" | "starting"
   /** The furnace temperature setting, C (furnace only). */
   furnaceT?: number;
+  /** Testbed foundation id ("sand", ...), testbed only. */
+  foundation?: string;
+  /** Drop weight in kg and drop height in m, drop only. */
+  dropMass?: number;
+  dropHeight?: number;
 }
 
 // The per-kind stat rows. Pure: samples in, label/value strings out.
@@ -110,6 +115,9 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
   if (kind === "furnace" || kind === "expansion" || kind === "hotplate" || kind === "multimeter") {
     return heatReadoutRows(input as HeatReadoutInput, exp);
   }
+  if (kind === "testbed") return testbedReadoutRows(input, exp);
+  if (kind === "drop") return dropReadoutRows(input, exp);
+  if (kind === "container") return containerReadoutRows(input, exp);
   // scale
   const r = scaleReading(exp, samples);
   rows.push(["Mass", r ? `${fmt(r.mass * 1000, 3)} g` : "-"]);
@@ -237,5 +245,72 @@ export function heatReadoutRows(input: HeatReadoutInput, exp: Experiment): [stri
     return rows;
   }
 
+  return rows;
+}
+
+// P5 readouts (testbed, drop, container).
+import { TESTBED_FOUNDATIONS } from "./options";
+import { contentsVolume } from "../sim/container";
+import type { TestbedExperiment, DropExperiment, ContainerExperiment } from "../sim/experiments";
+
+/** Days to a readable time: "N days", or "N years" once past a year. */
+export function formatDays(days: number): string {
+  if (days < 365.25) return `${Math.round(days)} days`;
+  const y = Number((days / 365.25).toPrecision(2));
+  return `${y} ${y === 1 ? "year" : "years"}`;
+}
+
+/** Percent of ground nodes (free nodes, group 0) with damage over 0.3. */
+export function crackedPercent(lattice: Lattice): number {
+  let cracked = 0, ground = 0;
+  for (let i = 0; i < lattice.n; i++) {
+    if (lattice.nodeU[i * 4 + 1] !== 0) continue;
+    ground++;
+    if (lattice.state[i * STATE_STRIDE + 3]! > 0.3) cracked++;
+  }
+  return ground ? (cracked / ground) * 100 : 0;
+}
+
+const FOUNDATION_LABELS = new Map(TESTBED_FOUNDATIONS.map((f) => [f.id, f.label]));
+
+export function testbedReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const t = (exp as TestbedExperiment).testbed;
+  const last = input.samples[input.samples.length - 1];
+  const rows: [string, string][] = [["Solver", input.solver]];
+  rows.push(["Foundation", FOUNDATION_LABELS.get(input.foundation ?? "") ?? input.foundation ?? "-"]);
+  rows.push(["Building pressure", `${fmt(t.pressure)} kPa`]);
+  rows.push(["Settlement now", last ? `${fmt(last.stress, 2)} mm` : "-"]);
+  const status = t.gaveWay ? "gave way" : t.result;
+  rows.push(["Status", status]);
+  rows.push(["Cracked", `${fmt(crackedPercent(exp.lattice))}%`]);
+  return rows;
+}
+
+export function dropReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const d = (exp as DropExperiment).drop;
+  const last = input.samples[input.samples.length - 1];
+  const rows: [string, string][] = [["Solver", input.solver]];
+  rows.push(["Weight", `${input.dropMass ?? 1} kg`]);
+  rows.push(["Height", `${input.dropHeight ?? 0.5} m`]);
+  rows.push(["Energy", `${fmt(d.energy)} J`]);
+  rows.push(["Energy left", `${fmt(d.energyLeft)} J`]);
+  rows.push(["Peak load", `${fmt(peakStress(input.samples))} kN`]);
+  const dent = d.result === "held" && last ? last.strain : null;
+  rows.push(["Dent", dent === null ? "-" : `${fmt(dent, 2)} mm`]);
+  rows.push(["Status", d.result]);
+  return rows;
+}
+
+export function containerReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const c = (exp as ContainerExperiment).container;
+  const left = contentsVolume(c);
+  const rows: [string, string][] = [["Solver", input.solver]];
+  rows.push(["Time", formatDays(c.time / 86400)]);
+  rows.push(["Wall eaten", `${fmt(c.lost * 1000)} g`]);
+  rows.push(["Contents left", `${fmt(left * 1e6)} ml`]);
+  rows.push(["Holes", String(c.holes.length)]);
+  rows.push(["Flow", c.flow > 0 ? `${fmt(c.flow * 1e6)} ml/s` : "-"]);
+  const status = left <= 0 ? "empty" : c.flow > 0 ? "leaking" : "holding";
+  rows.push(["Status", status]);
   return rows;
 }

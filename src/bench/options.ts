@@ -24,3 +24,28 @@ export const EXAGERATIONS = [1, 10, 100] as const;
 // Furnace temperature settings, C.
 export const FURNACE_TEMPS = [300, 500, 800, 1100, 1600] as const;
 export const DEFAULT_FURNACE_T = 800;
+
+// P5 per-kind option lists.
+import { CONTENTS } from "../sim/container";
+import { FOUNDATIONS } from "../sim/experiments";
+
+export const TESTBED_FOUNDATIONS: { id: string; label: string }[] = [
+  { id: "sand", label: "sand" },
+  { id: "clay", label: "soft clay" },
+  { id: "slab", label: "concrete slab on sand" },
+  { id: "raft", label: "oak raft on sand" },
+  { id: "bedrock", label: "bedrock" },
+];
+export const TESTBED_PRESSURES = [50, 150, 400] as const;
+export const DEFAULT_TESTBED_FOUNDATION = "sand";
+export const DEFAULT_TESTBED_PRESSURE = 150;
+
+export const DROP_HEIGHTS = [0.1, 0.5, 1, 2] as const;
+export const DROP_MASSES = [1, 5] as const;
+export const DEFAULT_DROP_HEIGHT = 0.5;
+export const DEFAULT_DROP_MASS = 1;
+
+export const CONTAINER_CONTENTS = CONTENTS.map((c) => ({ id: c.id, label: c.name }));
+export const DEFAULT_CONTAINER_CONTENTS = "acid";
+
+export { FOUNDATIONS };

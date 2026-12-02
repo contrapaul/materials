@@ -1,7 +1,7 @@
 import { MATERIALS, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
-import { SIZES, EXAGERATIONS, FURNACE_TEMPS, DEFAULT_FURNACE_T } from "./options";
+import { SIZES, EXAGERATIONS, FURNACE_TEMPS, DEFAULT_FURNACE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS } from "./options";
 import type { BenchKind } from "../core/types";
 import "./bench.css";
 
@@ -14,6 +14,11 @@ export interface PanelCallbacks {
   onSteps(n: number): void;
   onExaggeration(value: number): void;
   onFurnaceT?(value: number): void;
+  onFoundation?(id: string): void;
+  onPressure?(kPa: number): void;
+  onHeight?(m: number): void;
+  onMass?(kg: number): void;
+  onContents?(id: string): void;
   onStart(): void;
   onReset(): void;
 }
@@ -38,13 +43,60 @@ export class BenchPanel {
     title.textContent = TITLES[kind];
     el.append(title);
 
-    const matLabel = label("Material");
-    const mat = selectbox();
-    for (const m of MATERIALS) mat.add(option(m.name, String(m.id)));
-    mat.value = String(defaultMaterialId);
-    mat.addEventListener("change", () => cb.onMaterial(Number(mat.value)));
-    matLabel.append(mat);
-    el.append(matLabel);
+    // The testbed footing is always steel, so it has no material select.
+    if (kind !== "testbed") {
+      const matLabel = label("Material");
+      const mat = selectbox();
+      for (const m of MATERIALS) mat.add(option(m.name, String(m.id)));
+      mat.value = String(defaultMaterialId);
+      mat.addEventListener("change", () => cb.onMaterial(Number(mat.value)));
+      matLabel.append(mat);
+      el.append(matLabel);
+    }
+
+    if (kind === "testbed") {
+      const fLabel = label("Foundation");
+      const f = selectbox();
+      for (const o of TESTBED_FOUNDATIONS) f.add(option(o.label, o.id));
+      f.value = DEFAULT_TESTBED_FOUNDATION;
+      f.addEventListener("change", () => cb.onFoundation?.(f.value));
+      fLabel.append(f);
+      el.append(fLabel);
+      const pLabel = label("Building pressure");
+      const p = selectbox();
+      for (const v of TESTBED_PRESSURES) p.add(option(`${v} kPa`, String(v)));
+      p.value = String(DEFAULT_TESTBED_PRESSURE);
+      p.addEventListener("change", () => cb.onPressure?.(Number(p.value)));
+      pLabel.append(p);
+      el.append(pLabel);
+    }
+
+    if (kind === "drop") {
+      const hLabel = label("Drop height");
+      const h = selectbox();
+      for (const v of DROP_HEIGHTS) h.add(option(`${v} m`, String(v)));
+      h.value = String(DEFAULT_DROP_HEIGHT);
+      h.addEventListener("change", () => cb.onHeight?.(Number(h.value)));
+      hLabel.append(h);
+      el.append(hLabel);
+      const mLabel = label("Weight");
+      const m = selectbox();
+      for (const v of DROP_MASSES) m.add(option(`${v} kg`, String(v)));
+      m.value = String(DEFAULT_DROP_MASS);
+      m.addEventListener("change", () => cb.onMass?.(Number(m.value)));
+      mLabel.append(m);
+      el.append(mLabel);
+    }
+
+    if (kind === "container") {
+      const cLabel = label("Contents");
+      const c = selectbox();
+      for (const o of CONTAINER_CONTENTS) c.add(option(o.label, o.id));
+      c.value = DEFAULT_CONTAINER_CONTENTS;
+      c.addEventListener("change", () => cb.onContents?.(c.value));
+      cLabel.append(c);
+      el.append(cLabel);
+    }
 
     const sizeLabel = label("Size");
     const size = selectbox();
@@ -66,6 +118,8 @@ export class BenchPanel {
     }
 
     const stepsLabel = label("Steps per frame");
+    // Solverless rigs (the container) step once per frame.
+    const stepsHidden = kind === "container";
     const steps = document.createElement("input");
     steps.type = "range";
     steps.min = "1";
@@ -78,7 +132,7 @@ export class BenchPanel {
       cb.onSteps(Number(steps.value));
     });
     stepsLabel.append(steps, stepsOut);
-    el.append(stepsLabel);
+    if (!stepsHidden) el.append(stepsLabel);
 
     const exagLabel = label("Movement exaggeration");
     const exag = selectbox();
@@ -88,7 +142,8 @@ export class BenchPanel {
     exagLabel.append(exag);
     // The scale has no moving parts worth exaggerating; the heat rigs have
     // no meaningful exaggeration either, except expansion (bar growth).
-    const exagAllowed = kind !== "scale" && (!["furnace", "hotplate", "multimeter"].includes(kind) || kind === "expansion");
+    // The container pours at real time, so it has no exaggeration control.
+    const exagAllowed = kind !== "scale" && kind !== "container" && (!["furnace", "hotplate", "multimeter"].includes(kind) || kind === "expansion");
     if (exagAllowed) el.append(exagLabel);
 
     const buttons = document.createElement("div");
@@ -194,6 +249,7 @@ export function defaultMaterialId(kind: BenchKind): number {
   if (kind === "scale") return materialByName("aluminium").id;
   if (kind === "furnace" || kind === "expansion") return materialByName("aluminium").id;
   if (kind === "hotplate" || kind === "multimeter") return materialByName("copper").id;
+  if (kind === "drop") return materialByName("glass").id;
   return materialByName(kind === "press" ? "modelling clay" : "mild steel").id;
 }
 

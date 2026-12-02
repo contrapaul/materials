@@ -2,6 +2,44 @@
 
 Newest entry first.
 
+## 2026-12-03: P4 heat and electrics
+
+**Asked:** start P4, then go on to P5.
+
+**Lead (aa35663, de968cb):**
+- **Heat field in both solvers.** Temperature is node state float 9. Bonds lengthen with heat, weaken toward the melting point and break at it. Heat conducts through intact face bonds and goes to the air through open faces. Heat tags hold nodes at a set temperature. `StepParams.heatDt` is a heat clock apart from the motion clock; 0 keeps the P3 rigs unchanged.
+- **Materials** gained conductivity, specific heat, expansion, melting point and resistivity.
+- **Rigs:** furnace, expansion, hot plate, multimeter. The multimeter solves the bar as a resistor network.
+- **Room:** four new benches in the training room.
+- Plan in `docs/plan/P4.md`.
+
+**Swarm:** specimen (Spark, 15 min) did the glow colours, the puddle, the four rig views and the thermal camera. Bench (V100, 14 min) did the options, readouts and furnace select. Both merged with no requests.
+
+**Results (CPU tests, WebGPU identical):**
+- Expansion: all 11 within 0.2%.
+- Hot plate conductivity: all 11 within 3%.
+- Multimeter resistivity: all 11 within 1%. Metals read; the rest read OL.
+- Furnace: aluminium melts at 800 C, copper at 1200, steel at 1600. Concrete, oak and rubber never melt.
+- In the game on WebGPU:
+  - aluminium melts at 660 C;
+  - expansion reads 23 x 10^-6 /K;
+  - copper reads 400 W/(m K) and 1.7e-8 ohm m.
+- 205 tests green.
+
+**Decided on the way:**
+- The expansion bar floats free and is measured end to end. A clamped end stopped it growing sideways and cracked concrete.
+- The bath warms over 20 times the bar's own heating time; a fast bath cracked concrete too.
+- The furnace warm-up is counted in steps of the heat clock, not motion steps.
+
+**Not verified or open:**
+- No latent heat.
+- Melted voxels are drawn as a puddle but stay in place in the solver (open question 1).
+- Oak and rubber get hot instead of burning.
+- The multimeter handles one material per specimen.
+- Hot plate times show in seconds, even for hours.
+- On a phone-width window the bench panel covers the rig. This was already so in P3.
+- Panel explanations are still [Paul].
+
 ## 2026-12-02: brittle materials under pressure
 
 **Asked:** fix the brittle materials before P4 (PLAN.md open question 4).

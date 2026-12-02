@@ -1,4 +1,4 @@
 # role: path, path  (lead owns everything not listed)
-# P3
+# P4
 specimen:  src/specimen/, tests/specimen/, data/rigs.json, docs/requests/specimen.md
 bench:     src/bench/, tests/bench/, docs/requests/bench.md

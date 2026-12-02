@@ -7,10 +7,12 @@ import type { RigView } from "../core/types";
 import type { Experiment } from "../sim/experiments";
 import { materialById } from "../sim/materials";
 import rigs from "../../data/rigs.json";
-import { blendColourRgb, hexToRgb, instanceScale, isBroken } from "./maths";
+import { blendColourRgb, hexToRgb, instanceScale, isBroken, temperatureColourRgb, thermalColourRgb, puddlePosition } from "./maths";
 import {
   createTensileMachine, createPressMachine, createImpactMachine, createHardnessMachine, createScaleMachine,
+  createFurnaceMachine, createExpansionMachine, createHotplateMachine, createMultimeterMachine,
 } from "./machines";
+import tuning from "../../data/tuning.json";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -46,14 +48,23 @@ export function createRigView(exp: Experiment): RigView {
   group.add(mesh);
 
   // model cross-section extent in x and z (lattice units)
+  let puddleCentre: [number, number] | null = null;
+  let endX = -1, startX = -1;
   let w = 0;
   let maxX = 0, maxY = 0, maxZ = 0;
+  let sumX = 0, sumZ = 0, minCellX = Infinity, maxCellX = -Infinity;
   for (let i = 0; i < L.n; i++) {
     w = Math.max(w, L.cell[i * 3] + 1, L.cell[i * 3 + 2] + 1);
     maxX = Math.max(maxX, L.cell[i * 3] + 1);
     maxY = Math.max(maxY, L.cell[i * 3 + 1] + 1);
     maxZ = Math.max(maxZ, L.cell[i * 3 + 2] + 1);
+    sumX += L.cell[i * 3]; sumZ += L.cell[i * 3 + 2];
+    const cx = L.cell[i * 3]!;
+    if (cx < minCellX) minCellX = cx;
+    if (cx > maxCellX) maxCellX = cx;
   }
+  puddleCentre = [sumX / L.n, sumZ / L.n];
+  endX = maxCellX; startX = minCellX;
   const height = maxDim * 1.15;
 
   // width used by tensile/press machines (cross-section extent)
@@ -64,6 +75,10 @@ export function createRigView(exp: Experiment): RigView {
   let impact: ReturnType<typeof createImpactMachine> | null = null;
   let hardness: ReturnType<typeof createHardnessMachine> | null = null;
   let scaleRig: ReturnType<typeof createScaleMachine> | null = null;
+  let furnaceRig: ReturnType<typeof createFurnaceMachine> | null = null;
+  let expansionRig: ReturnType<typeof createExpansionMachine> | null = null;
+  let hotplateRig: ReturnType<typeof createHotplateMachine> | null = null;
+  let multimeterRig: ReturnType<typeof createMultimeterMachine> | null = null;
   // The impact bar sits this many voxels up on its anvils, room for the
   // striker to push it down (the rig stops after 2 bar heights of travel).
   let lift = 0;
@@ -85,10 +100,24 @@ export function createRigView(exp: Experiment): RigView {
     mesh.position.y = lift;
   } else if (exp.kind === "hardness") {
     hardness = createHardnessMachine({ size: maxX, height: maxY });
+  } else if (exp.kind === "furnace") {
+    furnaceRig = createFurnaceMachine({ size: maxX });
+  } else if (exp.kind === "expansion") {
+    expansionRig = createExpansionMachine({ length: maxX - 1, width: maxY });
+  } else if (exp.kind === "hotplate") {
+    hotplateRig = createHotplateMachine({ width: maxX, height: maxY });
+  } else if (exp.kind === "multimeter") {
+    multimeterRig = createMultimeterMachine({ length: maxX - 1, width: maxY });
   } else {
     scaleRig = createScaleMachine({ size: maxX });
   }
-  const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig!.group;
+  // The specimen's base sits on the machine's hearth/rollers/plate.
+  if (furnaceRig) mesh.position.y = furnaceRig.hearthTop;
+  else if (expansionRig) mesh.position.y = 0.76;
+  else if (hotplateRig) mesh.position.y = 0.62;
+  else if (multimeterRig) mesh.position.y = 0.86;
+
+  const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig ? scaleRig.group : furnaceRig ? furnaceRig.group : expansionRig ? expansionRig.group : hotplateRig ? hotplateRig.group : multimeterRig!.group;
   group.add(machineGroup);
 
   // +x, +y, +z slot indices in lattice.ts
@@ -106,10 +135,33 @@ export function createRigView(exp: Experiment): RigView {
   const tmpPos: [number, number, number] = [0, 0, 0];
   const sp: [number, number, number] = [1, 1, 1];
 
+  const heatKinds = ["furnace", "expansion", "hotplate", "multimeter"];
+  const isHeat = heatKinds.includes(exp.kind);
+  const thermalCamera = exp.kind === "hotplate";
+
   function update(exaggeration: number) {
+    // Heat rigs: hottest node drives the glow / thermal range.
+    let maxTemp = -Infinity;
+    if (isHeat) {
+      for (let i = 0; i < L.n; i++) {
+        const t = L.state[i * STATE_STRIDE + 9]!;
+        if (t > maxTemp) maxTemp = t;
+      }
+    }
     for (let i = 0; i < L.n; i++) {
       nodePos(i, tmpPos, exaggeration);
-      pos[i * 3] = tmpPos[0]; pos[i * 3 + 1] = tmpPos[1]; pos[i * 3 + 2] = tmpPos[2];
+      const b = i * STATE_STRIDE;
+      const temp = L.state[b + 9]!;
+      const mid = L.nodeU[i * 4]!;
+      const mat = materialById(mid);
+      const melted = mat.melt !== null && temp >= mat.melt;
+      if (isHeat && melted && puddleCentre) {
+        // Melted node: drops to the hearth and spreads outward from centre.
+        const [px, , pz] = puddlePosition(tmpPos[0], tmpPos[1], tmpPos[2], puddleCentre[0], puddleCentre[1], rigs.puddleSpread);
+        pos[i * 3] = px; pos[i * 3 + 1] = 0; pos[i * 3 + 2] = pz;
+      } else {
+        pos[i * 3] = tmpPos[0]; pos[i * 3 + 1] = tmpPos[1]; pos[i * 3 + 2] = tmpPos[2];
+      }
     }
     let meanTopY = 0, topCount = 0;
     let maxTop = 0;
@@ -125,8 +177,10 @@ export function createRigView(exp: Experiment): RigView {
       };
       sp[0] = spacing(plusX, 0); sp[1] = spacing(plusY, 1); sp[2] = spacing(plusZ, 2);
       const [sx, sy, sz] = instanceScale(sp, broken, rigs.brokenScale);
+      const mat2 = materialById(L.nodeU[i * 4]!);
+      const _melted = isHeat && puddleCentre && mat2.melt !== null && L.state[b + 9]! >= mat2.melt;
       _p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-      _s.set(sx, sy, sz);
+      if (_melted) _s.set(sx, 0.4, sz); else _s.set(sx, sy, sz);
       _m.compose(_p, _q, _s);
       mesh.setMatrixAt(i, _m);
 
@@ -134,7 +188,19 @@ export function createRigView(exp: Experiment): RigView {
       let rgb = baseRgb.get(mid);
       if (!rgb) { rgb = hexToRgb(materialById(mid).color); baseRgb.set(mid, rgb); }
       const held = L.nodeU[i * 4 + 1] > 0;
-      const [cr, cg, cb] = blendColourRgb(rgb, _hotRgb, held ? 0 : L.out[i * 4 + 3], L.state[b + 3]);
+      let cr: number, cg: number, cb: number;
+      if (isHeat) {
+        const temp = L.state[b + 9]!;
+        if (thermalCamera) {
+          const [r, g, bl] = thermalColourRgb(temp, tuning.roomTemp, Math.max(tuning.roomTemp + 1, maxTemp), rigs.thermalColdColour, rigs.thermalHotColour);
+          cr = r; cg = g; cb = bl;
+        } else {
+          const [r, g, bl] = temperatureColourRgb(rgb, temp, rigs.heatStops);
+          cr = r; cg = g; cb = bl;
+        }
+      } else {
+        [cr, cg, cb] = blendColourRgb(rgb, _hotRgb, held ? 0 : L.out[i * 4 + 3], L.state[b + 3]);
+      }
       _col.setRGB(cr, cg, cb);
       mesh.setColorAt(i, _col);
 
@@ -143,6 +209,26 @@ export function createRigView(exp: Experiment): RigView {
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+
+    // furnace: inner walls glow with the block's surface temperature
+    if (furnaceRig) {
+      const glow = temperatureColourRgb([0.05, 0.05, 0.05], maxTemp === -Infinity ? 0 : maxTemp, rigs.heatStops);
+      furnaceRig.glowMaterial.emissive.setRGB(glow[0], glow[1], glow[2]);
+    }
+    // expansion: dial gauge needle follows the bar's growth (mm, times exaggeration)
+    if (expansionRig) {
+      let mStart = 0, nStart = 0, mEnd = 0, nEnd = 0;
+      for (let i = 0; i < L.n; i++) {
+        const cx = L.cell[i * 3]!;
+        const x = L.state[i * STATE_STRIDE]!;
+        if (cx === startX) { mStart += x; nStart++; }
+        else if (cx === endX) { mEnd += x; nEnd++; }
+      }
+      const L0 = endX - startX;
+      const growth = nStart && nEnd ? (mEnd / nEnd - mStart / nStart - L0) : 0;
+      const mm = growth * L.h * 1000;
+      expansionRig.needle.rotation.z = -mm * exaggeration * 0.3;
+    }
 
     if (tension) {
       const y = topCount ? meanTopY / topCount : height;
@@ -178,6 +264,7 @@ export function createRigView(exp: Experiment): RigView {
     dispose() {
       geo.dispose(); mat.dispose();
       tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();
+      furnaceRig?.dispose(); expansionRig?.dispose(); hotplateRig?.dispose(); multimeterRig?.dispose();
     },
   };
 }

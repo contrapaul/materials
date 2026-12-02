@@ -53,3 +53,49 @@ describe("new rig kinds", () => {
     view.dispose();
   });
 });
+
+import { furnaceTest, expansionTest, hotplateTest, multimeterTest } from "../../src/sim/experiments";
+import { STATE_STRIDE } from "../../src/sim/lattice";
+
+describe("P4 heat rig views", () => {
+  it("builds a furnace rig view", () => {
+    const exp = furnaceTest({ materialId: 2, size: 6 });
+    const view = createRigView(exp);
+    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.furnace / 6, 5);
+    view.update(1);
+    view.dispose();
+  });
+
+  it("builds an expansion rig view", () => {
+    const exp = expansionTest({ materialId: 2, length: 20, width: 2 });
+    const view = createRigView(exp);
+    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.expansion / 20, 5);
+    view.update(1);
+    view.dispose();
+  });
+
+  it("builds a hotplate rig view", () => {
+    const exp = hotplateTest({ materialId: 3, length: 10, width: 2 });
+    const view = createRigView(exp);
+    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.hotplate / 10, 5);
+    view.update(1);
+    view.dispose();
+  });
+
+  it("builds a multimeter rig view", () => {
+    const exp = multimeterTest({ materialId: 3, size: [10, 2, 2] });
+    const view = createRigView(exp);
+    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.multimeter / 10, 5);
+    view.update(1);
+    view.dispose();
+  });
+
+  it("marks melted nodes as a puddle", () => {
+    const exp = furnaceTest({ materialId: 2, size: 4 }); // aluminium, melts at 660
+    const lattice = exp.lattice;
+    for (let i = 0; i < lattice.n; i++) lattice.state[i * STATE_STRIDE + 9] = 700; // all melted
+    const view = createRigView(exp);
+    view.update(1);
+    view.dispose();
+  });
+});

@@ -23,3 +23,31 @@ describe("createRigView", () => {
     view.dispose();
   });
 });
+
+import { impactTest, hardnessTest, scaleTest } from "../../src/sim/experiments";
+
+describe("new rig kinds", () => {
+  it("builds an impact rig view", () => {
+    const exp = impactTest({ materialId: 1 });
+    const view = createRigView(exp);
+    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.impact / 22, 5);
+    view.update(1);
+    view.dispose();
+  });
+
+  it("builds a hardness rig view", () => {
+    const exp = hardnessTest({ materialId: 1 });
+    const view = createRigView(exp);
+    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.hardness / 10, 5);
+    view.update(1);
+    view.dispose();
+  });
+
+  it("builds a scale rig view", () => {
+    const exp = scaleTest({ materialId: 1 });
+    const view = createRigView(exp);
+    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.scale / 6, 5);
+    view.update(1);
+    view.dispose();
+  });
+});

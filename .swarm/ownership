@@ -1,8 +1,4 @@
 # role: path, path  (lead owns everything not listed)
-# P2
-view:      src/editor/view/, tests/editor/view/, docs/requests/view.md
-panels:    src/editor/panels/, tests/editor/panels/, docs/requests/panels.md
-place:     src/editor/tools/, tests/editor/tools/, docs/requests/place.md
-voxel:     src/editor/voxel/, tests/editor/voxel/, docs/requests/voxel.md
-files:     src/editor/files/, tests/editor/files/, docs/requests/files.md
-p3-scout:  docs/plan/P3.md
+# P3
+specimen:  src/specimen/, tests/specimen/, data/rigs.json, docs/requests/specimen.md
+bench:     src/bench/, tests/bench/, docs/requests/bench.md

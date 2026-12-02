@@ -326,6 +326,14 @@ owned folders. P0 is lead work only.
    the break rows unchanged.
 3. Drawing: fixed-size cubes show gaps when a bar stretches. A deformed
    surface mesh or stretched cubes. Needed by P3.
+4. Brittle materials under pressure. A spring lattice splits a brittle
+   block sideways at about 1 / Poisson's ratio (4) times its tensile
+   strength. Real glass and concrete reach 10 to 20 times. So in P3 the
+   press crushes glass at about 180 MPa (table 1000), concrete reads 51
+   (table 30), and glass reads softer than steel on the hardness bench
+   (real glass is about 4 times harder). Fix idea: bonds that break in
+   tension get stronger when their nodes are squeezed (a Mohr-Coulomb
+   style rule), in both solvers. Needed before students compare ceramics.
 
 ---
 

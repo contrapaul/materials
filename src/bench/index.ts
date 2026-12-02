@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { BenchDef, BenchSession } from "../core/types";
-import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, type Experiment, type Sample } from "../sim/experiments";
+import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
 import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu";
 import { createRigView } from "../specimen/index";
@@ -257,6 +257,11 @@ export class Benches {
       const pick = SIZES.multimeter[sizeIndex] ?? SIZES.multimeter[0];
       return multimeterTest({ materialId, size: [...pick[1]] as [number, number, number] });
     }
+    // P5 stubs (lead): the bench role adds options, readouts and the
+    // solverless loop for the container.
+    if (def.kind === "testbed") return testbedTest({ foundation: "sand", bed: [...SIZES.testbed[0][1]] as [number, number] });
+    if (def.kind === "drop") return dropTest({ materialId, size: [...SIZES.drop[0][1]] as [number, number, number] });
+    if (def.kind === "container") return containerTest({ materialId, contents: "acid", size: [...SIZES.container[0][1]] as [number, number, number] });
     const pick = (SIZES.press[sizeIndex] ?? SIZES.press[0]);
     return pressTest({ materialId, size: [pick[1][0], pick[1][0], pick[1][0]] });
   }

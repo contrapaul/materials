@@ -75,6 +75,9 @@ const BENCH_LABELS: Record<BenchKind, string> = {
   expansion: "Expansion bench",
   hotplate: "Hot plate bench",
   multimeter: "Multimeter bench",
+  testbed: "Test bed",
+  drop: "Drop tower",
+  container: "Container bench",
 };
 
 function placeBench(kind: BenchKind): Tool {

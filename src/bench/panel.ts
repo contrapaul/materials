@@ -207,4 +207,7 @@ const TITLES: Record<BenchKind, string> = {
   expansion: "Thermal expansion",
   hotplate: "Hot plate",
   multimeter: "Multimeter",
+  testbed: "Foundation test bed",
+  drop: "Drop tower",
+  container: "Container",
 };

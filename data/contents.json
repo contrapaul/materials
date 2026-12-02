@@ -1,0 +1,11 @@
+{
+  "_note": "What a container can hold (PLAN.md 3.5: contents are rules, not fluid). attacks: how fast each contents eats a wall material, mm per year, typical orders of magnitude for a still liquid at room temperature, not engineering data. A material not listed is not attacked. rust: the colour the contents turn as they take up eaten metal.",
+  "contents": [
+    { "id": "acid", "name": "dilute acid", "colour": "#d8f0a0", "density": 1050, "rust": "#b0702a",
+      "attacks": { "mild steel": 20, "cast iron": 25, "aluminium": 60, "copper": 0.5, "concrete": 8 } },
+    { "id": "salt water", "name": "salt water", "colour": "#9cc8e8", "density": 1025, "rust": "#9a5a2a",
+      "attacks": { "mild steel": 0.15, "cast iron": 0.2, "aluminium": 0.02, "copper": 0.03 } },
+    { "id": "water", "name": "water", "colour": "#a8d4f0", "density": 1000, "rust": "#9a6a3a",
+      "attacks": { "mild steel": 0.05, "cast iron": 0.07 } }
+  ]
+}

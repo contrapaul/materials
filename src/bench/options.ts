@@ -13,6 +13,10 @@ export const SIZES = {
   expansion: [["10 cm bar", [20]], ["20 cm bar", [40]]],
   hotplate: [["5 cm bar", [10]], ["10 cm bar", [20]]],
   multimeter: [["10 cm bar, 1 cm square", [20, 2, 2]], ["20 cm bar, 1 cm square", [40, 2, 2]], ["20 cm bar, 2 cm square", [40, 4, 4]]],
+  // P5 stubs (lead): one size each; the bench role fills these in.
+  testbed: [["16 cm bed", [16, 8]]],
+  drop: [["5 cm plate", [20, 2, 8]]],
+  container: [["4 cm box", [8, 10, 8]]],
 } as const;
 
 export const EXAGERATIONS = [1, 10, 100] as const;

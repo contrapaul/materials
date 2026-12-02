@@ -2,8 +2,9 @@ import { boxGrid, buildLattice, MAT_STRIDE, SLOT_COUNT, STATE_STRIDE, type Latti
 import { defaultParams, type StepParams } from "./params";
 import tuning from "../../data/tuning.json";
 import type { BenchKind } from "../core/types";
-import { materialById, type Material } from "./materials";
+import { materialById, materialByName, type Material } from "./materials";
 import { resistance } from "./electric";
+import { boxContainer, contentsVolume, fastestRate, stepContainer, type Container } from "./container";
 
 // The test rigs. Each owns a lattice and drives it one step at a time:
 // next() returns the parameters for the coming step and moves the machine;
@@ -24,7 +25,10 @@ import { resistance } from "./electric";
  *  much longer it has grown in mm.
  *  hotplate: strain is time in s, stress the temperature at the
  *  thermometer three quarters of the way up the bar in C.
- *  multimeter: one sample, strain 0, stress the resistance in ohms. */
+ *  multimeter: one sample, strain 0, stress the resistance in ohms.
+ *  testbed: strain is time in s, stress how far the footing has sunk in mm.
+ *  drop: strain is the striker's travel in mm, stress its load in kN.
+ *  container: strain is time in days, stress the wall eaten in grams. */
 export interface Sample {
   strain: number;
   stress: number;
@@ -41,6 +45,9 @@ export const SAMPLE_UNITS: Record<BenchKind, { x: string; y: string }> = {
   expansion: { x: "K", y: "mm" },
   hotplate: { x: "s", y: "°C" },
   multimeter: { x: "", y: "ohm" },
+  testbed: { x: "s", y: "mm" },
+  drop: { x: "mm", y: "kN" },
+  container: { x: "days", y: "g" },
 };
 
 export interface Experiment {
@@ -58,6 +65,9 @@ export interface Experiment {
   /** Most steps between readings, for rigs whose peak can come and go
    *  between two readings (a brittle block cracking). Unset: no limit. */
   maxBatch?: number;
+  /** No solver: the rig moves its own state in next() (one call per
+   *  frame), and the lattice is only there to be drawn. The container. */
+  solverless?: boolean;
   next(): StepParams;
   read(out: Float32Array): Sample;
   done: boolean;
@@ -670,5 +680,278 @@ export function multimeterTest(o: MultimeterOptions): Experiment {
       return { strain: 0, stress: resistance(lattice, 0) };
     },
   };
+  return exp;
+}
+
+// P5: scale models.
+
+/** What a test bed's ground is made of. slab and raft are a LAYER-voxel
+ *  concrete or oak layer laid on sand. */
+export type Foundation = "sand" | "clay" | "slab" | "raft" | "bedrock";
+export const FOUNDATIONS: Foundation[] = ["sand", "clay", "slab", "raft", "bedrock"];
+const LAYER = 2;
+
+export interface TestbedOptions {
+  foundation: Foundation;
+  /** Bed width (x and z) and depth, voxels. */
+  bed?: [number, number];
+  /** Footing edge, voxels. */
+  block?: number;
+  h?: number;
+  /** The building's pressure on the ground under its footing, kPa. */
+  pressure?: number;
+  /** Footing speed while it sinks, voxels per simulated second. At 0.5
+   *  the push on stiff ground was mostly the bonds' damping, not their
+   *  stretch (bedrock read 700 kPa under a 50 kPa building). */
+  speed?: number;
+}
+
+/** What a test bed reports besides its samples. */
+export interface TestbedState {
+  /** The building's pressure, kPa. */
+  pressure: number;
+  /** "loading" while the footing goes down and the ground has not yet
+   *  pushed back with the building's weight; "held" once it has; "sank"
+   *  when the footing went half its own height down without being held. */
+  result: "loading" | "held" | "sank";
+  /** How far the footing had gone down when the ground first pushed back
+   *  with the building's pressure, mm. Unset until held. */
+  settlement?: number;
+  /** Held, then the ground gave way under it (a slab cracked). */
+  gaveWay?: boolean;
+  /** The ground's push on the footing at the last reading, kPa. While the
+   *  footing moves this is mostly the bonds' damping on stiff ground, so
+   *  it is for checks, not for the panel. */
+  push?: number;
+}
+export type TestbedExperiment = Experiment & { testbed: TestbedState };
+
+/** A model building's footing, a steel cube (group 2; steel so it never
+ *  crushes and only the ground decides), on a bed of ground in a rigid
+ *  box (bottom and side walls held: group 1), bonded to the ground. The
+ *  walls hold only the ground under the top LAYER rows, so a slab or raft
+ *  lies on the sand instead of spanning between the walls. A
+ *  footing under a set weight sinks until the ground pushes back as hard;
+ *  letting the weight do it is far too slow in this solver (the steel's
+ *  mass scaling makes it creep), so the footing is pushed down slowly and
+ *  eases to a stop the first time the ground pushes back with the
+ *  building's pressure (held, with that settlement). If the ground gives
+ *  way after that (a cracking slab), or never pushes back that hard
+ *  before the footing is half its height down, the building sank. The
+ *  graph is settlement against time. The ground has no weight of its
+ *  own: this sand does not get stronger with depth, so its own weight
+ *  would only squash it. */
+export function testbedTest(o: TestbedOptions): Experiment {
+  const [B, D] = o.bed ?? [16, 8];
+  const S = o.block ?? 4;
+  const h = o.h ?? 0.01;
+  const target = o.pressure ?? 200;
+  const id = (n: string) => materialByName(n).id;
+  const ground = o.foundation === "bedrock" ? id("granite") : o.foundation === "clay" ? id("modelling clay") : id("sand");
+  const top = o.foundation === "slab" ? id("concrete") : o.foundation === "raft" ? id("oak") : ground;
+  const nx = B, ny = D + S, nz = B;
+  const x0 = Math.floor((B - S) / 2);
+  const cells = new Uint8Array(nx * ny * nz);
+  for (let z = 0; z < nz; z++)
+    for (let y = 0; y < ny; y++)
+      for (let x = 0; x < nx; x++) {
+        const inBlock = y >= D && x >= x0 && x < x0 + S && z >= x0 && z < x0 + S;
+        cells[x + nx * (y + ny * z)] = y < D - LAYER ? ground : y < D ? top : inBlock ? id("mild steel") : 0;
+      }
+  const lattice = buildLattice({ nx, ny, nz, cells }, h, (x, y, z) =>
+    y >= D ? 2 : y === 0 || (y < D - LAYER && (x === 0 || z === 0 || x === nx - 1 || z === nz - 1)) ? 1 : 0,
+  );
+  const params = defaultParams();
+  params.gravity = [0, 0, 0];
+  const area = (S * h) ** 2;
+  const speed = o.speed ?? 0.1;
+  const state: TestbedState = { pressure: target, result: "loading" };
+  let step = 0, travel = 0, v = 0, heldFor = 0, lost = 0;
+  const exp: Experiment = {
+    kind: "testbed",
+    lattice,
+    maxBatch: 25,
+    specimen: { area, volume: S ** 3 * h ** 3 },
+    done: false,
+    next() {
+      // Eased in from rest, and eased to a stop once held: a sudden change
+      // of speed jolts the lattice and cracks it.
+      ++step;
+      v = state.result === "loading" ? Math.min(speed * smoothRamp(step, tuning.rampSteps), v + speed * 0.01) : v * 0.97;
+      params.group2Vel = [0, -v, 0];
+      travel += v * params.dt;
+      if (state.result === "held" && ++heldFor > 1500) exp.done = true;
+      return params;
+    },
+    read(out) {
+      let fy = 0;
+      for (let i = 0; i < lattice.n; i++) if (lattice.nodeU[i * 4 + 1] === 2) fy += out[i * 4 + 1]!;
+      const kPa = fy / area / 1000;
+      state.push = kPa;
+      if (state.result === "loading" && !state.gaveWay && kPa >= target) {
+        state.result = "held";
+        state.settlement = travel * h * 1000;
+        heldFor = 0;
+      }
+      // Held, then the ground gave way (a slab cracking under the load):
+      // push on until it has sunk. 20 readings (500 steps) in a row: the
+      // push dips for a while after every stop as the lattice catches up.
+      lost = state.result === "held" && kPa < 0.5 * target ? lost + 1 : 0;
+      if (lost >= 20) { state.result = "loading"; state.gaveWay = true; delete state.settlement; }
+      if (state.result === "loading" && travel >= S / 2) { state.result = "sank"; exp.done = true; }
+      return { strain: step * params.dt, stress: travel * h * 1000 };
+    },
+  };
+  (exp as TestbedExperiment).testbed = state;
+  return exp;
+}
+
+export interface DropOptions {
+  materialId: number;
+  /** Plate size in voxels: length (x, between the supports' outer
+   *  edges), thickness (y), width (z). */
+  size?: [number, number, number];
+  h?: number;
+  /** Falling weight, kg, and drop height, m. */
+  mass?: number;
+  height?: number;
+  /** Striker speed while it pushes in, voxels per simulated second. */
+  speed?: number;
+}
+
+/** Drop tower: a weight falls on the middle of a plate lying on two
+ *  supports. A real fall is far too fast for the solver (mass scaling,
+ *  see impactTest), so the striker pushes in slowly and the rig keeps
+ *  count of energy instead: the weight arrives with m g H, and every bit
+ *  of push (load times travel) takes energy away from it, while the
+ *  extra drop as it pushes in gives some back. The weight stops when its
+ *  energy is used up (the plate held, with a dent), or the load falls
+ *  away after the peak (the plate broke). Group 1: the support lines.
+ *  Group 2: a 2 by 2 striker face. */
+export function dropTest(o: DropOptions): Experiment {
+  const [nx, ny, nz] = o.size ?? [20, 2, 8];
+  const h = o.h ?? 0.0025;
+  const M = o.mass ?? 1;
+  const H = o.height ?? 0.5;
+  const g = tuning.gravity;
+  const c0 = Math.floor(nx / 2) - 1, z0 = Math.floor(nz / 2) - 1;
+  const lattice = buildLattice(boxGrid(nx, ny, nz, o.materialId), h, (x, y, z) =>
+    y === 0 && (x === 1 || x === nx - 2) ? 1 : y === ny - 1 && (x === c0 || x === c0 + 1) && (z === z0 || z === z0 + 1) ? 2 : 0,
+  );
+  const params = defaultParams();
+  const speed = o.speed ?? 1;
+  let step = 0, travel = 0, work = 0, lastTravel = 0, peak = 0, peakTravel = 0, moving = true, v = 0, still = 0;
+  const exp: Experiment = {
+    kind: "drop",
+    lattice,
+    maxBatch: 25,
+    specimen: { area: nz * ny * h * h, volume: lattice.n * h ** 3 },
+    done: false,
+    next() {
+      // Stopped: ease to rest (a sudden stop jolts the lattice), then let
+      // the plate spring back for 1000 steps.
+      v = moving ? speed * smoothRamp(++step, tuning.rampSteps) : v * 0.97;
+      params.group2Vel = [0, -v, 0];
+      travel += v * params.dt;
+      if (!moving && ++still > 1000) exp.done = true;
+      return params;
+    },
+    read(out) {
+      let fy = 0;
+      for (let i = 0; i < lattice.n; i++) if (lattice.nodeU[i * 4 + 1] === 2) fy += out[i * 4 + 1]!;
+      const dx = (travel - lastTravel) * h; // m since the last reading
+      lastTravel = travel;
+      work += fy * dx;
+      const kN = fy / 1000;
+      if (kN > peak) { peak = kN; peakTravel = travel; }
+      const left = M * g * (H + travel * h) - work;
+      if (moving && left <= 0) { moving = false; dropState.result = "held"; }
+      if (moving && peak > 0 && kN < 0.02 * peak && travel > peakTravel + 1) {
+        moving = false; exp.done = true; dropState.result = "broke";
+      }
+      dropState.energyLeft = Math.max(0, left);
+      return { strain: travel * h * 1000, stress: kN };
+    },
+  };
+  const dropState: DropState = { energy: M * g * H, energyLeft: M * g * H, result: "falling" };
+  (exp as DropExperiment).drop = dropState;
+  return exp;
+}
+
+/** What a drop test reports besides its samples. */
+export interface DropState {
+  /** Energy the weight arrives with, J. */
+  energy: number;
+  /** Energy it still has, J (0 once stopped). */
+  energyLeft: number;
+  result: "falling" | "held" | "broke";
+}
+export type DropExperiment = Experiment & { drop: DropState };
+
+export interface ContainerOptions {
+  materialId: number;
+  /** An id in data/contents.json. */
+  contents: string;
+  /** Outer size in cells; walls are one cell thick. */
+  size?: [number, number, number];
+  h?: number;
+  /** How full, 0 to 1 of the inside height. */
+  fill?: number;
+  /** Stop after this long if nothing leaks, s. */
+  maxTime?: number;
+  seed?: number;
+}
+
+export type ContainerExperiment = Experiment & { container: Container };
+
+/** Frames over which the first hole is expected to appear. */
+const CORRODE_FRAMES = 600;
+/** Seconds per frame once the contents pour out. */
+const POUR_DT = 1 / 60;
+
+/** An open box of one wall material holding contents that may eat it
+ *  (container.ts). Solverless: next() advances the container by one
+ *  frame's worth of time, days per frame while the walls hold, sized so
+ *  the first hole comes after about CORRODE_FRAMES frames, then real time
+ *  while it leaks (back to days if a hole above the floor stops it).
+ *  Lattice nodes are the wall cells; a cell that is eaten
+ *  through gets damage 1 and state float 10 set to 1 (gone). Samples:
+ *  time in days against wall eaten in grams. */
+export function containerTest(o: ContainerOptions): Experiment {
+  const c = boxContainer(o);
+  const { nx, ny, nz } = c;
+  const lattice = buildLattice({ nx, ny, nz, cells: c.cells.slice() }, c.h);
+  const params = defaultParams();
+  params.gravity = [0, 0, 0];
+  const maxTime = o.maxTime ?? 5 * 365.25 * 24 * 3600;
+  const r = fastestRate(c);
+  const slow = Math.min(maxTime, r > 0 ? 1 / (1.3 * r) : maxTime) / CORRODE_FRAMES;
+  let drained = 0;
+  const exp: Experiment = {
+    kind: "container",
+    lattice,
+    solverless: true,
+    specimen: { area: (nx - 2) * (nz - 2) * c.h * c.h, volume: lattice.n * c.h ** 3 },
+    done: false,
+    next() {
+      stepContainer(c, c.holes.length ? POUR_DT : slow);
+      for (let i = 0; i < lattice.n; i++) {
+        const k = lattice.cell[i * 3]! + nx * (lattice.cell[i * 3 + 1]! + ny * lattice.cell[i * 3 + 2]!);
+        if (c.cells[k]) continue;
+        lattice.state[i * STATE_STRIDE + 3] = 1;
+        lattice.state[i * STATE_STRIDE + 10] = 1;
+      }
+      // Empty: done a second after the last drop. Still holding some (a
+      // hole above the floor): the rest keeps eating the walls, and may
+      // leak again, until maxTime.
+      if (contentsVolume(c) <= 0 && ++drained > 60) exp.done = true;
+      if (!c.holes.length && c.time >= maxTime) exp.done = true;
+      return params;
+    },
+    read() {
+      return { strain: c.time / 86400, stress: c.lost * 1000 };
+    },
+  };
+  (exp as ContainerExperiment).container = c;
   return exp;
 }

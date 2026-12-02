@@ -9,7 +9,10 @@
     "furnace": 0.12,
     "expansion": 0.3,
     "hotplate": 0.25,
-    "multimeter": 0.3
+    "multimeter": 0.3,
+    "testbed": 0.2,
+    "drop": 0.15,
+    "container": 0.12
   },
   "hotColour": "#ff5a1f",
   "brokenScale": 0.35,

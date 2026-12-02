@@ -65,6 +65,7 @@ export function createRigView(exp: Experiment): RigView {
 
   const pos = new Float32Array(L.n * 3);
   const tmpPos: [number, number, number] = [0, 0, 0];
+  const sp: [number, number, number] = [1, 1, 1];
 
   function update(exaggeration: number) {
     for (let i = 0; i < L.n; i++) {
@@ -78,15 +79,14 @@ export function createRigView(exp: Experiment): RigView {
       let live = 0;
       for (let s = 0; s < 18; s++) if (L.nbr[i * 18 + s] >= 0) live++;
       const broken = isBroken(L.nodeU[i * 4 + 2], live);
-      const next = (slot: number, axis: number, out: number[]) => {
+      // Spacing to the +x, +y, +z neighbours, in lattice units.
+      const spacing = (slot: number, axis: number) => {
         const j = L.nbr[i * 18 + slot];
-        if (j < 0) { out[0] = 1; return; }
-        const d = pos[j * 3 + axis] - pos[i * 3 + axis];
-        out[0] = Math.abs(d);
+        if (j < 0) return 1;
+        return Math.abs(pos[j * 3 + axis] - pos[i * 3 + axis]);
       };
-      const xs = [1], ys = [1], zs = [1];
-      next(plusX, 0, xs); next(plusY, 1, ys); next(plusZ, 2, zs);
-      const [sx, sy, sz] = instanceScale([xs[0], ys[0], zs[0]], broken, rigs.brokenScale);
+      sp[0] = spacing(plusX, 0); sp[1] = spacing(plusY, 1); sp[2] = spacing(plusZ, 2);
+      const [sx, sy, sz] = instanceScale(sp, broken, rigs.brokenScale);
 
       _p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
       _s.set(sx, sy, sz);

@@ -32,7 +32,15 @@ export interface ActiveBench extends BenchSession {
   toPose: Pose;
   materialId: number;
   sizeIndex: number;
+  /** A GPU batch is in flight; no new one starts until it is read back. */
+  gpuBusy?: boolean;
 }
+
+/** Below this strain, batches are kept small so the elastic part of the
+ *  curve (about 0.1% strain for steel) gets enough samples for the
+ *  stiffness readout. */
+const FINE_STRAIN = 0.005;
+const FINE_STEPS = 10;
 
 export class Benches {
   active: ActiveBench | null = null;
@@ -115,10 +123,13 @@ export class Benches {
   update() {
     const a = this.active;
     if (!a) return;
-    if (a.running && !a.exp.done && a.solver) {
-      const n = Math.min(a.stepsPerFrame, MAX_STEPS_PER_BATCH);
+    if (a.running && !a.exp.done && a.solver && !a.gpuBusy) {
+      const strain = a.samples.length ? a.samples[a.samples.length - 1]!.strain : 0;
+      let n = Math.min(a.stepsPerFrame, MAX_STEPS_PER_BATCH);
+      if (strain < FINE_STRAIN) n = Math.min(n, FINE_STEPS);
       const batch: StepParams[] = [];
-      for (let i = 0; i < n && !a.exp.done; i++) batch.push(a.exp.next());
+      // next() reuses one params object, so each step gets a copy.
+      for (let i = 0; i < n && !a.exp.done; i++) batch.push({ ...a.exp.next() });
       if (batch.length) {
         if (a.gpu) void this.runGpu(a, batch);
         else {
@@ -188,21 +199,24 @@ export class Benches {
       ["Strain", last ? `${fmt(last.strain * 100)}%` : "-"],
       ["Stress now", last ? `${fmt(last.stress)} MPa` : "-"],
       ["Peak stress", `${fmt(peakStress(a.samples))} MPa`],
-      ["Strain at break", `${fmt(strainAtBreak(a.samples) * 100)}%`],
+      ["Strain at break", ((b) => (b === null ? "-" : `${fmt(b * 100)}%`))(strainAtBreak(a.samples))],
     ];
     const st = stiffnessEstimate(a.samples);
-    rows.push(["Stiffness", st === null ? "-" : `${fmt(st)} MPa/strain`]);
+    rows.push(["Stiffness (E)", st === null ? "-" : `${fmt(st / 1000)} GPa`]);
     if (a.exp.done) rows.push(["Status", "done"]);
     a.panel.setStats(rows);
   }
 
   private async runGpu(a: ActiveBench, batch: StepParams[]) {
+    a.gpuBusy = true;
     try {
       await a.gpu!.run(batch);
       if (this.active !== a) return;
       a.samples.push(a.exp.read(a.exp.lattice.out));
     } catch {
       // Fall through: keep running on whatever the last readback gave us.
+    } finally {
+      a.gpuBusy = false;
     }
   }
 

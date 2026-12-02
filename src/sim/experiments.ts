@@ -1,5 +1,6 @@
 import { boxGrid, buildLattice, type Lattice, type VoxelGrid } from "./lattice";
 import { defaultParams, type StepParams } from "./params";
+import tuning from "../../data/tuning.json";
 
 // The two P0 rigs. Each owns a lattice and drives it one step at a time:
 // next() returns the parameters for the coming step and moves the machine;
@@ -40,6 +41,15 @@ export interface TensileOptions {
   strainRate?: number;
   /** Stop at this strain. */
   maxStrain?: number;
+  /** Steps over which the crosshead eases up to full speed. */
+  rampSteps?: number;
+}
+
+/** 0 to 1 over n steps with zero slope at both ends; 1 when n is 0. */
+export function smoothRamp(step: number, n: number): number {
+  if (step >= n) return 1;
+  const t = step / n;
+  return t * t * (3 - 2 * t);
 }
 
 /** A square bar on the y axis with wider square ends: grip rows at full
@@ -74,14 +84,19 @@ export function tensileTest(o: TensileOptions): Experiment {
   const area = o.width * o.width * h * h;
   const params = defaultParams();
   const speed = rate * o.length;
+  const rampSteps = o.rampSteps ?? tuning.rampSteps;
+  let stepCount = 0;
   let disp = 0;
   const exp: Experiment = {
     kind: "tensile",
     lattice,
     done: false,
     next() {
-      params.group2Vel = [0, speed, 0];
-      disp += speed * params.dt;
+      // Ease in: starting at full speed sends a jolt down the bar that
+      // yields the rows next to the moving grip before the rest is loaded.
+      const v = speed * smoothRamp(++stepCount, rampSteps);
+      params.group2Vel = [0, v, 0];
+      disp += v * params.dt;
       if (disp / o.length >= maxStrain) exp.done = true;
       return params;
     },

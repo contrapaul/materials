@@ -321,6 +321,9 @@ owned folders. P0 is lead work only.
    The stiff ends concentrate strain at this resolution. Next ideas: a
    finer bar, a gauge that narrows slightly toward its centre (allowed by
    real test standards), or a per-node strength scale in the lattice.
+   Also ruled out: the start-up jolt. Easing the crosshead in
+   (`rampSteps`) fixed the early part of the curve but left the peak and
+   the break rows unchanged.
 3. Drawing: fixed-size cubes show gaps when a bar stretches. A deformed
    surface mesh or stretched cubes. Needed by P3.
 

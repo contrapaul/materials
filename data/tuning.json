@@ -3,6 +3,7 @@
   "dt": 0.001,
   "kFactor": 0.5,
   "massSafety": 1.0,
+  "rampSteps": 1000,
   "globalDamping": 0.01,
   "bondDamping": 0.1,
   "contactFactor": 1.0,

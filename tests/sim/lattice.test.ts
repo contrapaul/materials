@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { bondNoise, boxGrid, buildLattice, SLOT_COUNT, SLOTS } from "../../src/sim/lattice";
 import { materialByName } from "../../src/sim/materials";
-import { dogBoneGrid } from "../../src/sim/experiments";
+import { dogBoneGrid, smoothRamp } from "../../src/sim/experiments";
 
 describe("lattice", () => {
   const steel = materialByName("mild steel").id;
@@ -48,5 +48,14 @@ describe("dogBoneGrid", () => {
     expect(rowCount(4)).toBe(9);
     expect(rowCount(9)).toBe(9);
     expect(rowCount(17)).toBe(49);
+  });
+});
+
+describe("smoothRamp", () => {
+  test("eases from 0 to 1 and stays at 1", () => {
+    expect(smoothRamp(0, 100)).toBe(0);
+    expect(smoothRamp(50, 100)).toBeCloseTo(0.5);
+    expect(smoothRamp(100, 100)).toBe(1);
+    expect(smoothRamp(5, 0)).toBe(1);
   });
 });

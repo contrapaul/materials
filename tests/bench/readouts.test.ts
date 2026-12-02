@@ -17,17 +17,25 @@ describe("peakStress", () => {
 });
 
 describe("strainAtBreak", () => {
-  it("returns the last strain", () => {
-    expect(strainAtBreak(samples)).toBe(0.4);
-    expect(strainAtBreak([])).toBe(0);
+  it("is null while the specimen still carries load", () => {
+    expect(strainAtBreak(samples)).toBeNull();
+    expect(strainAtBreak([])).toBeNull();
+  });
+  it("is the strain where stress first falls below a tenth of the peak, after the peak", () => {
+    const broken = [...samples, { strain: 0.45, stress: 20 }, { strain: 0.5, stress: 0 }];
+    expect(strainAtBreak(broken)).toBe(0.45);
   });
 });
 
 describe("stiffnessEstimate", () => {
-  it("is the slope across the 15-45% window", () => {
-    const s = stiffnessEstimate(samples);
-    expect(s).not.toBeNull();
-    expect(s!).toBeCloseTo((200 - 100) / (0.2 - 0.1), 0);
+  it("is the slope of the elastic part, not the plastic plateau", () => {
+    // Steel-like: 200 GPa up to 250 MPa, then nearly flat.
+    const curve = [];
+    for (let i = 0; i <= 500; i++) {
+      const e = i * 0.0001;
+      curve.push({ strain: e, stress: Math.min(200e3 * e, 250 + 500 * e) });
+    }
+    expect(stiffnessEstimate(curve)!).toBeCloseTo(200e3, -3);
   });
   it("returns null for empty samples", () => {
     expect(stiffnessEstimate([])).toBeNull();

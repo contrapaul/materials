@@ -1,28 +1,205 @@
-import type { Prim } from "../../core/types";
-import type { Tool } from "../types";
+import * as THREE from "three";
+import type { BenchDef, FacilityLight, Prim } from "../../core/types";
+import type { PickHit, Tool } from "../types";
+import {
+  benchPlacement,
+  doorPlacement,
+  lightPos,
+  sitOnSurface,
+  snap,
+} from "./place";
 
-// P2 skeleton stub, owned by the place role: one tool that drops a 1 m box
-// where you click. Benches, lights, doors, cylinders and moving the start
-// are the place role's task.
+// Place tools: prims (box, cylinder), benches, lights, doors, start.
+// Every placement is one undo step and selects the new entry.
+
+const PRIM_SIZE: [number, number, number] = [1, 1, 1];
+const CYL_SIZE: [number, number, number] = [0.6, 1, 0.6];
+
+function ghost(size: [number, number, number], colour = "#9ec7ff"): THREE.Mesh {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(size[0], size[1], size[2]),
+    new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.4, depthWrite: false }),
+  );
+  mesh.visible = false;
+  return mesh;
+}
+
+function moveGhost(mesh: THREE.Object3D | undefined, visible: boolean) {
+  if (mesh) mesh.visible = visible;
+}
+
+function placePrim(shape: "box" | "cylinder", size: [number, number, number]): Tool {
+  const preview = ghost(size);
+  if (shape === "cylinder") {
+    preview.geometry.dispose();
+    preview.geometry = new THREE.CylinderGeometry(size[0] / 2, size[0] / 2, size[1], 24);
+  }
+  const place = (hit: PickHit) => {
+    const pos = sitOnSurface(hit.point, hit.normal, size);
+    const prim: Prim = {
+      id: "",
+      shape,
+      pos,
+      size: [...size] as [number, number, number],
+      colour: "#c9ccd0",
+      behaviour: "solid",
+    };
+    return prim;
+  };
+  return {
+    id: shape === "box" ? "place-box" : "place-cylinder",
+    label: shape === "box" ? "Box" : "Cylinder",
+    hint: `Click a surface to place a ${shape}.`,
+    preview,
+    onPick(hit, editor) {
+      const prim = place(hit);
+      prim.id = editor.doc.nextId("prim");
+      const ref = editor.doc.add("prim", prim);
+      editor.select([ref]);
+    },
+    onHover(hit, _editor) {
+      if (!hit) return moveGhost(preview, false);
+      preview.position.set(...place(hit).pos);
+      moveGhost(preview, true);
+    },
+  };
+}
+
+function placeBench(kind: "tensile" | "press"): Tool {
+  const preview = ghost([2.4, 0.9, 0.9], "#bfe3c0");
+  // The camera is not part of the tool contract, so the ghost and the bench
+  // face the side the click normal points to (the room side). For floor
+  // clicks there is no horizontal normal, so facing falls back to 0, the
+  // training room default: operator on the +z side. See the reply.
+  const at = (hit: PickHit) => {
+    const hint = hit.normal.y > 0.5
+      ? { x: hit.point.x, y: 0, z: hit.point.z + 1 }
+      : { x: hit.point.x + hit.normal.x, y: hit.point.y, z: hit.point.z + hit.normal.z };
+    return benchPlacement(hit.point, hit.normal, hint);
+  };
+  return {
+    id: kind === "tensile" ? "place-tensile-bench" : "place-press-bench",
+    label: kind === "tensile" ? "Tensile bench" : "Press bench",
+    hint: "Click the floor to place a bench.",
+    preview,
+    onPick(hit, editor) {
+      const { facing, benchPos, topPrim } = at(hit);
+      const benchId = editor.doc.nextId("bench");
+      const ref = { kind: "bench" as const, id: benchId };
+      editor.doc.edit((f) => {
+        const bench: BenchDef = { id: benchId, kind, pos: benchPos, facing };
+        (f.benches ??= []).push(bench);
+        if (topPrim) {
+          (f.prims ??= []).push({
+            id: editor.doc.nextId("prim"),
+            shape: "box",
+            pos: topPrim.pos,
+            size: topPrim.size,
+            colour: "#3c4148",
+            behaviour: "solid",
+            surface: "laminate",
+          });
+        }
+      });
+      editor.select([ref]);
+    },
+    onHover(hit, _editor) {
+      if (!hit) return moveGhost(preview, false);
+      const { benchPos } = at(hit);
+      preview.position.set(...benchPos);
+      moveGhost(preview, true);
+    },
+  };
+}
+
+function placeLight(kind: "point" | "spot" | "rect"): Tool {
+  const size: [number, number, number] = [0.3, 0.3, 0.3];
+  const preview = ghost(size, "#fff3c4");
+  const label = kind[0]!.toUpperCase() + kind.slice(1);
+  const make = (hit: PickHit): FacilityLight => {
+    const pos = lightPos(hit.point, hit.normal);
+    const base = { id: "", kind, pos, colour: "#fff2dd", range: 9 } as FacilityLight;
+    if (kind === "rect") { base.intensity = 6; base.range = 6; base.rectSize = [2.2, 1.2]; }
+    else if (kind === "spot") { base.intensity = 30; }
+    else { base.intensity = 14; }
+    return base;
+  };
+  return {
+    id: `place-${kind}-light`,
+    label: `${label} light`,
+    hint: `Click a surface to place a ${kind} light.`,
+    preview,
+    onPick(hit, editor) {
+      const light = make(hit);
+      light.id = editor.doc.nextId("light");
+      const ref = editor.doc.add("light", light);
+      editor.select([ref]);
+    },
+    onHover(hit, _editor) {
+      if (!hit) return moveGhost(preview, false);
+      preview.position.set(...make(hit).pos);
+      moveGhost(preview, true);
+    },
+  };
+}
+
+function placeDoor(): Tool {
+  const preview = ghost([1.0, 2.1, 0.2], "#ffc9c9");
+  const geoX = new THREE.BoxGeometry(0.2, 2.1, 1.0);
+  const geoZ = new THREE.BoxGeometry(1.0, 2.1, 0.2);
+  const make = (hit: PickHit) => doorPlacement(hit.point, hit.normal);
+  return {
+    id: "place-door",
+    label: "Door",
+    hint: "Click a wall to place a door.",
+    preview,
+    onPick(hit, editor) {
+      const { pos, size } = make(hit);
+      const ref = editor.doc.add("door", { id: editor.doc.nextId("door"), pos, size, requires: [] } as never);
+      editor.select([ref]);
+    },
+    onHover(hit, _editor) {
+      if (!hit) return moveGhost(preview, false);
+      const { pos, size } = make(hit);
+      preview.geometry = size[0] < size[2] ? geoX : geoZ;
+      preview.position.set(...pos);
+      moveGhost(preview, true);
+    },
+  };
+}
+
+function placeStart(): Tool {
+  const preview = ghost([0.3, 0.05, 0.3], "#c9f0d0");
+  return {
+    id: "place-start",
+    label: "Start",
+    hint: "Click the floor to move the player start.",
+    preview,
+    onPick(hit, editor) {
+      editor.doc.change(
+        { kind: "start", id: "start" },
+        { pos: [snap(hit.point.x), 0, snap(hit.point.z)] },
+      );
+      editor.select([{ kind: "start", id: "start" }]);
+    },
+    onHover(hit, _editor) {
+      if (!hit) return moveGhost(preview, false);
+      preview.position.set(snap(hit.point.x), 0.03, snap(hit.point.z));
+      moveGhost(preview, true);
+    },
+  };
+}
 
 export function placeTools(): Tool[] {
   return [
-    {
-      id: "place-box",
-      label: "Box",
-      hint: "Click a surface to place a box.",
-      onPick(hit, editor) {
-        const n = hit.normal;
-        const prim: Prim = {
-          id: editor.doc.nextId("prim"),
-          shape: "box",
-          pos: [hit.point.x + n.x * 0.5, hit.point.y + n.y * 0.5, hit.point.z + n.z * 0.5],
-          size: [1, 1, 1],
-          colour: "#c9ccd0",
-          behaviour: "solid",
-        };
-        editor.select([editor.doc.add("prim", prim)]);
-      },
-    },
+    placePrim("box", PRIM_SIZE),
+    placePrim("cylinder", CYL_SIZE),
+    placeBench("tensile"),
+    placeBench("press"),
+    placeLight("point"),
+    placeLight("spot"),
+    placeLight("rect"),
+    placeDoor(),
+    placeStart(),
   ];
 }

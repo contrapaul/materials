@@ -2,6 +2,29 @@
 
 Newest entry first.
 
+## 2026-12-02: P1 started with an Inkling swarm
+
+**Asked:** start P1 and put the Inkling swarm to work.
+
+**Built by the lead (commit 5727a52):** DART's Rapier setup, input, loop,
+first-person controller and voxel mesher copied in, with small changes
+(own voxel palette in `data/voxels.json`, plain material instead of DART's
+foam shader, `Mesher` type moved into `mesher.ts`). The game is now
+`index.html`; the P0 page moved to `spike.html`. Contracts in
+`src/core/types.ts`. One stub per role that works end to end: walk to a
+bench, press E, the camera jumps to the bench and a steel tensile test runs
+on the CPU solver. Checked in the browser.
+
+**Swarm:** six agents on the Spark, briefs in `.swarm/briefs/`, cards in
+`docs/plan/P1.md`, ownership in `.swarm/ownership`. Roles: look, player,
+room, specimen, bench (worktrees `../materials-<role>`), and editor-scout
+(a planner writing `docs/plan/editor-port.md` for P2). Merge order: look,
+player, room, specimen, bench.
+
+**Decided:** the room format is a subset of DART's Level format with the
+same field names, so the P2 editor port can reuse DART's panels. Specimens
+on a bench are drawn as scale models at a readable size.
+
 ## 2026-12-02: moved out of edu
 
 The repo moved from `edu/tools/materials` to `~/Documents/GitHub/materials`

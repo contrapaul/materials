@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { bondNoise, boxGrid, buildLattice, SLOT_COUNT, SLOTS } from "../../src/sim/lattice";
 import { materialByName } from "../../src/sim/materials";
+import { dogBoneGrid } from "../../src/sim/experiments";
 
 describe("lattice", () => {
   const steel = materialByName("mild steel").id;
@@ -33,5 +34,19 @@ describe("lattice", () => {
       expect(a).toBeGreaterThanOrEqual(0);
       expect(a).toBeLessThan(1);
     }
+  });
+});
+
+describe("dogBoneGrid", () => {
+  test("has full-width ends, a narrow gauge and a one-row-per-voxel taper", () => {
+    const g = dogBoneGrid(3, 10, 2, 2, 1);
+    expect([g.nx, g.ny, g.nz]).toEqual([7, 18, 7]);
+    const rowCount = (y: number) => { let c = 0; for (let z = 0; z < g.nz; z++) for (let x = 0; x < g.nx; x++) if (g.cells[x + g.nx * (y + g.ny * z)]) c++; return c; };
+    expect(rowCount(0)).toBe(49);
+    expect(rowCount(2)).toBe(49);
+    expect(rowCount(3)).toBe(25);
+    expect(rowCount(4)).toBe(9);
+    expect(rowCount(9)).toBe(9);
+    expect(rowCount(17)).toBe(49);
   });
 });

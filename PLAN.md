@@ -315,7 +315,12 @@ owned folders. P0 is lead work only.
    free pieces fall very slowly, so they probably need to become rigid
    debris, as DART's islands do. Needed by P5.
 2. Specimen shapes: dog-bone bars so breaks happen in the gauge length, not
-   at the grips. Needed by P3.
+   at the grips. Needed by P3. Tried 2026-12-02 (`shoulder` option in
+   `tensileTest`): with a 5-voxel bar the break moved from the grip edge
+   to the shoulder edge, and pulling from both ends did not move it either.
+   The stiff ends concentrate strain at this resolution. Next ideas: a
+   finer bar, a gauge that narrows slightly toward its centre (allowed by
+   real test standards), or a per-node strength scale in the lattice.
 3. Drawing: fixed-size cubes show gaps when a bar stretches. A deformed
    surface mesh or stretched cubes. Needed by P3.
 

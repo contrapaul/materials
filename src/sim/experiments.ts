@@ -1,4 +1,4 @@
-import { boxGrid, buildLattice, type Lattice } from "./lattice";
+import { boxGrid, buildLattice, type Lattice, type VoxelGrid } from "./lattice";
 import { defaultParams, type StepParams } from "./params";
 
 // The two P0 rigs. Each owns a lattice and drives it one step at a time:
@@ -28,6 +28,12 @@ export interface TensileOptions {
   length: number;
   /** Rows of voxels held by each grip. */
   grip?: number;
+  /** Dog-bone shoulders: extra voxels on each side of the gauge section at
+   *  the grips, narrowing over the same number of rows. 0 (the default) is a plain bar.
+   *  Tried as the default on 2026-12-02: steel still broke at the first
+   *  gauge row (next to the shoulder instead of the grip) and peaked higher,
+   *  so it stays opt-in. See PLAN.md open question 2. */
+  shoulder?: number;
   /** Voxel size in metres. */
   h?: number;
   /** Strain per simulated second. */
@@ -36,13 +42,31 @@ export interface TensileOptions {
   maxStrain?: number;
 }
 
+/** A square bar on the y axis with wider square ends: grip rows at full
+ *  width, then a taper of sh rows down to the gauge width. */
+export function dogBoneGrid(width: number, length: number, grip: number, sh: number, materialId: number): VoxelGrid {
+  const nx = width + 2 * sh;
+  const ny = length + 2 * (grip + sh);
+  const cells = new Uint8Array(nx * ny * nx);
+  for (let y = 0; y < ny; y++) {
+    const fromEnd = Math.min(y, ny - 1 - y);
+    // Extra half-width at this row: sh in the grips, shrinking 1 per row in the taper.
+    const extra = Math.max(0, Math.min(sh, grip + sh - fromEnd));
+    const lo = sh - extra, hi = sh + width + extra;
+    for (let z = lo; z < hi; z++) for (let x = lo; x < hi; x++) cells[x + nx * (y + ny * z)] = materialId;
+  }
+  return { nx, ny, nz: nx, cells };
+}
+
 /** A square bar standing on the y axis. The bottom grip holds still, the top
  *  grip (the crosshead) pulls up at a steady rate. */
 export function tensileTest(o: TensileOptions): Experiment {
   const grip = o.grip ?? 3;
   const h = o.h ?? 0.001;
-  const ny = o.length + 2 * grip;
-  const lattice = buildLattice(boxGrid(o.width, ny, o.width, o.materialId), h, (_x, y) =>
+  const sh = o.shoulder ?? 0;
+  const end = grip + sh; // rows from each end that are not gauge section
+  const ny = o.length + 2 * end;
+  const lattice = buildLattice(dogBoneGrid(o.width, o.length, grip, sh, o.materialId), h, (_x, y) =>
     y < grip ? 1 : y >= ny - grip ? 2 : 0,
   );
   const rate = o.strainRate ?? 0.02;

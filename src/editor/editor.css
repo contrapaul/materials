@@ -1,0 +1,17 @@
+/* Layout only. Owned by the lead; the panels role styles its own panels in
+   src/editor/panels/panels.css. */
+:root {
+  --ed-bg: #16191d;
+  --ed-panel: #1f2328;
+  --ed-ink: #e8eaed;
+  --ed-ink-dim: #9aa1a9;
+  --ed-accent: #2f7fd1;
+  --ed-line: #2e343b;
+}
+html, body { margin: 0; height: 100%; background: var(--ed-bg); color: var(--ed-ink); font: 13px/1.4 system-ui, sans-serif; }
+body { display: grid; grid-template: "bar bar bar" auto "left view right" 1fr / 220px 1fr 280px; height: 100vh; overflow: hidden; }
+#bar { grid-area: bar; display: flex; gap: 6px; padding: 6px; background: var(--ed-panel); border-bottom: 1px solid var(--ed-line); }
+#left { grid-area: left; overflow: auto; background: var(--ed-panel); border-right: 1px solid var(--ed-line); }
+#right { grid-area: right; overflow: auto; background: var(--ed-panel); border-left: 1px solid var(--ed-line); }
+#viewport { grid-area: view; position: relative; overflow: hidden; }
+#viewport canvas { display: block; }

@@ -35,7 +35,8 @@ export function buildFacility(
   // Shell: fixed boxes, rotated about Y then the given rot.
   for (const b of f.shell) {
     const colour = material(materialId(b.material))?.color ?? 0x6f6788;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...b.size), surfaceMaterial(undefined, colour));
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...b.size), surfaceMaterial(b.surface, colour));
+    mesh.userData.entry = { kind: "shell", id: b.id };
     mesh.position.set(...b.pos);
     if (b.rotY) mesh.rotation.y = b.rotY * DEG;
     mesh.castShadow = mesh.receiveShadow = true;
@@ -55,6 +56,7 @@ export function buildFacility(
     const mesh = p.shape === "cylinder"
       ? new THREE.Mesh(new THREE.CylinderGeometry(p.size[0] / 2, p.size[0] / 2, p.size[1], 20), surfaceMaterial(p.surface, colour))
       : new THREE.Mesh(new THREE.BoxGeometry(...p.size), surfaceMaterial(p.surface, colour));
+    mesh.userData.entry = { kind: "prim", id: p.id };
     mesh.position.set(...p.pos);
     if (p.rot) mesh.quaternion.copy(quatFromRot(p.rot));
     mesh.castShadow = mesh.receiveShadow = true;
@@ -93,6 +95,7 @@ export function buildFacility(
     }
     const pool = mesher ?? new MesherPool();
     voxelMesh = new VolumeMesh(volume, pool, rapier, world, new THREE.Vector3(...v.origin));
+    voxelMesh.group.userData.entry = { kind: "voxels", id: "voxels" };
     group.add(voxelMesh.group);
   }
 
@@ -129,6 +132,7 @@ export function buildFacility(
   for (const d of f.doors ?? []) {
     if (!d.requires || d.requires.length === 0) continue;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(...d.size), surfaceMaterial(undefined, 0x2a2f38));
+    mesh.userData.entry = { kind: "door", id: d.id };
     mesh.position.set(...d.pos);
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);

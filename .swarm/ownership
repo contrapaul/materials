@@ -1,7 +1,8 @@
 # role: path, path  (lead owns everything not listed)
-room:      src/level/, src/voxel/, src/physics/, data/rooms/, tests/level/, docs/requests/room.md
-look:      src/render/, data/render.json, data/surfaces.json, data/voxels.json, tests/render/, docs/requests/look.md
-player:    src/player/, src/core/input.ts, src/core/loop.ts, data/player.json, data/input.json, src/ui/, tests/player/, tests/ui/, docs/requests/player.md
-specimen:  src/specimen/, data/rigs.json, tests/specimen/, docs/requests/specimen.md
-bench:     src/bench/, tests/bench/, docs/requests/bench.md
-editor-scout: docs/plan/editor-port.md
+# P2
+view:      src/editor/view/, tests/editor/view/, docs/requests/view.md
+panels:    src/editor/panels/, tests/editor/panels/, docs/requests/panels.md
+place:     src/editor/tools/, tests/editor/tools/, docs/requests/place.md
+voxel:     src/editor/voxel/, tests/editor/voxel/, docs/requests/voxel.md
+files:     src/editor/files/, tests/editor/files/, docs/requests/files.md
+p3-scout:  docs/plan/P3.md

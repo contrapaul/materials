@@ -23,6 +23,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, "index.html"),
         spike: resolve(import.meta.dirname, "spike.html"),
+        editor: resolve(import.meta.dirname, "editor.html"),
       },
       output: {
         manualChunks(id) {

@@ -40,6 +40,8 @@ export interface ShellBox extends Box {
   /** A name in data/voxels.json (used for its colour). */
   material: string;
   rotY?: number;
+  /** A surface name from data/surfaces.json, if any. */
+  surface?: string;
 }
 
 export interface Prim extends Box {
@@ -129,6 +131,10 @@ export interface RigView {
   update(exaggeration: number): void;
   dispose(): void;
 }
+
+/** Built meshes carry `userData.entry = { kind, id }` (an EntryRef from
+ *  src/editor/types.ts) so the editor can pick them. The voxel layer's group
+ *  carries { kind: "voxels", id: "voxels" }. */
 
 /** The state a bench gives its panel and its rig view. */
 export interface BenchSession {

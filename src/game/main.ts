@@ -8,16 +8,26 @@ import { buildFacility } from "../level/build";
 import { Benches } from "../bench/index";
 import type { Facility } from "../core/types";
 import { createUi } from "../ui/index";
-import training from "../../data/rooms/training.json";
+import { loadRoom } from "../core/room-store";
 
 // P1 skeleton: one room, first-person walking, benches you can use.
 // Owned by the lead; roles add to their own modules, not to this file.
 // Ask in docs/requests/<role>.md if a hook is missing here.
 
-const room = training as Facility;
+const params = new URLSearchParams(location.search);
+const room: Facility = await loadRoom(params.get("room"));
 const canvas = document.getElementById("view") as HTMLCanvasElement;
 const prompt = document.getElementById("prompt")!;
 const status = document.getElementById("status")!;
+
+// Play-in-editor: a way back to the editor on the same room.
+if (params.get("from") === "editor") {
+  const back = document.createElement("a");
+  back.id = "back-to-editor";
+  back.textContent = "Back to editor";
+  back.href = `editor.html?room=${encodeURIComponent((params.get("room") ?? "").replace(/^local:/, ""))}`;
+  document.getElementById("hud")!.append(back);
+}
 
 const { renderer, scene, camera } = createRenderer(canvas, { fog: [30, 80] });
 const { rapier, world } = await createPhysics();

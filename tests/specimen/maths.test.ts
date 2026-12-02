@@ -67,3 +67,62 @@ describe("isBroken", () => {
     expect(isBroken(0, 0)).toBe(false);
   });
 });
+
+import { temperatureColourRgb, thermalColourRgb, puddlePosition, hexToRgb as _h } from "../../src/specimen/maths";
+
+describe("temperature colour", () => {
+  const stops = [
+    { t: 400, colour: null as string | null },
+    { t: 500, colour: "#7a1e12" },
+    { t: 900, colour: "#ff7a1f" },
+    { t: 1300, colour: "#fff3c4" },
+  ];
+  it("keeps the material colour below the first stop", () => {
+    expect(temperatureColourRgb([0.5, 0.5, 0.5], 20, stops)).toEqual([0.5, 0.5, 0.5]);
+  });
+  it("reaches the stop colours at the stops", () => {
+    for (const [t, hex] of [[500, "#7a1e12"], [900, "#ff7a1f"], [1300, "#fff3c4"]] as const) {
+      const got = temperatureColourRgb([0.5, 0.5, 0.5], t, stops);
+      const want = _h(hex);
+      for (let k = 0; k < 3; k++) expect(got[k]).toBeCloseTo(want[k], 6);
+    }
+  });
+  it("blends linearly between two stops", () => {
+    const [r, g, b] = temperatureColourRgb([0.5, 0.5, 0.5], 700, stops);
+    const lo = _h("#7a1e12"), hi = _h("#ff7a1f");
+    expect(r).toBeCloseTo(lo[0] + (hi[0] - lo[0]) * 0.5, 5);
+    expect(g).toBeCloseTo(lo[1] + (hi[1] - lo[1]) * 0.5, 5);
+    expect(b).toBeCloseTo(lo[2] + (hi[2] - lo[2]) * 0.5, 5);
+  });
+  it("holds the top colour above the last stop", () => {
+    expect(temperatureColourRgb([0, 0, 0], 2000, stops)).toEqual(_h("#fff3c4"));
+  });
+});
+
+describe("thermal camera", () => {
+  it("maps cold to blue and hot to red", () => {
+    for (const t of [20, 800]) {
+      const got = thermalColourRgb(t, 20, 800, "#1630a8", "#ff2a1a");
+      const want = _h(t === 20 ? "#1630a8" : "#ff2a1a");
+      for (let k = 0; k < 3; k++) expect(got[k]).toBeCloseTo(want[k], 6);
+    }
+  });
+  it("clamps and blends mid-range", () => {
+    const [r, , b] = thermalColourRgb(410, 20, 800, "#1630a8", "#ff2a1a");
+    const lo = _h("#1630a8"), hi = _h("#ff2a1a");
+    expect(r).toBeCloseTo(lo[0] + (hi[0] - lo[0]) * 0.5, 5);
+    expect(b).toBeCloseTo(lo[2] + (hi[2] - lo[2]) * 0.5, 5);
+    for (const t of [0, 900]) {
+      const got = thermalColourRgb(t, 20, 800, "#1630a8", "#ff2a1a");
+      const want = _h(t === 0 ? "#1630a8" : "#ff2a1a");
+      for (let k = 0; k < 3; k++) expect(got[k]).toBeCloseTo(want[k], 6);
+    }
+  });
+});
+
+describe("puddle placement", () => {
+  it("drops to the hearth and spreads outward from centre", () => {
+    expect(puddlePosition(2, 5, 2, 3, 3, 1.5)).toEqual([3 + (2 - 3) * 1.5, 0, 3 + (2 - 3) * 1.5]);
+    expect(puddlePosition(3, 9, 3, 3, 3, 1.5)).toEqual([3, 0, 3]);
+  });
+});

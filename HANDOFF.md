@@ -2,6 +2,35 @@
 
 Newest entry first.
 
+## 2026-12-02: P2 map builder merged
+
+**Asked:** start P2.
+
+**Lead skeleton (9a70179):** `editor.html` and `src/editor/main.ts`;
+contracts in `src/editor/types.ts`; `FacilityDoc` with snapshot undo
+(`src/editor/doc.ts`, tested); rooms in IndexedDB (`src/core/room-store.ts`);
+built meshes carry `userData.entry`; the game reads `?room=` and links back
+to the editor. Task cards in `docs/plan/P2.md`.
+
+**Swarm:** view and panels and the p3-scout planner on the Spark (back up),
+place, voxel and files on the V100s. All merged; 110 tests.
+
+**Lead fixes:** `PickHit.eye` so new benches face the camera (place role's
+request); a ceiling cut-away in the editor view; voxel paint rounding and
+repaint duplicates; three control labels that wrongly carried `[Paul]`.
+
+**Checked in the browser:** editor opens inside the room with markers;
+placing a press bench and painting voxels through the tools; Play opens the
+stored room in the game; the new press bench runs clay on WebGPU to the
+end. Zooming out hides the ceiling.
+
+**Not verified or open:** transform handles were checked by the view role,
+not by me; the bench was entered through its API because the start overlay
+needs a real pointer lock; the press panel shows tensile readouts ("strain
+at break", stiffness) and its peak was recorded at zero strain, which P3
+should fix. `docs/plan/P3.md` is the p3-scout's draft (5 cards); the lead
+has not reviewed it yet.
+
 ## 2026-12-02: P1 merged
 
 **Asked:** merge the swarm's work when done; carry on with lead tasks; use

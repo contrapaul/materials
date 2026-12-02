@@ -135,7 +135,7 @@ export class PlayerController {
     if (this.mantle) return this.stepMantle(dt);
 
     // Dash: a short burst along the move direction (or straight ahead).
-    if (input.wasPressed("dash") && this.dashCooldown === 0) {
+    if (P.dashEnabled && input.wasPressed("dash") && this.dashCooldown === 0) {
       this.dashDir.copy(this.wish.lengthSq() > 0.01 ? this.wish : this.forward).normalize();
       this.dashLeft = P.dashTime;
       this.dashCooldown = P.dashCooldown;

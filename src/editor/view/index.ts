@@ -46,9 +46,10 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
   const ceilingY = Math.max(...shell.map((b) => b.pos[1] + b.size[1] / 2)) - 0.6; // below the ceiling
   const back = Math.max(0.5, backLimit);
   const camY = Math.min(start.pos[1] + CAM.openUp, ceilingY);
+  const center = new THREE.Vector3((minX + maxX) / 2, 0.6, (minZ + maxZ) / 2);
   const spot = {
     pos: [start.pos[0] + dir.x * back, camY, start.pos[2] + dir.z * back] as [number, number, number],
-    target: [start.pos[0], start.pos[1], start.pos[2]] as [number, number, number],
+    target: [center.x, center.y, center.z] as [number, number, number],
   };
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
   camera.position.set(...spot.pos);

@@ -6,8 +6,10 @@ import type { RigView } from "../core/types";
 import type { Experiment } from "../sim/experiments";
 import { materialById } from "../sim/materials";
 import rigs from "../../data/rigs.json";
-import { blendColourRgb, hexToRgb, instanceScale, isBroken } from "./maths";
-import { createTensileMachine, createPressMachine } from "./machines";
+import { blendColourRgb, hexToRgb, instanceScale, isBroken, armAngle } from "./maths";
+import {
+  createTensileMachine, createPressMachine, createImpactMachine, createHardnessMachine, createScaleMachine,
+} from "./machines";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -40,16 +42,49 @@ export function createRigView(exp: Experiment): RigView {
   mesh.frustumCulled = false;
   group.add(mesh);
 
-  const isTensile = exp.kind === "tensile";
-  const height = maxDim * 1.15;
   // model cross-section extent in x and z (lattice units)
   let w = 0;
+  let maxX = 0, maxY = 0, maxZ = 0;
   for (let i = 0; i < L.n; i++) {
     w = Math.max(w, L.cell[i * 3] + 1, L.cell[i * 3 + 2] + 1);
+    maxX = Math.max(maxX, L.cell[i * 3] + 1);
+    maxY = Math.max(maxY, L.cell[i * 3 + 1] + 1);
+    maxZ = Math.max(maxZ, L.cell[i * 3 + 2] + 1);
   }
-  const tension = isTensile ? createTensileMachine(height, w * 0.55) : null;
-  const press = !isTensile ? createPressMachine(height, w * 0.55) : null;
-  const machineGroup = tension ? tension.group : press!.group;
+  const height = maxDim * 1.15;
+
+  // width used by tensile/press machines (cross-section extent)
+  const crossW = w * 0.55;
+
+  let tension: ReturnType<typeof createTensileMachine> | null = null;
+  let press: ReturnType<typeof createPressMachine> | null = null;
+  let impact: ReturnType<typeof createImpactMachine> | null = null;
+  let hardness: ReturnType<typeof createHardnessMachine> | null = null;
+  let scaleRig: ReturnType<typeof createScaleMachine> | null = null;
+  let armLength = 1, pivotY = 1, pivotX = 0;
+
+  if (exp.kind === "tensile") {
+    tension = createTensileMachine(height, crossW);
+  } else if (exp.kind === "press") {
+    press = createPressMachine(height, crossW);
+  } else if (exp.kind === "impact") {
+    // support line x positions: distinct x of group 1 nodes
+    const supp = new Set<number>();
+    for (let i = 0; i < L.n; i++) if (L.nodeU[i * 4 + 1] === 1) supp.add(L.cell[i * 3]);
+    const supportXs = [...supp].sort((a, b) => a - b);
+    const c0 = Math.floor(maxX / 2) - 1; // striker mid-span column
+    pivotX = c0 + 0.5;
+    pivotY = maxY + 2.5;
+    armLength = 3.0; // tip just touches the bar top at rest
+    impact = createImpactMachine({
+      length: maxX, depth: maxZ, height: maxY, supportXs, pivotX, pivotY, armLength,
+    });
+  } else if (exp.kind === "hardness") {
+    hardness = createHardnessMachine({ size: maxX, height: maxY });
+  } else {
+    scaleRig = createScaleMachine({ size: maxX });
+  }
+  const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig!.group;
   group.add(machineGroup);
 
   // +x, +y, +z slot indices in lattice.ts
@@ -79,7 +114,6 @@ export function createRigView(exp: Experiment): RigView {
       let live = 0;
       for (let s = 0; s < 18; s++) if (L.nbr[i * 18 + s] >= 0) live++;
       const broken = isBroken(L.nodeU[i * 4 + 2], live);
-      // Spacing to the +x, +y, +z neighbours, in lattice units.
       const spacing = (slot: number, axis: number) => {
         const j = L.nbr[i * 18 + slot];
         if (j < 0) return 1;
@@ -87,7 +121,6 @@ export function createRigView(exp: Experiment): RigView {
       };
       sp[0] = spacing(plusX, 0); sp[1] = spacing(plusY, 1); sp[2] = spacing(plusZ, 2);
       const [sx, sy, sz] = instanceScale(sp, broken, rigs.brokenScale);
-
       _p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
       _s.set(sx, sy, sz);
       _m.compose(_p, _q, _s);
@@ -113,6 +146,14 @@ export function createRigView(exp: Experiment): RigView {
       tension.topGrip.position.y = y - 0.05;
     } else if (press) {
       press.platen.position.y = maxTop + 0.15;
+    } else if (impact) {
+      const edgeY = topCount ? meanTopY / topCount + 0.5 : height;
+      impact.arm.rotation.x = armAngle(pivotY, edgeY, armLength);
+    } else if (hardness) {
+      const tipY = topCount ? meanTopY / topCount + 0.5 : height;
+      hardness.indenter.position.y = tipY + hardness.indenterH / 2;
+      hardness.indenter.position.x = (maxX) / 2;
+      hardness.indenter.position.z = (maxZ - 1) / 2;
     }
   }
 
@@ -123,7 +164,7 @@ export function createRigView(exp: Experiment): RigView {
     update,
     dispose() {
       geo.dispose(); mat.dispose();
-      tension?.dispose(); press?.dispose();
+      tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();
     },
   };
 }

@@ -64,7 +64,25 @@
     { "id": "bench-i-leg2", "shape": "box", "pos": [1.1, 0.42, -1.65], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
     { "id": "bench-i-leg3", "shape": "box", "pos": [-1.1, 0.42, -1.15], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
     { "id": "bench-i-leg4", "shape": "box", "pos": [1.1, 0.42, -1.15], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
-    { "id": "bench-i-shelf", "shape": "box", "pos": [0, 0.25, -1.4], "size": [2.3, 0.05, 0.8], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" }
+    { "id": "bench-i-shelf", "shape": "box", "pos": [0, 0.25, -1.4], "size": [2.3, 0.05, 0.8], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-j-top", "shape": "box", "pos": [-3.2, 0.88, 0.6], "size": [2.4, 0.08, 0.9], "colour": "#3c4148", "behaviour": "solid", "surface": "laminate" },
+    { "id": "bench-j-leg1", "shape": "box", "pos": [-4.3, 0.42, 0.35], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-j-leg2", "shape": "box", "pos": [-2.1, 0.42, 0.35], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-j-leg3", "shape": "box", "pos": [-4.3, 0.42, 0.85], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-j-leg4", "shape": "box", "pos": [-2.1, 0.42, 0.85], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-j-shelf", "shape": "box", "pos": [-3.2, 0.25, 0.6], "size": [2.3, 0.05, 0.8], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-k-top", "shape": "box", "pos": [3.2, 0.88, 0.6], "size": [2.4, 0.08, 0.9], "colour": "#3c4148", "behaviour": "solid", "surface": "laminate" },
+    { "id": "bench-k-leg1", "shape": "box", "pos": [2.1, 0.42, 0.35], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-k-leg2", "shape": "box", "pos": [4.3, 0.42, 0.35], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-k-leg3", "shape": "box", "pos": [2.1, 0.42, 0.85], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-k-leg4", "shape": "box", "pos": [4.3, 0.42, 0.85], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-k-shelf", "shape": "box", "pos": [3.2, 0.25, 0.6], "size": [2.3, 0.05, 0.8], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-l-top", "shape": "box", "pos": [6.55, 0.88, 3.4], "size": [0.9, 0.08, 2.4], "colour": "#3c4148", "behaviour": "solid", "surface": "laminate" },
+    { "id": "bench-l-leg1", "shape": "box", "pos": [6.3, 0.42, 2.3], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-l-leg2", "shape": "box", "pos": [6.8, 0.42, 2.3], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-l-leg3", "shape": "box", "pos": [6.3, 0.42, 4.5], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-l-leg4", "shape": "box", "pos": [6.8, 0.42, 4.5], "size": [0.1, 0.8, 0.1], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" },
+    { "id": "bench-l-shelf", "shape": "box", "pos": [6.55, 0.25, 3.4], "size": [0.8, 0.05, 2.3], "colour": "#c9ccd0", "behaviour": "solid", "surface": "brushed-steel" }
   ],
   "voxels": { "size": 0.1, "origin": [5.2, 0, -4.5], "fills": [{ "min": [0, 0, 0], "max": [10, 4, 6], "material": "safety-yellow" }] },
   "lights": [
@@ -83,7 +101,10 @@
     { "id": "furnace-1", "kind": "furnace", "pos": [-6.55, 0.92, -2.2], "facing": 1.5708, "reach": 1.8 },
     { "id": "expansion-1", "kind": "expansion", "pos": [-6.55, 0.92, 2.2], "facing": 1.5708, "reach": 1.8 },
     { "id": "hotplate-1", "kind": "hotplate", "pos": [6.55, 0.92, -2.4], "facing": -1.5708, "reach": 1.8 },
-    { "id": "multimeter-1", "kind": "multimeter", "pos": [0, 0.92, -1.4], "facing": 0, "reach": 1.8 }
+    { "id": "multimeter-1", "kind": "multimeter", "pos": [0, 0.92, -1.4], "facing": 0, "reach": 1.8 },
+    { "id": "testbed-1", "kind": "testbed", "pos": [-3.2, 0.92, 0.6], "facing": 0, "reach": 1.8, "camera": { "pos": [-3.2, 1.75, 1.05], "target": [-3.2, 0.95, 0.6] } },
+    { "id": "drop-1", "kind": "drop", "pos": [3.2, 0.92, 0.6], "facing": 0, "reach": 1.8 },
+    { "id": "container-1", "kind": "container", "pos": [6.55, 0.92, 3.4], "facing": -1.5708, "reach": 1.8 }
   ],
   "doors": [
     { "id": "storage-door", "pos": [7.0, 1.0, 1.5], "size": [0.2, 2.0, 1.4], "requires": ["material-properties"] }

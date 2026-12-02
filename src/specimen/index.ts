@@ -1,36 +1,129 @@
+// Rig view: the specimen drawn as a scale model on the bench, inside a
+// machine from three.js primitives. Units of the group are lattice units;
+// group.scale turns them into metres (the "scale model" look).
 import * as THREE from "three";
 import type { RigView } from "../core/types";
 import type { Experiment } from "../sim/experiments";
 import { materialById } from "../sim/materials";
-
-// P1 skeleton stub, owned by the specimen role: one instanced cube per
-// lattice node, no machine, no damage colours.
+import rigs from "../../data/rigs.json";
+import { blendColourRgb, hexToRgb, instanceScale, isBroken } from "./maths";
+import { createTensileMachine, createPressMachine } from "./machines";
 
 const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _col = new THREE.Color();
+const _hotRgb = hexToRgb(rigs.hotColour);
+// Base colour of each material id, precomputed once.
+const baseRgb = new Map<number, [number, number, number]>();
 
 export function createRigView(exp: Experiment): RigView {
   const L = exp.lattice;
+  // Display scale: the model's tallest dimension is drawn at the
+  // rigs.json displayHeight (tensile ~25 cm tall, press ~12 cm).
+  let maxDim = 1;
+  for (let i = 0; i < L.n; i++) {
+    const x = L.cell[i * 3], y = L.cell[i * 3 + 1], z = L.cell[i * 3 + 2];
+    maxDim = Math.max(maxDim, x + 1, y + 1, z + 1);
+  }
+  const displayHeight = exp.kind === "tensile" ? rigs.displayHeight.tensile : rigs.displayHeight.press;
+  const scale = displayHeight / maxDim;
+
   const group = new THREE.Group();
-  const cube = new THREE.BoxGeometry(1, 1, 1);
-  const mat = new THREE.MeshStandardMaterial({ color: materialById(L.nodeU[0]!).color });
-  const mesh = new THREE.InstancedMesh(cube, mat, L.n);
+  group.scale.setScalar(scale);
+
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.65 });
+  const mesh = new THREE.InstancedMesh(geo, mat, L.n);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
   group.add(mesh);
-  // The lattice is in voxel units of L.h metres; draw at real size.
-  mesh.scale.setScalar(L.h);
+
+  const isTensile = exp.kind === "tensile";
+  const height = maxDim * 1.15;
+  // model cross-section extent in x and z (lattice units)
+  let w = 0;
+  for (let i = 0; i < L.n; i++) {
+    w = Math.max(w, L.cell[i * 3] + 1, L.cell[i * 3 + 2] + 1);
+  }
+  const tension = isTensile ? createTensileMachine(height, w * 0.55) : null;
+  const press = !isTensile ? createPressMachine(height, w * 0.55) : null;
+  const machineGroup = tension ? tension.group : press!.group;
+  group.add(machineGroup);
+
+  // +x, +y, +z slot indices in lattice.ts
+  const plusX = 0, plusY = 2, plusZ = 4;
+
+  function nodePos(i: number, out: [number, number, number], exag: number) {
+    const b = i * 8, c = i * 3;
+    const sx = L.state[b] - L.cell[c], sy = L.state[b + 1] - L.cell[c + 1], sz = L.state[b + 2] - L.cell[c + 2];
+    out[0] = L.cell[c] + sx * exag;
+    out[1] = L.cell[c + 1] + sy * exag;
+    out[2] = L.cell[c + 2] + sz * exag;
+  }
+
+  const pos = new Float32Array(L.n * 3);
+  const tmpPos: [number, number, number] = [0, 0, 0];
+
   function update(exaggeration: number) {
     for (let i = 0; i < L.n; i++) {
+      nodePos(i, tmpPos, exaggeration);
+      pos[i * 3] = tmpPos[0]; pos[i * 3 + 1] = tmpPos[1]; pos[i * 3 + 2] = tmpPos[2];
+    }
+    let meanTopY = 0, topCount = 0;
+    let maxTop = 0;
+    for (let i = 0; i < L.n; i++) {
       const b = i * 8;
-      const rx = L.cell[i * 3]!, ry = L.cell[i * 3 + 1]!, rz = L.cell[i * 3 + 2]!;
-      const s = L.state;
-      _m.makeTranslation(
-        rx + (s[b]! - rx) * exaggeration,
-        ry + (s[b + 1]! - ry) * exaggeration,
-        rz + (s[b + 2]! - rz) * exaggeration,
-      );
+      let live = 0;
+      for (let s = 0; s < 18; s++) if (L.nbr[i * 18 + s] >= 0) live++;
+      const broken = isBroken(L.nodeU[i * 4 + 2], live);
+      const next = (slot: number, axis: number, out: number[]) => {
+        const j = L.nbr[i * 18 + slot];
+        if (j < 0) { out[0] = 1; return; }
+        const d = pos[j * 3 + axis] - pos[i * 3 + axis];
+        out[0] = Math.abs(d);
+      };
+      const xs = [1], ys = [1], zs = [1];
+      next(plusX, 0, xs); next(plusY, 1, ys); next(plusZ, 2, zs);
+      const [sx, sy, sz] = instanceScale([xs[0], ys[0], zs[0]], broken, rigs.brokenScale);
+
+      _p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+      _s.set(sx, sy, sz);
+      _m.compose(_p, _q, _s);
       mesh.setMatrixAt(i, _m);
+
+      const mid = L.nodeU[i * 4];
+      let rgb = baseRgb.get(mid);
+      if (!rgb) { rgb = hexToRgb(materialById(mid).color); baseRgb.set(mid, rgb); }
+      const held = L.nodeU[i * 4 + 1] > 0;
+      const [cr, cg, cb] = blendColourRgb(rgb, _hotRgb, held ? 0 : L.out[i * 4 + 3], L.state[b + 3]);
+      _col.setRGB(cr, cg, cb);
+      mesh.setColorAt(i, _col);
+
+      if (L.nodeU[i * 4 + 1] === 2) { meanTopY += pos[i * 3 + 1]; topCount++; }
+      maxTop = Math.max(maxTop, pos[i * 3 + 1]);
     }
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+
+    if (tension) {
+      const y = topCount ? meanTopY / topCount : height;
+      tension.crosshead.position.y = y + 0.1;
+      tension.topGrip.position.y = y - 0.05;
+    } else if (press) {
+      press.platen.position.y = maxTop + 0.15;
+    }
   }
+
   update(1);
-  return { group, update, dispose: () => { cube.dispose(); mat.dispose(); } };
+
+  return {
+    group,
+    update,
+    dispose() {
+      geo.dispose(); mat.dispose();
+      tension?.dispose(); press?.dispose();
+    },
+  };
 }

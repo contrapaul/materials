@@ -89,12 +89,12 @@ export function createImpactMachine(opts: {
     group.add(m);
     pieces.push(m);
   };
-  add(box(length * 1.25, 0.5, depth * 1.6, dark), length / 2, -0.85, cz); // base
+  add(box(length * 1.18, 0.14, depth * 1.5, dark), length / 2, 0.07, cz); // base slab
   for (const x of supportXs) {
-    add(box(1.6, 0.7, depth * 1.3, steel), x, -0.35, cz); // anvil
+    add(box(1.15, 0.34, depth * 1.18, steel), x + 0.5, 0.24, cz); // anvil
   }
-  add(box(0.5, pivotY, 0.5, steel), pivotX, pivotY / 2 - 0.6, cz); // post
-  add(box(0.5, 0.5, depth * 1.5, steel), pivotX, pivotY, cz); // cross pin
+  add(box(0.4, pivotY, 0.4, steel), pivotX, pivotY / 2, -0.95); // post at the back
+  add(box(0.3, 0.3, depth + 1.3, steel), pivotX, pivotY, cz - 0.2); // cross pin
   const arm = new THREE.Group();
   arm.position.set(pivotX, pivotY, cz);
   const armMesh = box(0.35, armLength, 0.35, steel);
@@ -132,10 +132,10 @@ export function createHardnessMachine(opts: {
     group.add(m);
     pieces.push(m);
   };
-  add(box(size * 1.5, 0.4, size * 1.5, dark), size / 2, -0.5, cz); // base
-  add(box(size * 1.5, 0.2, size * 1.5, steel), size / 2, -0.05, cz); // clamp plate
-  add(box(0.4, height * 1.5, 0.4, steel), size * 0.5, height * 0.75, -0.7 + 0); // pillar (at back, z=0)
-  add(box(size * 0.9, 0.35, 0.5, steel), size / 2, height * 1.45, 0); // top arm
+  add(box(size * 1.5, 0.14, size * 1.5, dark), size / 2, 0.07, cz); // base slab
+  add(box(size * 1.35, 0.12, size * 1.35, steel), size / 2, 0.18, cz); // clamp plate
+  add(box(0.4, height * 1.6, 0.4, steel), size / 2, height * 0.8, -0.75); // pillar at the back
+  add(box(size * 0.7, 0.35, 0.5, steel), size / 2, height * 1.5, 0); // head arm
   const indenterH = 1.4;
   const geo = new THREE.ConeGeometry(0.55, indenterH, 4);
   const indenter = new THREE.Mesh(geo, steel);
@@ -148,7 +148,7 @@ export function createHardnessMachine(opts: {
   };
 }
 
-/** Scale: a flat pan on a pedestal with a box for a display. */
+/** Scale: a flat pan with a box for a display. */
 export function createScaleMachine(opts: {
   size: number; // cube edge in lattice units
 }): { group: THREE.Group; dispose(): void } {
@@ -161,11 +161,14 @@ export function createScaleMachine(opts: {
     group.add(m);
     pieces.push(m);
   };
-  add(box(size * 0.7, 0.9, size * 0.7, dark), size / 2, -0.95, cz); // pedestal
-  add(box(size * 1.35, 0.22, size * 1.35, steel), size / 2, -0.22, cz); // pan
-  const screen = box(size * 0.7, 0.5, 0.12, dark);
-  add(screen, size / 2, 1.5, -0.55); // display housing
-  add(box(size * 0.55, 0.32, 0.05, new THREE.MeshStandardMaterial({ color: "#9fe8a0", emissive: "#3d7a3d", emissiveIntensity: 0.6 })), size / 2, 1.5, -0.48); // screen
+  add(box(size * 1.4, 0.22, size * 1.4, steel), size / 2, 0.11, cz); // pan
+  const postX = size + 0.9;
+  add(box(0.35, 3.2, 0.35, steel), postX, 1.6, cz); // display post beside the cube
+  const housing = box(2.0, 1.35, 0.3, dark);
+  const housingY = 3.55;
+  add(housing, postX, housingY, cz); // display housing
+  const screen = box(1.5, 0.7, 0.06, new THREE.MeshStandardMaterial({ color: "#9fe8a0", emissive: "#3d7a3d", emissiveIntensity: 0.6 }));
+  add(screen, postX, housingY, cz + 0.17);
   return {
     group,
     dispose() { pieces.forEach((p) => p.geometry.dispose()); },

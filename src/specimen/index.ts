@@ -75,7 +75,7 @@ export function createRigView(exp: Experiment): RigView {
     const c0 = Math.floor(maxX / 2) - 1; // striker mid-span column
     pivotX = c0 + 0.5;
     pivotY = maxY + 2.5;
-    armLength = pivotY; // tip can reach the base
+    armLength = 3.0; // tip just touches the bar top at rest
     impact = createImpactMachine({
       length: maxX, depth: maxZ, height: maxY, supportXs, pivotX, pivotY, armLength,
     });

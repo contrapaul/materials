@@ -1,0 +1,55 @@
+.bench-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(560px, calc(100vw - 16px));
+  max-height: 46vh;
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--ink-dim);
+  border-radius: 10px 10px 0 0;
+  padding: 10px 14px 12px;
+  color: var(--ink);
+  font: 13px/1.4 system-ui, sans-serif;
+  backdrop-filter: blur(6px);
+}
+.bench-panel h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.bench-panel label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  color: var(--ink-dim);
+}
+.bench-panel label > *:first-child { flex: 0 0 130px; }
+.bench-panel select, .bench-panel input[type=range] { flex: 1; }
+.bench-panel output { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.bench-panel .buttons { display: flex; gap: 8px; margin: 8px 0; }
+.bench-panel button {
+  flex: 1; padding: 7px; border: 1px solid var(--ink-dim); border-radius: 6px;
+  background: var(--ink); color: var(--bg); font: inherit; cursor: pointer;
+}
+.bench-panel button:focus-visible, .bench-panel select:focus-visible, .bench-panel input:focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+.bench-panel .graph { width: 100%; height: auto; border: 1px solid var(--ink-dim); border-radius: 6px; background: transparent; }
+.bench-panel dl.stats {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; margin: 8px 0 0;
+}
+.bench-panel dt { color: var(--ink-dim); }
+.bench-panel dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+body.in-bench #crosshair { display: none; }
+@media (min-width: 700px) {
+  .bench-panel {
+    left: auto; right: 12px; bottom: 12px;
+    transform: none;
+    width: 380px; max-height: calc(100vh - 24px);
+    border-radius: 10px;
+  }
+}

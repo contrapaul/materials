@@ -2,6 +2,7 @@ import { MATERIALS, materialByName } from "../sim/materials";
 import type { Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
 import { SIZES, EXAGERATIONS } from "./options";
+import type { BenchKind } from "../core/types";
 import "./bench.css";
 
 // The bench panel: controls and readouts for the active test. DOM only; the
@@ -24,7 +25,7 @@ export class BenchPanel {
   private runButton: HTMLButtonElement;
 
   constructor(
-    readonly kind: "tensile" | "press",
+    readonly kind: BenchKind,
     defaultMaterialId: number,
     defaultSize: number,
     cb: PanelCallbacks,
@@ -32,7 +33,7 @@ export class BenchPanel {
     const el = document.createElement("div");
     el.className = "bench-panel";
     const title = document.createElement("h2");
-    title.textContent = kind === "tensile" ? "Tensile test" : "Press test";
+    title.textContent = TITLES[kind];
     el.append(title);
 
     const matLabel = label("Material");
@@ -171,6 +172,14 @@ function fmt(v: number) {
 }
 
 // Re-export for the bench: the default materials per kind.
-export function defaultMaterialId(kind: "tensile" | "press"): number {
-  return materialByName(kind === "tensile" ? "mild steel" : "modelling clay").id;
+export function defaultMaterialId(kind: BenchKind): number {
+  return materialByName(kind === "press" ? "modelling clay" : "mild steel").id;
 }
+
+const TITLES: Record<BenchKind, string> = {
+  tensile: "Tensile test",
+  press: "Press test",
+  impact: "Impact test",
+  hardness: "Hardness test",
+  scale: "Scale",
+};

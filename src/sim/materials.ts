@@ -72,7 +72,7 @@ export function bondRules(m: Material): BondRules {
     ? Math.min(tuning.maxHardening, Math.max(0, (utsStrain - y0) / m.elongation))
     : 0;
   const breakT = Math.max(utsStrain, y0) + m.elongation * tuning.neckFactor;
-  const yC = (m.compressive / E) * (m.compressiveBrittle ? 1 : tuning.yieldFactor);
+  const yC = (m.compressive / E) * (m.compressiveBrittle ? 1 : tuning.compressFactor);
   const breakC = m.compressiveBrittle ? yC : 0.9;
   return {
     kPerMetre: tuning.kFactor * m.E * 1e9,

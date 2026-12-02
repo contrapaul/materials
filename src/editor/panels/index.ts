@@ -1,6 +1,6 @@
 import "./panels.css";
 import type { Editor, EntryRef, EntryKind } from "../types";
-import type { Facility, Vec3 } from "../../core/types";
+import { BENCH_KINDS, type Facility, type Vec3 } from "../../core/types";
 import voxelData from "../../../data/voxels.json";
 import surfacesData from "../../../data/surfaces.json";
 import { groupOutliner } from "./outliner";
@@ -266,7 +266,7 @@ function primFields(host: HTMLElement, e: { shape: string; pos: Vec3; size: Vec3
 }
 
 function benchFields(host: HTMLElement, e: { kind: string; pos: Vec3; facing: number; reach?: number; camera?: { pos: Vec3; target: Vec3; fov?: number } }, change: (p: object) => void) {
-  row(host, "kind", selectInput(["tensile", "press"], e.kind, (v) => change({ kind: v })));
+  row(host, "kind", selectInput([...BENCH_KINDS], e.kind, (v) => change({ kind: v })));
   row(host, "pos", vec3Input(e.pos, 0.1, (v) => change({ pos: v })));
   row(host, "facing (deg)", numInput(round3(radToDeg(e.facing)), 1, (n) => change({ facing: degToRad(n) })));
   row(host, "reach", numInput(e.reach ?? 1.5, 0.1, (n) => change({ reach: n })));

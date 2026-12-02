@@ -113,7 +113,7 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
     let invMj = nodeF[j].x;
     let damp = P.bondDamping * 2.0 * sqrt(kL * 2.0 / (invM + invMj));
     let dv = dot(cur[j * 2u + 1u].xyz - v, n);
-    let fm = kL * rest * (ee - P.plasticVolume * 0.5 * (velI.w + cur[j * 2u + 1u].w)) + damp * dv;
+    let fm = kL * rest * (ee - P.plasticVolume * yC * 0.5 * (velI.w + cur[j * 2u + 1u].w)) + damp * dv;
     f += fm * n;
     plSum += 1.0 + pl;
     intact++;

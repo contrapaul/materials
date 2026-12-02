@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { BenchDef, FacilityLight, Prim } from "../../core/types";
+import { BENCH_KINDS, type BenchDef, type BenchKind, type FacilityLight, type Prim } from "../../core/types";
 import type { PickHit, Tool } from "../types";
 import {
   benchPlacement,
@@ -65,7 +65,15 @@ function placePrim(shape: "box" | "cylinder", size: [number, number, number]): T
   };
 }
 
-function placeBench(kind: "tensile" | "press"): Tool {
+const BENCH_LABELS: Record<BenchKind, string> = {
+  tensile: "Tensile bench",
+  press: "Press bench",
+  impact: "Impact bench",
+  hardness: "Hardness bench",
+  scale: "Scale bench",
+};
+
+function placeBench(kind: BenchKind): Tool {
   const preview = ghost([2.4, 0.9, 0.9], "#bfe3c0");
   // The bench faces the camera when the view passes hit.eye. Without it, it
   // faces the side the click normal points to; for floor clicks that falls
@@ -79,8 +87,8 @@ function placeBench(kind: "tensile" | "press"): Tool {
     return benchPlacement(hit.point, hit.normal, hint);
   };
   return {
-    id: kind === "tensile" ? "place-tensile-bench" : "place-press-bench",
-    label: kind === "tensile" ? "Tensile bench" : "Press bench",
+    id: `place-${kind}-bench`,
+    label: BENCH_LABELS[kind],
     hint: "Click the floor to place a bench.",
     preview,
     onPick(hit, editor) {
@@ -195,8 +203,7 @@ export function placeTools(): Tool[] {
   return [
     placePrim("box", PRIM_SIZE),
     placePrim("cylinder", CYL_SIZE),
-    placeBench("tensile"),
-    placeBench("press"),
+    ...BENCH_KINDS.map(placeBench),
     placeLight("point"),
     placeLight("spot"),
     placeLight("rect"),

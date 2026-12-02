@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { BenchDef, BenchSession } from "../core/types";
-import { tensileTest, pressTest, type Experiment, type Sample } from "../sim/experiments";
+import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
 import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu";
 import { createRigView } from "../specimen/index";
@@ -225,6 +225,10 @@ export class Benches {
       const pick = (SIZES.tensile[sizeIndex] ?? SIZES.tensile[0]);
       return tensileTest({ materialId, width: pick[1][0], length: pick[1][1] });
     }
+    // P3 stub: one size each; the bench role adds sizes and readouts.
+    if (def.kind === "impact") return impactTest({ materialId });
+    if (def.kind === "hardness") return hardnessTest({ materialId });
+    if (def.kind === "scale") return scaleTest({ materialId });
     const pick = (SIZES.press[sizeIndex] ?? SIZES.press[0]);
     return pressTest({ materialId, size: [pick[1][0], pick[1][0], pick[1][0]] });
   }

@@ -67,8 +67,11 @@ export class CpuSolver {
         const dv = (cur[c + 4] - vx) * nx + (cur[c + 5] - vy) * ny + (cur[c + 6] - vz) * nz;
         // Plastic flow keeps volume: nodes whose bonds have shrunk plastically
         // push their neighbours apart, so a squashed block bulges. Compression
-        // only: in tension the same push made metals far too strong.
-        const f = kL * rest * (ee - p.plasticVolume * 0.5 * (pi + cur[c + 7])) + damp * dv;
+        // only: in tension the same push made metals far too strong. The push
+        // is in units of the bond's compressive yield strain, so it stays in
+        // proportion to how easily each material flows (a flat push made
+        // squashed steel read about 1.8 times its table strength).
+        const f = kL * rest * (ee - p.plasticVolume * yC * 0.5 * (pi + cur[c + 7])) + damp * dv;
         plSum += 1 + pl;
         fx += f * nx; fy += f * ny; fz += f * nz;
         intact++;

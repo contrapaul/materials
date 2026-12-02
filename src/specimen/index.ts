@@ -27,7 +27,7 @@ export function createRigView(exp: Experiment): RigView {
     const x = L.cell[i * 3], y = L.cell[i * 3 + 1], z = L.cell[i * 3 + 2];
     maxDim = Math.max(maxDim, x + 1, y + 1, z + 1);
   }
-  const displayHeight = exp.kind === "tensile" ? rigs.displayHeight.tensile : rigs.displayHeight.press;
+  const displayHeight = rigs.displayHeight[exp.kind];
   const scale = displayHeight / maxDim;
 
   const group = new THREE.Group();

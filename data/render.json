@@ -1,0 +1,54 @@
+{
+  "_note": "Look of foam surfaces (ENG-07). Colours stay in materials.json. Pore cells are per voxel, so smaller voxels get finer pores.",
+  "quality": {
+    "default": "high",
+    "presets": {
+      "low": {
+        "pixelRatioMax": 1,
+        "antialias": false,
+        "shadows": false,
+        "shadowMapMax": 512,
+        "debrisMax": 60,
+        "breakoffMaxPieces": 8
+      },
+      "medium": {
+        "pixelRatioMax": 1.5,
+        "antialias": true,
+        "shadows": true,
+        "shadowMapMax": 1024,
+        "debrisMax": 100,
+        "breakoffMaxPieces": 12
+      },
+      "high": {
+        "pixelRatioMax": 2,
+        "antialias": true,
+        "shadows": true,
+        "shadowMapMax": 2048,
+        "debrisMax": 150,
+        "breakoffMaxPieces": 16
+      }
+    }
+  },
+  "foam": {
+    "poreCellsPerVoxel": 3,
+    "poreCoverage": 0.35,
+    "poreDepth": 0.14,
+    "tintVariation": 0.04,
+    "roughness": 0.95,
+    "roughnessVariation": 0.06,
+    "glow": 0.06,
+    "rim": 0.22,
+    "rimPower": 3
+  },
+  "pausedFrame": 0.25,
+  "ao": {
+    "levels": [0.5, 0.68, 0.84, 1.0]
+  },
+  "look": {
+    "_note": "R3-06: a level's global light when its lighting.gi says nothing. These are the look the game had before the options (no tone mapping, no sky light, the hemisphere's old ground colour), so no existing level changes until its own Lighting section turns them on (the lead, 2026-11-28).",
+    "toneMapping": "none",
+    "exposure": 1.0,
+    "skyLight": 0,
+    "bounce": "#3a2a60"
+  }
+}

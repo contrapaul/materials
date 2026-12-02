@@ -3,38 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Materials Lab spike</title>
-  <link rel="stylesheet" href="/src/spike/style.css">
+  <title>Materials Lab</title>
+  <link rel="stylesheet" href="/src/game/game.css">
 </head>
 <body>
   <canvas id="view"></canvas>
-  <div id="panel">
-    <h1>P0 solver spike</h1>
-    <label>Rig
-      <select id="rig">
-        <option value="tensile">Tensile tester</option>
-        <option value="press">Press</option>
-      </select>
-    </label>
-    <label>Material <select id="material"></select></label>
-    <label>Size <select id="size"></select></label>
-    <label>Solver
-      <select id="backend">
-        <option value="gpu">WebGPU</option>
-        <option value="cpu">CPU</option>
-      </select>
-    </label>
-    <label>Steps per frame <input id="steps" type="range" min="1" max="512" value="128"> <output id="stepsOut">128</output></label>
-    <label>Pull or press speed <input id="rate" type="range" min="-3" max="0" step="0.25" value="-1.5"> <output id="rateOut"></output></label>
-    <label>Show movement <select id="exag"><option value="1">true size</option><option value="10">10 times</option><option value="100">100 times</option></select></label>
-    <div class="buttons">
-      <button id="run" type="button">Run</button>
-      <button id="reset" type="button">Reset</button>
-    </div>
-    <canvas id="graph" width="320" height="200"></canvas>
-    <dl id="stats"></dl>
-    <p class="key"><span class="sw cool"></span> elastic <span class="sw hot"></span> yielding <span class="sw broken"></span> cracked <span class="sw held"></span> held by the machine</p>
+  <div id="hud">
+    <div id="crosshair"></div>
+    <div id="prompt" hidden></div>
+    <div id="status">Loading</div>
   </div>
-  <script type="module" src="/src/spike/main.ts"></script>
+  <script type="module" src="/src/game/main.ts"></script>
 </body>
 </html>

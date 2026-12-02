@@ -12,3 +12,11 @@ Rules from `~/Documents/CLAUDE.md` apply in full. Read `PLAN.md` and
 - Paul writes all story, names, dialogue and lesson wording: leave `[Paul]`.
 - Preflight: `.swarm/preflight.sh` (`npm run check`). Green before every
   commit. Conventional Commits.
+
+## Swarm (P1 onward)
+
+Inkling builders work in their own worktrees, one role each. The lead owns
+`src/core/types.ts`, `src/game/`, `src/sim/`, `src/spike/`, the HTML pages,
+config files and the plan documents. `.swarm/ownership` lists who owns what;
+the guard enforces it. A role that needs a change elsewhere writes it in
+`docs/requests/<role>.md`. Task cards for P1 are in `docs/plan/P1.md`.

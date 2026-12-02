@@ -1,0 +1,18 @@
+{
+  "meta": { "id": "training", "name": "[Paul]", "author": "[Paul]" },
+  "shell": [
+    { "id": "floor", "pos": [0, -0.1, 0], "size": [14, 0.2, 10], "material": "floor-concrete" },
+    { "id": "ceiling", "pos": [0, 3.6, 0], "size": [14, 0.2, 10], "material": "ceiling" },
+    { "id": "wall-n", "pos": [0, 1.75, -5.1], "size": [14.4, 3.5, 0.2], "material": "wall-white" },
+    { "id": "wall-s", "pos": [0, 1.75, 5.1], "size": [14.4, 3.5, 0.2], "material": "wall-white" },
+    { "id": "wall-w", "pos": [-7.1, 1.75, 0], "size": [0.2, 3.5, 10], "material": "wall-white" },
+    { "id": "wall-e", "pos": [7.1, 1.75, 0], "size": [0.2, 3.5, 10], "material": "wall-white" },
+    { "id": "bench-a", "pos": [-3, 0.45, -3.8], "size": [2.4, 0.9, 0.9], "material": "bench-top" },
+    { "id": "bench-b", "pos": [3, 0.45, -3.8], "size": [2.4, 0.9, 0.9], "material": "bench-top" }
+  ],
+  "playerStart": { "pos": [0, 0, 3.5], "yaw": 0 },
+  "benches": [
+    { "id": "tensile-1", "kind": "tensile", "pos": [-3, 0.9, -3.8], "facing": 0, "reach": 1.8 },
+    { "id": "press-1", "kind": "press", "pos": [3, 0.9, -3.8], "facing": 0, "reach": 1.8 }
+  ]
+}

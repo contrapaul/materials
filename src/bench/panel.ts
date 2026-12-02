@@ -1,7 +1,7 @@
 import { MATERIALS, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
-import { SIZES, EXAGERATIONS } from "./options";
+import { SIZES, EXAGERATIONS, FURNACE_TEMPS, DEFAULT_FURNACE_T } from "./options";
 import type { BenchKind } from "../core/types";
 import "./bench.css";
 
@@ -13,6 +13,7 @@ export interface PanelCallbacks {
   onSize(index: number): void;
   onSteps(n: number): void;
   onExaggeration(value: number): void;
+  onFurnaceT?(value: number): void;
   onStart(): void;
   onReset(): void;
 }
@@ -29,6 +30,7 @@ export class BenchPanel {
     defaultMaterialId: number,
     defaultSize: number,
     cb: PanelCallbacks,
+    private furnaceT: number = DEFAULT_FURNACE_T,
   ) {
     const el = document.createElement("div");
     el.className = "bench-panel";
@@ -53,6 +55,16 @@ export class BenchPanel {
     sizeLabel.append(size);
     el.append(sizeLabel);
 
+    if (kind === "furnace" && cb.onFurnaceT) {
+      const tempLabel = label("Furnace temperature");
+      const temp = selectbox();
+      for (const t of FURNACE_TEMPS) temp.add(option(`${t} C`, String(t)));
+      temp.value = String(this.furnaceT);
+      temp.addEventListener("change", () => cb.onFurnaceT!(Number(temp.value)));
+      tempLabel.append(temp);
+      el.append(tempLabel);
+    }
+
     const stepsLabel = label("Steps per frame");
     const steps = document.createElement("input");
     steps.type = "range";
@@ -74,8 +86,10 @@ export class BenchPanel {
     exag.value = "1";
     exag.addEventListener("change", () => cb.onExaggeration(Number(exag.value)));
     exagLabel.append(exag);
-    // The scale has no moving parts worth exaggerating.
-    if (kind !== "scale") el.append(exagLabel);
+    // The scale has no moving parts worth exaggerating; the heat rigs have
+    // no meaningful exaggeration either, except expansion (bar growth).
+    const exagAllowed = kind !== "scale" && (!["furnace", "hotplate", "multimeter"].includes(kind) || kind === "expansion");
+    if (exagAllowed) el.append(exagLabel);
 
     const buttons = document.createElement("div");
     buttons.className = "buttons";
@@ -88,8 +102,8 @@ export class BenchPanel {
     this.canvas.height = 150;
     this.canvas.className = "graph";
     this.graph = this.canvas.getContext("2d")!;
-    // The scale shows no graph.
-    if (kind !== "scale") el.append(this.canvas);
+    // The scale and multimeter show no graph.
+    if (kind !== "scale" && kind !== "multimeter") el.append(this.canvas);
 
     this.statsEl = document.createElement("dl");
     this.statsEl.className = "stats";
@@ -178,6 +192,8 @@ function fmt(v: number) {
 // Re-export for the bench: the default materials per kind.
 export function defaultMaterialId(kind: BenchKind): number {
   if (kind === "scale") return materialByName("aluminium").id;
+  if (kind === "furnace" || kind === "expansion") return materialByName("aluminium").id;
+  if (kind === "hotplate" || kind === "multimeter") return materialByName("copper").id;
   return materialByName(kind === "press" ? "modelling clay" : "mild steel").id;
 }
 

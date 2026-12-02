@@ -99,6 +99,15 @@ describe("container", () => {
     for (let i = 0; i < exp.lattice.n; i++) if (exp.lattice.state[i * STATE_STRIDE + 10] === 1) gone++;
     expect(gone).toBeGreaterThan(0);
   });
+  test("the pour plays out over seconds of frames, not in one", () => {
+    const e = containerTest({ materialId: id("mild steel"), contents: "acid" }) as ContainerExperiment;
+    let pouring = 0;
+    for (let f = 0; f < 5000 && !e.done; f++) {
+      e.next();
+      if (e.container.flow > 0) pouring++;
+    }
+    expect(pouring).toBeGreaterThan(60);
+  });
   test("acid eats aluminium faster than steel", () => {
     expect(fill("aluminium", "acid").leakedAt).toBeLessThan(fill("mild steel", "acid").leakedAt);
   });

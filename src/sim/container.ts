@@ -125,7 +125,13 @@ export function fastestRate(c: Container): number {
   return r;
 }
 
-/** Advance by dt seconds: eat the wet walls, then drain through any hole. */
+/** Longest a drain may run in one step, s. The step that opens the first
+ *  hole is a slow one (days), and draining over all of it emptied the
+ *  can in one frame, so nobody saw it pour. */
+export const MAX_DRAIN_DT = 1 / 60;
+
+/** Advance by dt seconds: eat the wet walls, then drain through any hole
+ *  (for at most MAX_DRAIN_DT). */
 export function stepContainer(c: Container, dt: number) {
   const { nx, ny, nz } = c;
   if (c.level > 0) {
@@ -160,7 +166,7 @@ export function stepContainer(c: Container, dt: number) {
     const area = c.holes.filter((k) => Math.floor(k / nx) % ny === hy).length * c.h * c.h;
     c.flow = 0.6 * area * Math.sqrt(2 * tuning.gravity * dh);
     const floor = (nx - 2) * (nz - 2) * c.h * c.h;
-    c.level = Math.max(hy + 0.5, c.level - (c.flow * dt) / floor / c.h);
+    c.level = Math.max(hy + 0.5, c.level - (c.flow * Math.min(dt, MAX_DRAIN_DT)) / floor / c.h);
     if (c.level - (hy + 0.5) < 1e-3) { c.level = hy; c.flow = 0; }
   }
   c.time += dt;

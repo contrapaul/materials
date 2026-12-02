@@ -1,0 +1,9 @@
+{
+  "_note": "Display scale of the specimen on the bench, in metres of model height. The rig is drawn as a scale model, not at real size.",
+  "displayHeight": {
+    "tensile": 0.25,
+    "press": 0.12
+  },
+  "hotColour": "#ff5a1f",
+  "brokenScale": 0.35
+}

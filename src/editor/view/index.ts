@@ -9,7 +9,7 @@ import { buildFacility } from "../../level/build";
 import { MesherPool } from "../../voxel/mesher-pool";
 import type { BuiltFacility } from "../../core/types";
 import type { Editor, EntryRef, PickHit } from "../types";
-import { EditorCamera, openCameraSpot, CAM } from "./camera";
+import { EditorCamera, CAM } from "./camera";
 import { markerFor, type Marker } from "./markers";
 import { patchFor } from "./patch";
 
@@ -29,7 +29,27 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
   sun.position.set(6, 12, 4);
   scene.add(sun);
 
-  const spot = openCameraSpot(editor.facility.playerStart);
+  // Open inside the room: pull back along the direction the start faces,
+  // but not past the room's edge, so a small room still opens in frame.
+  const start = editor.facility.playerStart;
+  const shell = editor.facility.shell;
+  const minX = Math.min(...shell.map((b) => b.pos[0] - b.size[0] / 2)) + 0.4;
+  const maxX = Math.max(...shell.map((b) => b.pos[0] + b.size[0] / 2)) - 0.4;
+  const minZ = Math.min(...shell.map((b) => b.pos[2] - b.size[2] / 2)) + 0.4;
+  const maxZ = Math.max(...shell.map((b) => b.pos[2] + b.size[2] / 2)) - 0.4;
+  const dir = new THREE.Vector3(Math.sin(start.yaw), 0, Math.cos(start.yaw));
+  let backLimit = CAM.openBack;
+  if (dir.x > 0.01) backLimit = Math.min(backLimit, (maxX - start.pos[0]) / dir.x);
+  else if (dir.x < -0.01) backLimit = Math.min(backLimit, (minX - start.pos[0]) / dir.x);
+  if (dir.z > 0.01) backLimit = Math.min(backLimit, (maxZ - start.pos[2]) / dir.z);
+  else if (dir.z < -0.01) backLimit = Math.min(backLimit, (minZ - start.pos[2]) / dir.z);
+  const ceilingY = Math.max(...shell.map((b) => b.pos[1] + b.size[1] / 2)) - 0.6; // below the ceiling
+  const back = Math.max(0.5, backLimit);
+  const camY = Math.min(start.pos[1] + CAM.openUp, ceilingY);
+  const spot = {
+    pos: [start.pos[0] + dir.x * back, camY, start.pos[2] + dir.z * back] as [number, number, number],
+    target: [start.pos[0], start.pos[1], start.pos[2]] as [number, number, number],
+  };
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
   camera.position.set(...spot.pos);
   camera.lookAt(...spot.target);
@@ -189,8 +209,20 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
   });
 
   function pick(x: number, y: number): PickHit | null {
+    scene.updateMatrixWorld();
     raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
-    const hits = raycaster.intersectObjects([built?.group, markers].filter(Boolean) as THREE.Object3D[], true);
+    // A marker is picked in front of the level behind it, like DART.
+    const markerHits = raycaster.intersectObjects([...markers.children], true);
+    if (markerHits.length) {
+      const hit = markerHits[0]!;
+      let node: THREE.Object3D | null = hit.object;
+      while (node && node.parent !== markers) node = node.parent;
+      const entry = (node?.userData.entry as EntryRef | undefined) ?? null;
+      const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+      return { point: hit.point, normal, entry, button: 0, shift: false };
+    }
+    if (!built) return null;
+    const hits = raycaster.intersectObjects([built.group], true);
     const hit = hits[0];
     if (!hit) return null;
     let o: THREE.Object3D | null = hit.object;

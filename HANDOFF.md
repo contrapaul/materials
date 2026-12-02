@@ -2,6 +2,47 @@
 
 Newest entry first.
 
+## 2026-12-03: P5 scale models and chemistry
+
+**Asked:** start P4, then go on to P5 (this entry is the P5 half).
+
+**Lead (a539bf2, plus the pour fix):**
+- **Materials:** sand and granite.
+- **testbed:** a steel footing pushed into sand, soft clay, a concrete slab on sand, an oak raft on sand, or bedrock. It eases to a stop the first time the ground pushes back with the building's pressure (held). It sinks if the ground never does before half the footing's height, or gives way after holding. The graph is settlement against time.
+- **drop:** a plate on two supports, pushed slowly. An energy count stands in for the falling weight.
+- **container:** solverless rules in `src/sim/container.ts`. Contents from `data/contents.json` eat wet wall cells, with seeded pits, and drain through holes by Torricelli's law. The clock is days while the walls hold and real time while they leak.
+- **Room:** three benches. The test bed has a bird's-eye camera.
+- Plan in `docs/plan/P5.md`.
+
+**Swarm:** specimen (Spark, 15 min) did the glass box, model building, drop tower, contents tint and capped pour stream. Bench (V100, 10 min) did the solverless loop, options and readouts. Both merged with no requests.
+
+**Results (CPU tests, WebGPU identical):**
+- Test bed at 150 kPa: sinks in sand, the slab cracks and gives way, bedrock holds.
+- Test bed at 50 kPa: sand holds, clay sinks.
+- The oak raft holds 400 kPa.
+- Drop tower (1 kg): glass and concrete break from 10 cm; steel and aluminium dent under 1 mm; acrylic holds from 10 cm and breaks from 1 m.
+- Container: acid eats a steel can through in about 70 days and it pours out at about 10 ml/s for 3 s. Aluminium goes faster; salt water only thins steel in 5 years; glass is never touched.
+- 243 tests green.
+- In the game on WebGPU:
+  - the sand bed sank under 150 kPa, with 90% of the ground cracked;
+  - glass broke from 0.5 m;
+  - the can leaked at 70 days and emptied.
+
+**Decided on the way (four tries at the test bed):**
+- Loading by weight crept far too slowly, because mass scaling makes the steel footing very heavy.
+- A servo that backed the footing off cracked the ground.
+- Readings taken at rest needed moves below float32 precision on bedrock.
+- So the footing is pushed at 0.1 voxels/s and stops on first contact with the building's pressure.
+- The ground's push lags the footing a lot on stiff ground (bedrock read 1900 kPa under 400). It is kept off the panel.
+- The box walls hold only the ground under the top layer, so a slab lies on the sand instead of spanning the box.
+- **Pour fix:** the step that opened the first hole was days long, and draining over all of it emptied the can in one frame. Draining now runs at most 1/60 s per step.
+
+**Not verified or open:**
+- Loose sand and debris have no contact (open question 1).
+- Settlements are right in kind and small in size.
+- From the bench camera, the pour stream can be hidden behind the can when the hole is in the back wall.
+- Panel explanations are still [Paul].
+
 ## 2026-12-03: P4 heat and electrics
 
 **Asked:** start P4, then go on to P5.

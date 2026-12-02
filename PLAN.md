@@ -298,7 +298,7 @@ wording [Paul].
 | P2 Map builder v1 | DART editor ported: paint voxels, place equipment, doors with checklist conditions, play in editor | Paul builds a room and runs the press in it |
 | P3 Core equipment | Tensile tester with graph, press, pendulum, hardness, scale | calibration tests pass for 10 materials |
 | P4 Heat and electrics (done 2026-12-03, see docs/plan/P4.md) | Heat field, furnace, hot plate, multimeter | melting, expansion and conductivity stations work |
-| P5 Scale models and chemistry | Scale-model test bed, foundations, granular soil, drop tower; containers, corrosion, pouring | a model block sinks in sand, cracks concrete, holds on bedrock; acid eats a steel can and the contents pour out |
+| P5 Scale models and chemistry (done 2026-12-03, see docs/plan/P5.md) | Scale-model test bed, foundations, granular soil, drop tower; containers, corrosion, pouring | a model block sinks in sand, cracks concrete, holds on bedrock; acid eats a steel can and the contents pour out |
 | P6 Smart and composites | Smart bench, lay-up bench | one rig per smart behaviour |
 | P7 Training and jobs | Intern checklist, locked doors, stations, notebook, client jobs, Paul's voice lines | full basic training playable |
 

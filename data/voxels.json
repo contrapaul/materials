@@ -1,12 +1,12 @@
 {
   "_note": "Facility building blocks (walls, floors, benches), not test materials. Test materials are in materials.json. A voxel stores one byte: 0 is empty, 1 to 255 index this table.",
   "materials": [
-    { "id": 1, "name": "floor-concrete", "color": "#8a8f94", "hardness": 1, "indestructible": true },
-    { "id": 2, "name": "wall-white", "color": "#e8e6e1", "hardness": 1, "indestructible": true },
+    { "id": 1, "name": "floor-concrete", "color": "#b9bdc2", "hardness": 1, "indestructible": true },
+    { "id": 2, "name": "wall-white", "color": "#eceff1", "hardness": 1, "indestructible": true },
     { "id": 3, "name": "wall-stripe", "color": "#2f7fd1", "hardness": 1, "indestructible": true },
     { "id": 4, "name": "bench-top", "color": "#3c4148", "hardness": 1, "indestructible": true },
     { "id": 5, "name": "bench-frame", "color": "#c9ccd0", "hardness": 1, "indestructible": true },
     { "id": 6, "name": "safety-yellow", "color": "#f2c12e", "hardness": 1, "indestructible": true },
-    { "id": 7, "name": "ceiling", "color": "#d4d6d8", "hardness": 1, "indestructible": true }
+    { "id": 7, "name": "ceiling", "color": "#e2e4e6", "hardness": 1, "indestructible": true }
   ]
 }

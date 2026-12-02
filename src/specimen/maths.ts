@@ -112,3 +112,36 @@ export function puddlePosition(
 ): [number, number, number] {
   return [centreX + (x - centreX) * spread, 0, centreZ + (z - centreZ) * spread];
 }
+
+// P5 container maths.
+
+/** Blend the contents' colour toward the rust colour by how much of the
+ *  wall has been eaten (fraction of starting wall mass, capped at 1). */
+export function tintContents(
+  colourHex: string,
+  rustHex: string,
+  fraction: number,
+): [number, number, number] {
+  const f = Math.max(0, Math.min(1, fraction));
+  return blendColourRgb(hexToRgb(colourHex), hexToRgb(rustHex), f, 0);
+}
+
+/** How much of the wall has been eaten: lost over the starting mass, clamped. */
+export function eatenFraction(lost: number, startingMass: number): number {
+  if (!(startingMass > 0)) return 0;
+  return Math.max(0, Math.min(1, lost / startingMass));
+}
+
+/** Cubes to spawn this frame from the current flow. 1 m3 of contents is
+ *  spread over 4e6 visual cubes: at 1.2e-5 m3/s and 1/60 s that is about
+ *  1 cube a frame. Never negative. */
+export function streamSpawnCount(flow: number, dt: number): number {
+  if (flow <= 0 || dt <= 0) return 0;
+  return Math.round(flow * dt * 4e6);
+}
+
+/** Keep at most max cubes alive, dropping the oldest. */
+export function capStream<T>(items: readonly T[], max: number): T[] {
+  if (items.length <= max) return [...items];
+  return items.slice(items.length - max);
+}

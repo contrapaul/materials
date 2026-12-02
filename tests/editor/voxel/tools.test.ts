@@ -19,3 +19,18 @@ describe("ensureLayer", () => {
     expect(ensureLayer(f)).toBe(existing);
   });
 });
+
+describe("paint tool", () => {
+  test("painting the same voxel twice leaves one fill", async () => {
+    const THREE = await import("three");
+    const { FacilityDoc } = await import("../../../src/editor/doc");
+    const { voxelTools } = await import("../../../src/editor/voxel/index");
+    const doc = new FacilityDoc(newFacility("t"));
+    const editor = { doc, get facility() { return doc.facility; }, select() {} } as never;
+    const paint = voxelTools().find((t) => t.id === "voxel-paint")!;
+    const hit = { point: new THREE.Vector3(0.05, 0, 0.05), normal: new THREE.Vector3(0, 1, 0), entry: null, button: 0, shift: false };
+    paint.onPick(hit, editor);
+    paint.onPick(hit, editor);
+    expect(doc.facility.voxels!.fills).toHaveLength(1);
+  });
+});

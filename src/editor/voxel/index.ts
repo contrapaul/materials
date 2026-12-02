@@ -81,6 +81,7 @@ function refreshPicker(): void {
 }
 
 function ensurePicker(editor: Editor, owner: Tool): void {
+  if (typeof document === "undefined") return; // headless tests
   if (picker && pickerOwner === owner) return;
   picker?.remove();
   buildPicker(editor, owner);
@@ -97,6 +98,7 @@ export function voxelTools(): Tool[] {
       editor.doc.edit((f) => {
         const layer = ensureLayer(f);
         const v = voxelInFront(layer, hit);
+        removeBox(layer, v, v); // painting over a voxel replaces it
         addBox(layer, v, v, paintMaterial);
         merge(layer);
       });

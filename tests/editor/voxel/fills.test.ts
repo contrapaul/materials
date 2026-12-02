@@ -106,3 +106,11 @@ describe("bucketFill", () => {
     expect(bucketFill(l, [9, 9, 9], "a")).toBe(false);
   });
 });
+
+describe("worldToVoxel rounding", () => {
+  test("a point on a voxel boundary lands in the voxel it starts", () => {
+    const layer: VoxelLayer = { size: 0.1, origin: [5.2, 0, -4.5], fills: [] };
+    expect(worldToVoxel(layer, [-4.9, 0.05, 0])[0]).toBe(-101);
+    expect(worldToVoxel(layer, [-5, 0.05, 0])[0]).toBe(-102);
+  });
+});

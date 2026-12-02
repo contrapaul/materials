@@ -96,11 +96,10 @@ export function voxelToWorld(layer: VoxelLayer, c: Vec3): Vec3 {
 
 /** Voxel index of a world position. */
 export function worldToVoxel(layer: VoxelLayer, p: Vec3): Vec3 {
-  return [
-    Math.floor((p[0] - layer.origin[0]) / layer.size),
-    Math.floor((p[1] - layer.origin[1]) / layer.size),
-    Math.floor((p[2] - layer.origin[2]) / layer.size),
-  ];
+  // Round to 1e-6 voxel first: (-4.9 - 5.2) / 0.1 is -101.00000000000001,
+  // which would floor into the wrong voxel.
+  const f = (i: 0 | 1 | 2) => Math.floor(Math.round(((p[i] - layer.origin[i]) / layer.size) * 1e6) / 1e6);
+  return [f(0), f(1), f(2)];
 }
 
 /** The connected same-material region containing a voxel: BFS over fills

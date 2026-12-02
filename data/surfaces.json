@@ -1,0 +1,11 @@
+{
+  "_note": "Lab surfaces for the materials bench room. Each is a texture drawn in code (src/render/surfaces.ts, no image files), tinted by the thing's own colour. scale: metres one repeat covers.",
+  "surfaces": {
+    "sealed-concrete": { "label": "Sealed concrete", "scale": 2 },
+    "lab-tile": { "label": "Lab tile", "scale": 1 },
+    "painted-wall": { "label": "Painted wall", "scale": 2 },
+    "brushed-steel": { "label": "Brushed steel", "scale": 2 },
+    "laminate": { "label": "Laminate", "scale": 1 },
+    "rubber-mat": { "label": "Rubber mat", "scale": 1 }
+  }
+}

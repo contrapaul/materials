@@ -209,6 +209,22 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
     editor.doc.change(ref, patchFor(ref.kind as "prim", entry, d));
   });
 
+  // Ceiling cut-away: a shell box whose bottom is above head height is moved
+  // to layer 1 (not drawn, not picked) while the camera is above its bottom,
+  // so orbiting out over the room shows the inside instead of the roof.
+  const CUT_HEIGHT = 2.5;
+  function cutAway() {
+    built?.group.traverse((o) => {
+      const e = o.userData.entry as EntryRef | undefined;
+      if (e?.kind !== "shell" || !(o as THREE.Mesh).isMesh) return;
+      const b = editor.doc.get(e) as { pos: number[]; size: number[] } | undefined;
+      if (!b) return;
+      const bottom = b.pos[1]! - b.size[1]! / 2;
+      if (bottom >= CUT_HEIGHT && camera.position.y > bottom) o.layers.set(1);
+      else o.layers.set(0);
+    });
+  }
+
   function pick(x: number, y: number): PickHit | null {
     scene.updateMatrixWorld();
     raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
@@ -220,7 +236,7 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
       while (node && node.parent !== markers) node = node.parent;
       const entry = (node?.userData.entry as EntryRef | undefined) ?? null;
       const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-      return { point: hit.point, normal, entry, button: 0, shift: false };
+      return { point: hit.point, normal, entry, button: 0, shift: false, eye: camera.position.clone() };
     }
     if (!built) return null;
     const hits = raycaster.intersectObjects([built.group], true);
@@ -230,7 +246,7 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
     while (o && !o.userData.entry) o = o.parent;
     const entry = (o?.userData.entry as EntryRef | undefined) ?? null;
     const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-    return { point: hit.point, normal, entry, button: 0, shift: false };
+    return { point: hit.point, normal, entry, button: 0, shift: false, eye: camera.position.clone() };
   }
 
   const nav = new EditorCamera(camera, renderer.domElement, (x, y) => pick(x, y)?.point ?? null);
@@ -286,6 +302,7 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
       camera.updateProjectionMatrix();
     }
     built?.update(1 / 60);
+    cutAway();
     renderer.render(scene, camera);
   };
   frame();

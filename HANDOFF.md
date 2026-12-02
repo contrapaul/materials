@@ -2,6 +2,39 @@
 
 Newest entry first.
 
+## 2026-12-02: P1 merged
+
+**Asked:** merge the swarm's work when done; carry on with lead tasks; use
+the V100s too.
+
+**What happened:** the Spark went unreachable 9 minutes into the first run
+(ping works, SSH hangs; it needs a restart). All six roles were relaunched
+on the two V100 Q4 servers (ports 8082 and 8083) and finished in 2 to 28
+minutes. Merged in order look, room, specimen, bench, player; preflight
+green after each, 57 tests at the end. The editor-scout plan is committed
+as a draft in `docs/plan/editor-port.md` (its merge-order line does not
+match its card names; tidy before P2).
+
+**Lead fixes after merge (88736bb):** the bench started a GPU batch every
+frame without waiting for the last one, and reused one params object for
+every step of a batch (wrong for the press). Stiffness now reads E from the
+elastic samples in GPa; break strain stays blank until the load drops.
+The crosshead eases in over `rampSteps` (data/tuning.json).
+
+**Solver findings:** dog-bone specimens (`shoulder` option, off by default)
+and the start-up ramp both left steel breaking next to the grip at about
+540 MPa. PLAN.md open question 2 has the details and next ideas.
+
+**Checked in the browser:** the room with prims, stripe, lights and voxel
+blocks; the start overlay; the tensile bench panel running steel on WebGPU
+with no console errors (before the player merge).
+
+**Not verified:** the bench after the player merge (the start overlay
+needs a real pointer lock, which automation cannot take); frame rate (the
+preview pane was throttled to about 1 fps); touch controls on a phone; the
+early E reading (340 GPa at 0.02% strain) settling toward 200 over a full
+run.
+
 ## 2026-12-02: P1 started with an Inkling swarm
 
 **Asked:** start P1 and put the Inkling swarm to work.

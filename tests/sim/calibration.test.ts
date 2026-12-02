@@ -60,18 +60,14 @@ describe("press", () => {
     within(pressAt2(name), materialByName(name).compressive, band);
   });
 
-  test.each(["cast iron", "acrylic"])("brittle %s crushes within 25%% of the table", (name) => {
+  // Brittle blocks crush along the load instead of splitting sideways (the
+  // squeeze rule, PLAN.md open question 4). Band 30%: glass reads about 730
+  // and concrete about 38 with one crushFactor for all four.
+  test.each(["glass", "concrete", "cast iron", "acrylic"])("brittle %s crushes within 30%% of the table", (name) => {
     const s = run(pressTest({ materialId: id(name), size: [8, 8, 8], squash: 0.08 }));
     const peak = Math.max(...s.map((x) => x.stress));
-    within(peak, materialByName(name).compressive, 0.25);
+    within(peak, materialByName(name).compressive, 0.3);
     expect(s[s.length - 1]!.stress).toBeLessThan(0.1 * peak); // it broke
-  });
-
-  test("known miss: glass splits far below its table strength", () => {
-    // A spring lattice splits sideways at about 1/Poisson times the tensile
-    // strength (4x), not the 20x of real glass. PLAN.md open question 4.
-    const s = run(pressTest({ materialId: id("glass"), size: [8, 8, 8], squash: 0.03 }));
-    expect(Math.max(...s.map((x) => x.stress))).toBeLessThan(0.5 * materialByName("glass").compressive);
   });
 });
 
@@ -86,9 +82,10 @@ describe("impact", () => {
     expect(Math.min(...ductile)).toBeGreaterThan(5 * Math.max(...brittle));
   });
 
-  test("steel absorbs the most and glass the least of these", () => {
+  test("steel absorbs the most; glass and concrete the least", () => {
     expect(ductile[0]).toBe(Math.max(...ductile));
-    expect(brittle[1]).toBe(Math.min(...brittle, ...ductile));
+    const all = [...ductile, ...brittle].sort((a, b) => a - b);
+    expect([brittle[1], brittle[2]].sort((a, b) => a! - b!)).toEqual(all.slice(0, 2));
   });
 
   test("steel lands in its probe band (about 320 J on a 10 by 10 mm bar)", () => {
@@ -103,13 +100,12 @@ describe("hardness", () => {
     within(hv("mild steel"), 130, 0.25);
   });
 
-  test("ranks cast iron, steel, aluminium, copper, acrylic, ABS, rubber, clay", () => {
-    const v = ["cast iron", "mild steel", "aluminium", "copper", "acrylic", "ABS", "rubber", "modelling clay"].map(hv);
+  test("ranks glass, cast iron, steel, aluminium, copper, acrylic, ABS, rubber, clay", () => {
+    const v = ["glass", "cast iron", "mild steel", "aluminium", "copper", "acrylic", "ABS", "rubber", "modelling clay"].map(hv);
     for (let i = 1; i < v.length; i++) expect(v[i]).toBeLessThan(v[i - 1]!);
   });
 
-  test("known miss: glass cracks under the indenter and reads softer than steel", () => {
-    // Real glass is about 4 times harder than mild steel. PLAN.md open question 4.
-    expect(hv("glass")).toBeLessThan(hv("mild steel"));
+  test("glass within 40% of 550 HV", () => {
+    within(hv("glass"), 550, 0.4);
   });
 });

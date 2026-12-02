@@ -84,6 +84,8 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
     rows.push(["Stress now", last ? `${fmt(last.stress)} MPa` : "-"]);
     const at2 = stressAt(samples, 0.02);
     rows.push(["Stress at 2%", at2 === null ? "-" : `${fmt(at2)} MPa`]);
+    // Brittle blocks crush before 2% strain, so the peak is their strength.
+    rows.push(["Peak stress", `${fmt(peakStress(samples))} MPa`]);
     status("running");
     return rows;
   }

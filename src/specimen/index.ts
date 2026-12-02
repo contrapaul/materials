@@ -1,6 +1,7 @@
 // Rig view: the specimen drawn as a scale model on the bench, inside a
 // machine from three.js primitives. Units of the group are lattice units;
 // group.scale turns them into metres (the "scale model" look).
+import { STATE_STRIDE } from "../sim/lattice";
 import * as THREE from "three";
 import type { RigView } from "../core/types";
 import type { Experiment } from "../sim/experiments";
@@ -94,7 +95,7 @@ export function createRigView(exp: Experiment): RigView {
   const plusX = 0, plusY = 2, plusZ = 4;
 
   function nodePos(i: number, out: [number, number, number], exag: number) {
-    const b = i * 8, c = i * 3;
+    const b = i * STATE_STRIDE, c = i * 3;
     const sx = L.state[b] - L.cell[c], sy = L.state[b + 1] - L.cell[c + 1], sz = L.state[b + 2] - L.cell[c + 2];
     out[0] = L.cell[c] + sx * exag;
     out[1] = L.cell[c + 1] + sy * exag;
@@ -113,7 +114,7 @@ export function createRigView(exp: Experiment): RigView {
     let meanTopY = 0, topCount = 0;
     let maxTop = 0;
     for (let i = 0; i < L.n; i++) {
-      const b = i * 8;
+      const b = i * STATE_STRIDE;
       let live = 0;
       for (let s = 0; s < 18; s++) if (L.nbr[i * 18 + s] >= 0) live++;
       const broken = isBroken(L.nodeU[i * 4 + 2], live);

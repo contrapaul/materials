@@ -127,7 +127,7 @@ export class Benches {
     if (!a) return;
     if (a.running && !a.exp.done && a.solver && !a.gpuBusy) {
       const strain = a.samples.length ? a.samples[a.samples.length - 1]!.strain : 0;
-      let n = Math.min(a.stepsPerFrame, MAX_STEPS_PER_BATCH);
+      let n = Math.min(a.stepsPerFrame, MAX_STEPS_PER_BATCH, a.exp.maxBatch ?? Infinity);
       if (FINE_KINDS.has(a.def.kind) && strain < FINE_STRAIN) n = Math.min(n, FINE_STEPS);
       const batch: StepParams[] = [];
       // next() reuses one params object, so each step gets a copy.

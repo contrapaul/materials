@@ -1,3 +1,4 @@
+import { STATE_STRIDE } from "../sim/lattice";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { CpuSolver } from "../sim/cpu";
@@ -142,7 +143,7 @@ function draw() {
   const base = new THREE.Color(materialById(Number(ui.material.value)).color);
   const hot = token("--hot"), broken = token("--broken"), held = token("--held");
   for (let i = 0; i < L.n; i++) {
-    const b = i * 8, c = i * 3;
+    const b = i * STATE_STRIDE, c = i * 3;
     const x = L.cell[c] + (L.state[b] - L.cell[c]) * exag;
     const y = L.cell[c + 1] + (L.state[b + 1] - L.cell[c + 1]) * exag;
     const z = L.cell[c + 2] + (L.state[b + 2] - L.cell[c + 2]) * exag;

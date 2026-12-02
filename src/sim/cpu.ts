@@ -1,4 +1,4 @@
-import { bondNoise, MAT_STRIDE, REST, SLOT_COUNT, type Lattice } from "./lattice";
+import { bondNoise, MAT_STRIDE, REST, SLOT_COUNT, STATE_STRIDE, type Lattice } from "./lattice";
 import type { StepParams } from "./params";
 
 // The reference solver: the same step as solver.wgsl, on the CPU. Tests run
@@ -23,20 +23,20 @@ export class CpuSolver {
     const cur = L.state, nxt = this.next;
     const dt = p.dt;
     for (let i = 0; i < L.n; i++) {
-      const b = i * 8;
+      const b = i * STATE_STRIDE;
       const px = cur[b], py = cur[b + 1], pz = cur[b + 2];
       const vx = cur[b + 4], vy = cur[b + 5], vz = cur[b + 6];
       const mi = nodeU[i * 4], group = nodeU[i * 4 + 1], nb0 = nodeU[i * 4 + 2];
       const invM = nodeF[i * 4];
       const mo = mi * MAT_STRIDE;
-      let fx = 0, fy = 0, fz = 0, intact = 0, util = 0, plSum = 0;
+      let fx = 0, fy = 0, fz = 0, intact = 0, util = 0, plSum = 0, eMin = 0;
       const pi = cur[b + 7];
 
       for (let s = 0; s < SLOT_COUNT; s++) {
         const k = i * SLOT_COUNT + s;
         const j = nbr[k];
         if (j < 0) continue;
-        const c = j * 8;
+        const c = j * STATE_STRIDE;
         const dx = cur[c] - px, dy = cur[c + 1] - py, dz = cur[c + 2] - pz;
         const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
         const rest = REST[s];
@@ -44,7 +44,18 @@ export class CpuSolver {
         // Brittle: a bond next to a crack is weaker, so the crack runs.
         const soften = Math.max(mats[mo + 7], mats[jo + 7]) * Math.max(cur[b + 3], cur[c + 3]);
         const v = (1 + p.variation * (2 * bondNoise(i, j) - 1)) * Math.max(0.1, 1 - soften);
-        const breakT = Math.min(mats[mo + 3], mats[jo + 3]) * v;
+        // Squeezed nodes hold their bonds together for longer in tension: in
+        // a spring lattice a squashed block's sideways bonds stretch (by a
+        // quarter of the squash inside, nearly all of it at the corners) even
+        // though nothing pulls on it. A node's squeeze is its most compressed
+        // bond strain from the last step, read from both ends, so both ends
+        // still make the same break decision.
+        // Only squeeze beyond the break strain counts: a bar pulled apart is
+        // squeezed sideways too (by a quarter of its stretch), and that must
+        // not make it stronger in tension.
+        const bT = Math.min(mats[mo + 3], mats[jo + 3]);
+        const sq = p.squeeze * Math.max(0, 0.5 * (cur[b + 8] + cur[c + 8]) - bT);
+        const breakT = (bT + sq) * v;
         const breakC = Math.min(mats[mo + 5], mats[jo + 5]) * v;
         const e = (len - rest) / rest;
         if (e > breakT || e < -breakC) {
@@ -73,6 +84,7 @@ export class CpuSolver {
         // squashed steel read about 1.8 times its table strength).
         const f = kL * rest * (ee - p.plasticVolume * yC * 0.5 * (pi + cur[c + 7])) + damp * dv;
         plSum += 1 + pl;
+        eMin = Math.min(eMin, e);
         fx += f * nx; fy += f * ny; fz += f * nz;
         intact++;
       }
@@ -104,6 +116,7 @@ export class CpuSolver {
       out[o + 3] = util;
       nxt[b + 3] = nb0 > 0 ? 1 - intact / nb0 : 0;
       nxt[b + 7] = intact > 0 ? Math.max(0, 1 - (plSum / intact) ** 3) : 0;
+      nxt[b + 8] = -eMin;
     }
     L.state = nxt;
     this.next = cur;

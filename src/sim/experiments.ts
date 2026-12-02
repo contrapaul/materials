@@ -1,4 +1,4 @@
-import { boxGrid, buildLattice, type Lattice, type VoxelGrid } from "./lattice";
+import { boxGrid, buildLattice, STATE_STRIDE, type Lattice, type VoxelGrid } from "./lattice";
 import { defaultParams, type StepParams } from "./params";
 import tuning from "../../data/tuning.json";
 import type { BenchKind } from "../core/types";
@@ -40,6 +40,9 @@ export interface Experiment {
    *  indenter face (hardness), the cube's base (scale). volume (m3): the
    *  whole specimen. */
   specimen: { area: number; volume: number };
+  /** Most steps between readings, for rigs whose peak can come and go
+   *  between two readings (a brittle block cracking). Unset: no limit. */
+  maxBatch?: number;
   next(): StepParams;
   read(out: Float32Array): Sample;
   done: boolean;
@@ -163,6 +166,7 @@ export function pressTest(o: PressOptions): Experiment {
   const exp: Experiment = {
     kind: "press",
     lattice,
+    maxBatch: 25,
     specimen: { area, volume: lattice.n * h ** 3 },
     done: false,
     next() {
@@ -187,7 +191,7 @@ export function pressTest(o: PressOptions): Experiment {
 /** Height of the block now, in voxels (top of the highest cube minus the floor). */
 export function blockHeight(lattice: Lattice): number {
   let top = -Infinity;
-  for (let i = 0; i < lattice.n; i++) top = Math.max(top, lattice.state[i * 8 + 1]);
+  for (let i = 0; i < lattice.n; i++) top = Math.max(top, lattice.state[i * STATE_STRIDE + 1]);
   return top + 0.5;
 }
 
@@ -232,6 +236,7 @@ export function impactTest(o: ImpactOptions): Experiment {
   const exp: Experiment = {
     kind: "impact",
     lattice,
+    maxBatch: 25,
     specimen: { area: (ny - notch) * nz * h * h, volume: lattice.n * h ** 3 },
     done: false,
     next() {
@@ -289,6 +294,7 @@ export function hardnessTest(o: HardnessOptions): Experiment {
   const exp: Experiment = {
     kind: "hardness",
     lattice,
+    maxBatch: 10,
     specimen: { area, volume: lattice.n * h ** 3 },
     done: false,
     next() {

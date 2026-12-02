@@ -12,6 +12,10 @@ import { bondRules, materialById } from "./materials";
 
 export const SLOT_COUNT = 18;
 
+/** Floats per node in Lattice.state: pos xyz + damage, vel xyz + plastic
+ *  volume pressure, squeeze + 3 spare. */
+export const STATE_STRIDE = 12;
+
 /** Neighbour offsets. Slot s and slot s ^ 1 point in opposite directions. */
 export const SLOTS: [number, number, number][] = [
   [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
@@ -39,7 +43,9 @@ export interface Lattice {
   /** Voxel size in metres. */
   h: number;
   dt: number;
-  /** Per node: pos xyz + damage, vel xyz + plastic volume pressure (8 floats). */
+  /** Per node, STATE_STRIDE floats: pos xyz + damage, vel xyz + plastic
+   *  volume pressure, then squeeze (the strain of the node's most compressed
+   *  bond, positive, 0 when none is) and three spare. */
   state: Float32Array;
   /** Per node, per slot: neighbour index, or -1 for none or broken. */
   nbr: Int32Array;
@@ -79,7 +85,7 @@ export function buildLattice(
     mats.set([kSI[id] * h, r.y0, r.hard, r.breakT, r.yC, r.breakC, r.density, r.soften], id * MAT_STRIDE);
   }
 
-  const state = new Float32Array(n * 8);
+  const state = new Float32Array(n * STATE_STRIDE);
   const nbr = new Int32Array(n * SLOT_COUNT).fill(-1);
   const plastic = new Float32Array(n * SLOT_COUNT);
   const nodeU = new Uint32Array(n * 4);
@@ -94,9 +100,9 @@ export function buildLattice(
         const i = index[c];
         if (i < 0) continue;
         const id = cells[c];
-        state[i * 8] = x;
-        state[i * 8 + 1] = y;
-        state[i * 8 + 2] = z;
+        state[i * STATE_STRIDE] = x;
+        state[i * STATE_STRIDE + 1] = y;
+        state[i * STATE_STRIDE + 2] = z;
         cell.set([x, y, z], i * 3);
         let count = 0;
         let sumK = tuning.contactFactor * kSI[id];

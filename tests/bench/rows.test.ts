@@ -33,6 +33,7 @@ describe("readoutRows", () => {
     expect(get(r, "Stiffness (E)")).toBeUndefined();
     expect(get(r, "Strain at break")).toBeUndefined();
     expect(get(r, "Stress at 2%")).toBeDefined();
+    expect(get(r, "Peak stress")).toBe("120 MPa");
   });
   it("impact reports travel, load and energy", () => {
     const samples = [{ strain: 0, stress: 0 }, { strain: 5, stress: 3 }];

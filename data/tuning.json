@@ -14,8 +14,10 @@
   "gravity": 9.81,
   "yieldFactor": 0.58,
   "compressFactor": 0.3,
+  "crushFactor": 1.25,
   "hardnessFactor": 2.05,
   "brittleSoftening": 3,
   "_calibration": "kFactor and yieldFactor were set from the CPU tensile probe on a 5 by 5 voxel bar: a cubic spring lattice measures E about 20 percent low at kFactor 0.4 and yields about 1.75 times high, because the diagonal bonds stay elastic after the axial bonds yield.",
-  "plasticVolume": 5
+  "plasticVolume": 5,
+  "squeeze": 2
 }

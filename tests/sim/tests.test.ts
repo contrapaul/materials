@@ -1,3 +1,4 @@
+import { STATE_STRIDE } from "../../src/sim/lattice";
 import { describe, expect, test } from "vitest";
 import { CpuSolver } from "../../src/sim/cpu";
 import { blockHeight, pressTest, tensileTest, type Experiment, type Sample } from "../../src/sim/experiments";
@@ -60,8 +61,8 @@ describe("press", () => {
     expect(blockHeight(exp.lattice)).toBeLessThan(10 * 0.7);
     let minx = Infinity, maxx = -Infinity;
     for (let i = 0; i < exp.lattice.n; i++) {
-      minx = Math.min(minx, exp.lattice.state[i * 8]);
-      maxx = Math.max(maxx, exp.lattice.state[i * 8]);
+      minx = Math.min(minx, exp.lattice.state[i * STATE_STRIDE]);
+      maxx = Math.max(maxx, exp.lattice.state[i * STATE_STRIDE]);
     }
     expect(maxx - minx + 1).toBeGreaterThan(11);
   });

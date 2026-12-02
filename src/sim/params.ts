@@ -21,6 +21,11 @@ export interface StepParams {
   variation: number;
   /** How hard plastic volume loss pushes back (0 = off). */
   plasticVolume: number;
+  /** Extra tensile break strain per unit of squeeze beyond the bond's own
+   *  break strain (squeeze: the two nodes' most compressed bond strain,
+   *  averaged), so brittle solids do not split sideways under a load that
+   *  squeezes them. 0 = off. */
+  squeeze: number;
 }
 
 export function defaultParams(): StepParams {
@@ -37,6 +42,7 @@ export function defaultParams(): StepParams {
     friction: tuning.contactFriction,
     variation: tuning.strengthVariation,
     plasticVolume: tuning.plasticVolume,
+    squeeze: tuning.squeeze,
   };
 }
 
@@ -57,4 +63,5 @@ export function packParams(p: StepParams, nodeCount: number, f32: Float32Array, 
   f32[o + 19] = p.variation;
   f32[o + 20] = p.plasticVolume;
   u32[o + 21] = nodeCount;
+  f32[o + 22] = p.squeeze;
 }

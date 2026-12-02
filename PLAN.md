@@ -326,14 +326,19 @@ owned folders. P0 is lead work only.
    the break rows unchanged.
 3. Drawing: fixed-size cubes show gaps when a bar stretches. A deformed
    surface mesh or stretched cubes. Needed by P3.
-4. Brittle materials under pressure. A spring lattice splits a brittle
-   block sideways at about 1 / Poisson's ratio (4) times its tensile
-   strength. Real glass and concrete reach 10 to 20 times. So in P3 the
-   press crushes glass at about 180 MPa (table 1000), concrete reads 51
-   (table 30), and glass reads softer than steel on the hardness bench
-   (real glass is about 4 times harder). Fix idea: bonds that break in
-   tension get stronger when their nodes are squeezed (a Mohr-Coulomb
-   style rule), in both solvers. Needed before students compare ceramics.
+4. Brittle materials under pressure. Fixed 2026-12-02, with limits. A
+   spring lattice split a brittle block sideways at about 1 / Poisson's
+   ratio (4) times its tensile strength (glass crushed at 180 MPa, table
+   1000; glass read softer than steel). Now each node stores its most
+   compressed bond strain ("squeeze", a third vec4 of state), and a bond's
+   tensile break strain grows by `squeeze` (2) times the two nodes' squeeze
+   beyond that break strain, so a pulled bar is unchanged (glass still
+   snaps at 50 MPa). Brittle crush strains are scaled by `crushFactor`
+   (1.25) because bonds along the load strain more than the block does.
+   Result: glass 730, concrete 38, cast iron 840, acrylic 141 (all within
+   30%); glass about 380 HV (handbook about 550), harder than steel. Left:
+   one crushFactor fits these four only to 30%; corner columns of a
+   lattice still bulge more than the middle.
 
 ---
 

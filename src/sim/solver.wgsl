@@ -8,7 +8,7 @@ struct Params {
   group1Vel: vec4f,
   group2Vel: vec4f,
   floorY: f32, platenY: f32, friction: f32, variation: f32,
-  plasticVolume: f32, nodeCount: u32, pad0: u32, pad1: u32,
+  plasticVolume: f32, nodeCount: u32, squeeze: f32, pad1: u32,
 };
 
 const SLOT_COUNT = 18u;
@@ -22,7 +22,8 @@ const SLOTS = array<vec3f, 18>(
 @group(0) @binding(0) var<uniform> P: Params;
 // Two vec4 per material: (kL, y0, hard, breakT), (yC, breakC, density, soften).
 @group(0) @binding(1) var<uniform> mats: array<vec4f, 128>;
-// Two vec4 per node: (pos, damage), (vel, plastic volume pressure).
+// Three vec4 per node: (pos, damage), (vel, plastic volume pressure),
+// (squeeze, spare, spare, spare).
 @group(0) @binding(2) var<storage, read> cur: array<vec4f>;
 @group(0) @binding(3) var<storage, read_write> nxt: array<vec4f>;
 @group(0) @binding(4) var<storage, read_write> nbr: array<i32>;
@@ -65,8 +66,8 @@ fn yieldBond(e: f32, p: f32, y0: f32, yC: f32, hard: f32) -> f32 {
 fn step(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
   if (i >= P.nodeCount) { return; }
-  let posI = cur[i * 2u];
-  let velI = cur[i * 2u + 1u];
+  let posI = cur[i * 3u];
+  let velI = cur[i * 3u + 1u];
   let p = posI.xyz;
   let v = velI.xyz;
   let u = nodeU[i];
@@ -77,13 +78,15 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
   var intact = 0u;
   var util = 0.0;
   var plSum = 0.0;
+  var eMin = 0.0;
+  let sqI = cur[i * 3u + 2u].x;
 
   for (var s = 0u; s < SLOT_COUNT; s++) {
     let k = i * SLOT_COUNT + s;
     let jj = nbr[k];
     if (jj < 0) { continue; }
     let j = u32(jj);
-    let posJ = cur[j * 2u];
+    let posJ = cur[j * 3u];
     let d = posJ.xyz - p;
     let len = length(d);
     let rest = length(SLOTS[s]);
@@ -92,7 +95,9 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
     let jB = mats[mj * 2u + 1u];
     let soften = max(mB.w, jB.w) * max(posI.w, posJ.w);
     let vr = (1.0 + P.variation * (2.0 * bondNoise(i, j) - 1.0)) * max(0.1, 1.0 - soften);
-    let breakT = min(mA.w, jA.w) * vr;
+    let bT = min(mA.w, jA.w);
+    let sq = P.squeeze * max(0.0, 0.5 * (sqI + cur[j * 3u + 2u].x) - bT);
+    let breakT = (bT + sq) * vr;
     let breakC = min(mB.y, jB.y) * vr;
     let e = (len - rest) / rest;
     if (e > breakT || e < -breakC) {
@@ -112,10 +117,11 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
     let n = d / len;
     let invMj = nodeF[j].x;
     let damp = P.bondDamping * 2.0 * sqrt(kL * 2.0 / (invM + invMj));
-    let dv = dot(cur[j * 2u + 1u].xyz - v, n);
-    let fm = kL * rest * (ee - P.plasticVolume * yC * 0.5 * (velI.w + cur[j * 2u + 1u].w)) + damp * dv;
+    let dv = dot(cur[j * 3u + 1u].xyz - v, n);
+    let fm = kL * rest * (ee - P.plasticVolume * yC * 0.5 * (velI.w + cur[j * 3u + 1u].w)) + damp * dv;
     f += fm * n;
     plSum += 1.0 + pl;
+    eMin = min(eMin, e);
     intact++;
   }
 
@@ -145,6 +151,7 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
     let m = plSum / f32(intact);
     press = max(0.0, 1.0 - m * m * m);
   }
-  nxt[i * 2u] = vec4f(np, damage);
-  nxt[i * 2u + 1u] = vec4f(nv, press);
+  nxt[i * 3u] = vec4f(np, damage);
+  nxt[i * 3u + 1u] = vec4f(nv, press);
+  nxt[i * 3u + 2u] = vec4f(-eMin, 0.0, 0.0, 0.0);
 }

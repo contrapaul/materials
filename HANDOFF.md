@@ -2,6 +2,39 @@
 
 Newest entry first.
 
+## 2026-12-02: brittle materials under pressure
+
+**Asked:** fix the brittle materials before P4 (PLAN.md open question 4).
+
+**Built:** a squeeze rule in both solvers. Node state is now 12 floats
+(`STATE_STRIDE`); the third vec4 holds the node's most compressed bond
+strain. A bond's tensile break strain grows by `tuning.squeeze` (2) times
+the two nodes' squeeze beyond that break strain; the threshold keeps a
+pulled bar unchanged. Brittle crush strains scaled by `tuning.crushFactor`
+(1.25). The param travels in the uniform's old padding slot.
+
+**Why the first tries failed:** the average bond strain missed the
+block's corner columns, which bulge about 3 times more than the middle,
+so the first bonds to break were corner diagonals. The most compressed
+bond catches them. Without the threshold, glass got stronger in tension
+too (64 MPa at squeeze 1.5).
+
+**Bench fix found on the way:** the panel sampled once per batch (up to
+512 steps), so glass read 0 HV and the press missed the crush peak.
+`Experiment.maxBatch` (press 25, impact 25, hardness 10) caps the batch;
+the press panel gained "Peak stress".
+
+**Results (CPU tests, WebGPU identical to one decimal):** press glass 730,
+concrete 38, cast iron 840, acrylic 141 (within 30%); hardness glass 380 HV,
+ranking glass, cast iron, steel, aluminium, copper, acrylic, ABS, rubber,
+clay; glass still snaps at 50 MPa in tension; impact oak now 84 J (yields
+in bending), cast iron 3.1, glass 1.1, concrete 0.13. 138 tests green.
+In the game on WebGPU: glass 380 HV, press peak 740 MPa, impact 1.1 J.
+
+**Not verified or open:** one crushFactor fits the four brittle materials
+only to 30%; glass hardness is about 30% under the handbook value; the
+press now runs about 10 s at the default size because of the batch cap.
+
 ## 2026-12-02: P3 core equipment merged
 
 **Asked:** start P3.

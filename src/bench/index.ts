@@ -7,7 +7,7 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { ENTER_SECONDS, interpolatePose, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { SIZES } from "./options";
+import { SIZES, DEFAULT_FURNACE_T } from "./options";
 import type { StepParams } from "../sim/params";
 
 // The bench keeper: tracks the active bench, moves the camera smoothly to its
@@ -32,6 +32,7 @@ export interface ActiveBench extends BenchSession {
   toPose: Pose;
   materialId: number;
   sizeIndex: number;
+  furnaceT: number;
   /** A GPU batch is in flight; no new one starts until it is read back. */
   gpuBusy?: boolean;
 }
@@ -84,10 +85,12 @@ export class Benches {
         onMaterial: (id) => { this.active && (this.active.materialId = id); this.rebuild(); },
         onSize: (i) => { this.active && (this.active.sizeIndex = i); this.rebuild(); },
         onSteps: (n) => { this.active && (this.active.stepsPerFrame = n); },
+        onFurnaceT: (v) => { this.active && (this.active.furnaceT = v); this.rebuild(); },
         onExaggeration: (v) => { this.active && (this.active.exaggeration = v); },
         onStart: () => { this.active && this.toggleRun(); },
         onReset: () => this.rebuild(),
       },
+      DEFAULT_FURNACE_T,
     );
     this.active = {
       def,
@@ -105,6 +108,7 @@ export class Benches {
       toPose: to,
       materialId: defaultMaterialId(def.kind),
       sizeIndex: 0,
+      furnaceT: DEFAULT_FURNACE_T,
     };
     document.body.classList.add("in-bench");
     document.body.append(panel.element);
@@ -165,7 +169,7 @@ export class Benches {
     if (!a) return;
     if (a.gpu) { a.gpu.destroy(); a.gpu = null; }
     if (a.view) { this.group.remove(a.view.group); a.view.dispose(); }
-    const exp = this.makeExperiment(a.def, a.materialId, a.sizeIndex);
+    const exp = this.makeExperiment(a.def, a.materialId, a.sizeIndex, a.furnaceT);
     const view = createRigView(exp);
     view.group.position.set(...a.def.pos);
     view.group.rotation.y = a.def.facing;
@@ -202,6 +206,7 @@ export class Benches {
       volume: a.exp.specimen.volume,
       done: a.exp.done,
       solver: a.gpu ? "WebGPU" : a.solver ? "CPU" : "starting",
+      furnaceT: a.furnaceT,
     }, a.exp);
     a.panel.setStats(rows);
   }
@@ -219,7 +224,7 @@ export class Benches {
     }
   }
 
-  private makeExperiment(def: BenchDef, materialId: number, sizeIndex: number): Experiment {
+  private makeExperiment(def: BenchDef, materialId: number, sizeIndex: number, furnaceT = DEFAULT_FURNACE_T): Experiment {
     if (def.kind === "tensile") {
       const pick = (SIZES.tensile[sizeIndex] ?? SIZES.tensile[0]);
       return tensileTest({ materialId, width: pick[1][0], length: pick[1][1] });
@@ -236,11 +241,22 @@ export class Benches {
       const pick = SIZES.scale[sizeIndex] ?? SIZES.scale[0];
       return scaleTest({ materialId, size: pick[1][0] });
     }
-    // P4 stubs (lead): the bench role adds options and readouts.
-    if (def.kind === "furnace") return furnaceTest({ materialId, size: SIZES.furnace[0][1][0] });
-    if (def.kind === "expansion") return expansionTest({ materialId, length: SIZES.expansion[0][1][0] });
-    if (def.kind === "hotplate") return hotplateTest({ materialId, length: SIZES.hotplate[0][1][0] });
-    if (def.kind === "multimeter") return multimeterTest({ materialId, size: [...SIZES.multimeter[0][1]] as [number, number, number] });
+    if (def.kind === "furnace") {
+      const pick = SIZES.furnace[sizeIndex] ?? SIZES.furnace[0];
+      return furnaceTest({ materialId, size: pick[1][0], furnaceT });
+    }
+    if (def.kind === "expansion") {
+      const pick = SIZES.expansion[sizeIndex] ?? SIZES.expansion[0];
+      return expansionTest({ materialId, length: pick[1][0] });
+    }
+    if (def.kind === "hotplate") {
+      const pick = SIZES.hotplate[sizeIndex] ?? SIZES.hotplate[0];
+      return hotplateTest({ materialId, length: pick[1][0] });
+    }
+    if (def.kind === "multimeter") {
+      const pick = SIZES.multimeter[sizeIndex] ?? SIZES.multimeter[0];
+      return multimeterTest({ materialId, size: [...pick[1]] as [number, number, number] });
+    }
     const pick = (SIZES.press[sizeIndex] ?? SIZES.press[0]);
     return pressTest({ materialId, size: [pick[1][0], pick[1][0], pick[1][0]] });
   }

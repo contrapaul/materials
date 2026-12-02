@@ -6,7 +6,7 @@ import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu
 import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { ENTER_SECONDS, interpolatePose, type Pose } from "./camera";
-import { peakStress, strainAtBreak, stiffnessEstimate } from "./readouts";
+import { readoutRows } from "./readouts";
 import { SIZES } from "./options";
 import type { StepParams } from "../sim/params";
 
@@ -39,6 +39,8 @@ export interface ActiveBench extends BenchSession {
 /** Below this strain, batches are kept small so the elastic part of the
  *  curve (about 0.1% strain for steel) gets enough samples for the
  *  stiffness readout. */
+// Only tensile and press use the fine-steps rule; other rigs keep full batches.
+const FINE_KINDS: ReadonlySet<string> = new Set(["tensile", "press"]);
 const FINE_STRAIN = 0.005;
 const FINE_STEPS = 10;
 
@@ -126,7 +128,7 @@ export class Benches {
     if (a.running && !a.exp.done && a.solver && !a.gpuBusy) {
       const strain = a.samples.length ? a.samples[a.samples.length - 1]!.strain : 0;
       let n = Math.min(a.stepsPerFrame, MAX_STEPS_PER_BATCH);
-      if (strain < FINE_STRAIN) n = Math.min(n, FINE_STEPS);
+      if (FINE_KINDS.has(a.def.kind) && strain < FINE_STRAIN) n = Math.min(n, FINE_STEPS);
       const batch: StepParams[] = [];
       // next() reuses one params object, so each step gets a copy.
       for (let i = 0; i < n && !a.exp.done; i++) batch.push({ ...a.exp.next() });
@@ -193,17 +195,14 @@ export class Benches {
 
   private refreshPanel(a: ActiveBench) {
     a.panel.drawGraph(a.samples);
-    const last = a.samples[a.samples.length - 1];
-    const rows: [string, string][] = [
-      ["Solver", a.gpu ? "WebGPU" : a.solver ? "CPU" : "starting"],
-      ["Strain", last ? `${fmt(last.strain * 100)}%` : "-"],
-      ["Stress now", last ? `${fmt(last.stress)} MPa` : "-"],
-      ["Peak stress", `${fmt(peakStress(a.samples))} MPa`],
-      ["Strain at break", ((b) => (b === null ? "-" : `${fmt(b * 100)}%`))(strainAtBreak(a.samples))],
-    ];
-    const st = stiffnessEstimate(a.samples);
-    rows.push(["Stiffness (E)", st === null ? "-" : `${fmt(st / 1000)} GPa`]);
-    if (a.exp.done) rows.push(["Status", "done"]);
+    const rows = readoutRows({
+      kind: a.def.kind,
+      samples: a.samples,
+      area: a.exp.specimen.area,
+      volume: a.exp.specimen.volume,
+      done: a.exp.done,
+      solver: a.gpu ? "WebGPU" : a.solver ? "CPU" : "starting",
+    }, a.exp);
     a.panel.setStats(rows);
   }
 
@@ -225,10 +224,18 @@ export class Benches {
       const pick = (SIZES.tensile[sizeIndex] ?? SIZES.tensile[0]);
       return tensileTest({ materialId, width: pick[1][0], length: pick[1][1] });
     }
-    // P3 stub: one size each; the bench role adds sizes and readouts.
-    if (def.kind === "impact") return impactTest({ materialId });
-    if (def.kind === "hardness") return hardnessTest({ materialId });
-    if (def.kind === "scale") return scaleTest({ materialId });
+    if (def.kind === "impact") {
+      const pick = SIZES.impact[sizeIndex] ?? SIZES.impact[0];
+      return impactTest({ materialId, size: [...pick[1]] as [number, number, number] });
+    }
+    if (def.kind === "hardness") {
+      const pick = SIZES.hardness[sizeIndex] ?? SIZES.hardness[0];
+      return hardnessTest({ materialId, size: [...pick[1]] as [number, number, number] });
+    }
+    if (def.kind === "scale") {
+      const pick = SIZES.scale[sizeIndex] ?? SIZES.scale[0];
+      return scaleTest({ materialId, size: pick[1][0] });
+    }
     const pick = (SIZES.press[sizeIndex] ?? SIZES.press[0]);
     return pressTest({ materialId, size: [pick[1][0], pick[1][0], pick[1][0]] });
   }
@@ -243,6 +250,3 @@ export function defaultCamera(d: BenchDef) {
   };
 }
 
-function fmt(v: number) {
-  return Number(v.toPrecision(2)).toLocaleString();
-}

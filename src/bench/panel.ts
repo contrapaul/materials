@@ -1,5 +1,5 @@
 import { MATERIALS, materialByName } from "../sim/materials";
-import type { Sample } from "../sim/experiments";
+import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
 import { SIZES, EXAGERATIONS } from "./options";
 import type { BenchKind } from "../core/types";
@@ -74,7 +74,8 @@ export class BenchPanel {
     exag.value = "1";
     exag.addEventListener("change", () => cb.onExaggeration(Number(exag.value)));
     exagLabel.append(exag);
-    el.append(exagLabel);
+    // The scale has no moving parts worth exaggerating.
+    if (kind !== "scale") el.append(exagLabel);
 
     const buttons = document.createElement("div");
     buttons.className = "buttons";
@@ -87,7 +88,8 @@ export class BenchPanel {
     this.canvas.height = 150;
     this.canvas.className = "graph";
     this.graph = this.canvas.getContext("2d")!;
-    el.append(this.canvas);
+    // The scale shows no graph.
+    if (kind !== "scale") el.append(this.canvas);
 
     this.statsEl = document.createElement("dl");
     this.statsEl.className = "stats";
@@ -121,8 +123,10 @@ export class BenchPanel {
     g.moveTo(pad - 4, H - pad);
     g.lineTo(W - 8, H - pad);
     g.stroke();
-    g.fillText(`${fmt(w.maxStress)} MPa`, 2, 12);
-    g.fillText(`strain ${fmt(w.maxStrain * 100)}%`, W - 96, H - 6);
+    const units = SAMPLE_UNITS[this.kind];
+    g.fillText(`${fmt(w.maxStress)} ${units.y}`, 2, 12);
+    const xLabel = units.x === "strain" ? `strain ${fmt(w.maxStrain * 100)}%` : `${fmt(w.maxStrain)} ${units.x}`;
+    g.fillText(xLabel, W - 96, H - 6);
     g.strokeStyle = ink;
     g.lineWidth = 1.5;
     g.beginPath();
@@ -173,6 +177,7 @@ function fmt(v: number) {
 
 // Re-export for the bench: the default materials per kind.
 export function defaultMaterialId(kind: BenchKind): number {
+  if (kind === "scale") return materialByName("aluminium").id;
   return materialByName(kind === "press" ? "modelling clay" : "mild steel").id;
 }
 

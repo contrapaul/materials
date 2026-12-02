@@ -7,7 +7,7 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { ENTER_SECONDS, interpolatePose, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { SIZES, DEFAULT_FURNACE_T } from "./options";
+import { SIZES, DEFAULT_FURNACE_T, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS } from "./options";
 import type { StepParams } from "../sim/params";
 
 // The bench keeper: tracks the active bench, moves the camera smoothly to its
@@ -33,6 +33,11 @@ export interface ActiveBench extends BenchSession {
   materialId: number;
   sizeIndex: number;
   furnaceT: number;
+  foundation: string;
+  pressure: number;
+  dropHeight: number;
+  dropMass: number;
+  contents: string;
   /** A GPU batch is in flight; no new one starts until it is read back. */
   gpuBusy?: boolean;
 }
@@ -86,6 +91,11 @@ export class Benches {
         onSize: (i) => { this.active && (this.active.sizeIndex = i); this.rebuild(); },
         onSteps: (n) => { this.active && (this.active.stepsPerFrame = n); },
         onFurnaceT: (v) => { this.active && (this.active.furnaceT = v); this.rebuild(); },
+        onFoundation: (id) => { this.active && (this.active.foundation = id); this.rebuild(); },
+        onPressure: (kPa) => { this.active && (this.active.pressure = kPa); this.rebuild(); },
+        onHeight: (m) => { this.active && (this.active.dropHeight = m); this.rebuild(); },
+        onMass: (kg) => { this.active && (this.active.dropMass = kg); this.rebuild(); },
+        onContents: (id) => { this.active && (this.active.contents = id); this.rebuild(); },
         onExaggeration: (v) => { this.active && (this.active.exaggeration = v); },
         onStart: () => { this.active && this.toggleRun(); },
         onReset: () => this.rebuild(),
@@ -109,6 +119,11 @@ export class Benches {
       materialId: defaultMaterialId(def.kind),
       sizeIndex: 0,
       furnaceT: DEFAULT_FURNACE_T,
+      foundation: DEFAULT_TESTBED_FOUNDATION,
+      pressure: DEFAULT_TESTBED_PRESSURE,
+      dropHeight: DEFAULT_DROP_HEIGHT,
+      dropMass: DEFAULT_DROP_MASS,
+      contents: DEFAULT_CONTAINER_CONTENTS,
     };
     document.body.classList.add("in-bench");
     document.body.append(panel.element);
@@ -129,7 +144,12 @@ export class Benches {
   update() {
     const a = this.active;
     if (!a) return;
-    if (a.running && !a.exp.done && a.solver && !a.gpuBusy) {
+    if (a.exp.solverless) {
+      if (a.running && !a.exp.done) {
+        a.exp.next();
+        a.samples.push(a.exp.read(a.exp.lattice.out));
+      }
+    } else if (a.running && !a.exp.done && a.solver && !a.gpuBusy) {
       const strain = a.samples.length ? a.samples[a.samples.length - 1]!.strain : 0;
       let n = Math.min(a.stepsPerFrame, MAX_STEPS_PER_BATCH, a.exp.maxBatch ?? Infinity);
       if (FINE_KINDS.has(a.def.kind) && strain < FINE_STRAIN) n = Math.min(n, FINE_STEPS);
@@ -169,7 +189,7 @@ export class Benches {
     if (!a) return;
     if (a.gpu) { a.gpu.destroy(); a.gpu = null; }
     if (a.view) { this.group.remove(a.view.group); a.view.dispose(); }
-    const exp = this.makeExperiment(a.def, a.materialId, a.sizeIndex, a.furnaceT);
+    const exp = this.makeExperiment(a.def, a.materialId, a.sizeIndex, a.furnaceT, a);
     const view = createRigView(exp);
     view.group.position.set(...a.def.pos);
     view.group.rotation.y = a.def.facing;
@@ -183,6 +203,11 @@ export class Benches {
     a.panel.setStats([]);
     a.solver = null;
     a.gpu = null;
+    if (exp.solverless) {
+      a.solver = null;
+      a.gpu = null;
+      return;
+    }
     createGpuSolver(exp.lattice).then((g) => {
       if (this.active !== a) return;
       a.gpu = g;
@@ -205,8 +230,11 @@ export class Benches {
       area: a.exp.specimen.area,
       volume: a.exp.specimen.volume,
       done: a.exp.done,
-      solver: a.gpu ? "WebGPU" : a.solver ? "CPU" : "starting",
+      solver: a.exp.solverless ? "rules" : a.gpu ? "WebGPU" : a.solver ? "CPU" : "starting",
       furnaceT: a.furnaceT,
+      foundation: a.foundation,
+      dropMass: a.dropMass,
+      dropHeight: a.dropHeight,
     }, a.exp);
     a.panel.setStats(rows);
   }
@@ -224,7 +252,7 @@ export class Benches {
     }
   }
 
-  private makeExperiment(def: BenchDef, materialId: number, sizeIndex: number, furnaceT = DEFAULT_FURNACE_T): Experiment {
+  private makeExperiment(def: BenchDef, materialId: number, sizeIndex: number, furnaceT = DEFAULT_FURNACE_T, opts?: ActiveBench): Experiment {
     if (def.kind === "tensile") {
       const pick = (SIZES.tensile[sizeIndex] ?? SIZES.tensile[0]);
       return tensileTest({ materialId, width: pick[1][0], length: pick[1][1] });
@@ -259,9 +287,9 @@ export class Benches {
     }
     // P5 stubs (lead): the bench role adds options, readouts and the
     // solverless loop for the container.
-    if (def.kind === "testbed") return testbedTest({ foundation: "sand", bed: [...SIZES.testbed[0][1]] as [number, number] });
-    if (def.kind === "drop") return dropTest({ materialId, size: [...SIZES.drop[0][1]] as [number, number, number] });
-    if (def.kind === "container") return containerTest({ materialId, contents: "acid", size: [...SIZES.container[0][1]] as [number, number, number] });
+    if (def.kind === "testbed") return testbedTest({ foundation: (opts?.foundation ?? DEFAULT_TESTBED_FOUNDATION) as import("../sim/experiments").Foundation, pressure: opts?.pressure ?? DEFAULT_TESTBED_PRESSURE, bed: [...SIZES.testbed[0][1]] as [number, number] });
+    if (def.kind === "drop") return dropTest({ materialId, size: [...SIZES.drop[0][1]] as [number, number, number], height: opts?.dropHeight ?? DEFAULT_DROP_HEIGHT, mass: opts?.dropMass ?? DEFAULT_DROP_MASS });
+    if (def.kind === "container") return containerTest({ materialId, contents: opts?.contents ?? DEFAULT_CONTAINER_CONTENTS, size: [...SIZES.container[0][1]] as [number, number, number] });
     const pick = (SIZES.press[sizeIndex] ?? SIZES.press[0]);
     return pressTest({ materialId, size: [pick[1][0], pick[1][0], pick[1][0]] });
   }

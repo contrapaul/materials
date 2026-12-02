@@ -378,3 +378,93 @@ export function createMultimeterMachine(opts: { length: number; width: number })
 function boxScreen(w: number, h: number): THREE.Mesh {
   return new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), new THREE.MeshStandardMaterial({ color: "#9fe8a0", emissive: "#3d7a3d", emissiveIntensity: 0.6 }));
 }
+
+// P5 rigs: testbed, drop tower, container.
+
+const glass = new THREE.MeshStandardMaterial({ color: "#cfe4ee", transparent: true, opacity: 0.22, roughness: 0.1 });
+const slabDark = new THREE.MeshStandardMaterial({ color: "#2e3237", roughness: 0.7 });
+const buildingMat = new THREE.MeshStandardMaterial({ color: "#c9a25a", roughness: 0.8 });
+
+/** Testbed: a clear-sided box around the bed. The walls are glass; the
+ *  bottom is the steel tray the footing pushes. A model building (a tall
+ *  box) stands on the footing and is placed by the view. */
+export function createTestbedMachine(opts: { size: number }): {
+  group: THREE.Group;
+  building: THREE.Mesh;
+  dispose(): void;
+} {
+  const { size } = opts;
+  const group = new THREE.Group();
+  const pieces: THREE.Mesh[] = [];
+  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+    m.position.set(x, y, z); group.add(m); pieces.push(m);
+  };
+  const cz = (size - 1) / 2;
+  // tray under the bed
+  add(box(size * 1.25, 0.14, size * 1.25, slabDark), size / 2, -0.07, cz);
+  // four glass walls, one cell thick, open at the top
+  const wallH = size * 0.9 + 1.5;
+  const t = 0.08;
+  add(box(size * 1.25, wallH, t, glass), size / 2, wallH / 2, -t / 2);
+  add(box(size * 1.25, wallH, t, glass), size / 2, wallH / 2, size - 1 + t / 2);
+  add(box(t, wallH, size * 1.25, glass), -t / 2, wallH / 2, cz);
+  add(box(t, wallH, size * 1.25, glass), size - 1 + t / 2, wallH / 2, cz);
+  const building = box(2.0, 4.5, 2.0, buildingMat);
+  group.add(building); pieces.push(building);
+  return {
+    group, building,
+    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+  };
+}
+
+/** Drop tower: two upright rails with a crossbar at the top, a plate on two
+ *  supports, and a cylinder weight between the rails. The view positions the
+ *  weight so its bottom follows the striker face. */
+export function createDropMachine(opts: { length: number; depth: number; lift: number }): {
+  group: THREE.Group;
+  weight: THREE.Mesh;
+  dispose(): void;
+} {
+  const { length, depth, lift } = opts;
+  const group = new THREE.Group();
+  const pieces: THREE.Mesh[] = [];
+  const cz = (depth - 1) / 2;
+  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+    m.position.set(x, y, z); group.add(m); pieces.push(m);
+  };
+  add(box(length * 1.2, 0.16, depth * 2.0, slabDark), (length - 1) / 2, 0.08, cz); // base slab
+  // two supports (the plate sits on these)
+  for (const rx of [1, length - 2]) {
+    add(box(0.9, lift, depth * 1.15, steel), rx, 0.16 + lift / 2, cz);
+  }
+  const top = lift + 4.2;
+  for (const rx of [1, length - 2]) {
+    add(box(0.28, top, 0.28, steel), rx, top / 2, cz);
+  }
+  add(box(length + 0.8, 0.3, depth + 0.8, steel), (length - 1) / 2, top, cz); // crossbar
+  const weight = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 1.6, 20), dark);
+  group.add(weight); pieces.push(weight);
+  return {
+    group, weight,
+    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+  };
+}
+
+/** Container: a plain tray under the box. The walls and contents are drawn
+ *  by the view. */
+export function createContainerMachine(opts: { size: [number, number, number] }): {
+  group: THREE.Group;
+  dispose(): void;
+} {
+  const [nx, _ny, nz] = opts.size;
+  const group = new THREE.Group();
+  const pieces: THREE.Mesh[] = [];
+  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+    m.position.set(x, y, z); group.add(m); pieces.push(m);
+  };
+  add(box(nx * 1.3, 0.16, nz * 1.3, slabDark), (nx - 1) / 2, -0.08, (nz - 1) / 2);
+  return {
+    group,
+    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+  };
+}

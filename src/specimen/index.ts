@@ -11,7 +11,11 @@ import { blendColourRgb, hexToRgb, instanceScale, isBroken, temperatureColourRgb
 import {
   createTensileMachine, createPressMachine, createImpactMachine, createHardnessMachine, createScaleMachine,
   createFurnaceMachine, createExpansionMachine, createHotplateMachine, createMultimeterMachine,
+  createTestbedMachine, createDropMachine, createContainerMachine,
 } from "./machines";
+import { eatenFraction, streamSpawnCount, capStream, tintContents } from "./maths";
+import { prng } from "../sim/container";
+import type { ContainerExperiment } from "../sim/experiments";
 import tuning from "../../data/tuning.json";
 
 const _m = new THREE.Matrix4();
@@ -79,6 +83,9 @@ export function createRigView(exp: Experiment): RigView {
   let expansionRig: ReturnType<typeof createExpansionMachine> | null = null;
   let hotplateRig: ReturnType<typeof createHotplateMachine> | null = null;
   let multimeterRig: ReturnType<typeof createMultimeterMachine> | null = null;
+  let testbedRig: ReturnType<typeof createTestbedMachine> | null = null;
+  let dropRig: ReturnType<typeof createDropMachine> | null = null;
+  let containerRig: ReturnType<typeof createContainerMachine> | null = null;
   // The impact bar sits this many voxels up on its anvils, room for the
   // striker to push it down (the rig stops after 2 bar heights of travel).
   let lift = 0;
@@ -108,6 +115,15 @@ export function createRigView(exp: Experiment): RigView {
     hotplateRig = createHotplateMachine({ width: maxX, height: maxY });
   } else if (exp.kind === "multimeter") {
     multimeterRig = createMultimeterMachine({ length: maxX - 1, width: maxY });
+  } else if (exp.kind === "testbed") {
+    // Building stands on the footing; details at the footing, not the bed.
+    testbedRig = createTestbedMachine({ size: maxX });
+  } else if (exp.kind === "drop") {
+    lift = 2 * maxY + 1.0;
+    dropRig = createDropMachine({ length: maxX, depth: maxZ, lift });
+    mesh.position.y = lift;
+  } else if (exp.kind === "container") {
+    containerRig = createContainerMachine({ size: [maxX + 1, maxY, maxZ + 1] });
   } else {
     scaleRig = createScaleMachine({ size: maxX });
   }
@@ -117,7 +133,7 @@ export function createRigView(exp: Experiment): RigView {
   else if (hotplateRig) mesh.position.y = 0.62;
   else if (multimeterRig) mesh.position.y = 0.86;
 
-  const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig ? scaleRig.group : furnaceRig ? furnaceRig.group : expansionRig ? expansionRig.group : hotplateRig ? hotplateRig.group : multimeterRig!.group;
+  const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig ? scaleRig.group : furnaceRig ? furnaceRig.group : expansionRig ? expansionRig.group : hotplateRig ? hotplateRig.group : multimeterRig ? multimeterRig.group : testbedRig ? testbedRig.group : dropRig ? dropRig.group : containerRig ? containerRig.group : scaleRig!.group;
   group.add(machineGroup);
 
   // +x, +y, +z slot indices in lattice.ts
@@ -138,6 +154,41 @@ export function createRigView(exp: Experiment): RigView {
   const heatKinds = ["furnace", "expansion", "hotplate", "multimeter"];
   const isHeat = heatKinds.includes(exp.kind);
   const thermalCamera = exp.kind === "hotplate";
+
+  // Container: contents box and stream of cubes.
+  const isContainer = exp.kind === "container";
+  const container = isContainer ? (exp as ContainerExperiment).container : null;
+  let contentsMesh: THREE.Mesh | null = null;
+  let contentsMat: THREE.MeshStandardMaterial | null = null;
+  let streamMesh: THREE.InstancedMesh | null = null;
+  let streamMat: THREE.MeshStandardMaterial | null = null;
+  const STREAM_MAX = 300;
+  let streamCubes: { x: number; y: number; z: number; vy: number; landed: boolean }[] = [];
+  const streamRand = prng(7);
+  let streamLast = Date.now();
+  let startingMass = 0;
+  if (container) {
+    contentsMat = new THREE.MeshStandardMaterial({
+      transparent: true, opacity: 0.6, roughness: 0.3,
+      color: container.contents.colour,
+    });
+    contentsMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), contentsMat);
+    group.add(contentsMesh);
+    streamMat = new THREE.MeshStandardMaterial({ roughness: 0.4 });
+    streamMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), streamMat, STREAM_MAX);
+    streamMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    streamMesh.frustumCulled = false;
+    streamMesh.count = 0;
+    group.add(streamMesh);
+    // Starting mass: what is present now plus what has been eaten.
+    for (let i = 0; i < L.n; i++) {
+      if (L.state[i * STATE_STRIDE + 10] === 1) continue;
+      const mid = L.nodeU[i * 4];
+      if (!mid) continue;
+      startingMass += materialById(mid).density * (container.h * container.h * container.h);
+    }
+    startingMass += container.lost;
+  }
 
   function update(exaggeration: number) {
     // Heat rigs: hottest node drives the glow / thermal range.
@@ -180,7 +231,9 @@ export function createRigView(exp: Experiment): RigView {
       const mat2 = materialById(L.nodeU[i * 4]!);
       const _melted = isHeat && puddleCentre && mat2.melt !== null && L.state[b + 9]! >= mat2.melt;
       _p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-      if (_melted) _s.set(sx, 0.4, sz); else _s.set(sx, sy, sz);
+      const gone = container !== null && L.state[b + 10] === 1;
+      if (gone) _s.set(0, 0, 0);
+      else if (_melted) _s.set(sx, 0.4, sz); else _s.set(sx, sy, sz);
       _m.compose(_p, _q, _s);
       mesh.setMatrixAt(i, _m);
 
@@ -244,6 +297,68 @@ export function createRigView(exp: Experiment): RigView {
       hardness.indenter.position.y = tipY + hardness.indenterH / 2;
       hardness.indenter.position.x = (maxX) / 2;
       hardness.indenter.position.z = (maxZ - 1) / 2;
+    } else if (testbedRig) {
+      // Building stands on the footing and follows it down.
+      let meanX = 0, n2 = 0;
+      for (let i = 0; i < L.n; i++) {
+        if (L.nodeU[i * 4 + 1] !== 2) continue;
+        meanX += pos[i * 3]; n2++;
+      }
+      const footingTop = topCount ? meanTopY / topCount + 0.5 : maxTop + 0.5;
+      testbedRig.building.position.set(n2 ? meanX / n2 : maxX / 2, footingTop + 2.25, maxZ / 2);
+    } else if (dropRig) {
+      const edgeY = topCount ? meanTopY / topCount + 0.5 : height;
+      // Weight's bottom follows the striker face; cylinder height 1.6.
+      dropRig.weight.position.set((maxX - 1) / 2, edgeY + lift + 0.8, (maxZ - 1) / 2);
+    }
+
+    if (container && contentsMesh && containerRig) {
+      // Contents box: inside the walls, from the cavity floor to the level.
+      const [nx, , nz] = [container.nx, container.ny, container.nz];
+      const height = Math.max(0, container.level - 1);
+      const fraction = eatenFraction(container.lost, startingMass);
+      const [cr, cg, cb] = tintContents(container.contents.colour, container.contents.rust, fraction);
+      contentsMat!.color.setRGB(cr, cg, cb);
+      contentsMesh.visible = height > 0.02;
+      contentsMesh.scale.set(nx - 2, height, nz - 2);
+      contentsMesh.position.set((nx - 1) / 2, 1 + height / 2, (nz - 1) / 2);
+
+      // Stream of cubes while the contents pour.
+      const now = Date.now();
+      const dt = Math.min(0.1, (now - streamLast) / 1000 || 1 / 60);
+      streamLast = now;
+      const n = streamSpawnCount(container.flow, dt);
+      if (n > 0 && container.holes.length) {
+        const hole = container.holes[0]!;
+        const hx = hole % nx, hy = Math.floor(hole / nx) % container.ny, hz = Math.floor(hole / (nx * container.ny));
+        for (let s = 0; s < n; s++) {
+          streamCubes.push({
+            x: hx + 0.5 + (streamRand() - 0.5) * 0.6,
+            y: hy + 0.5,
+            z: hz + 0.5 + (streamRand() - 0.5) * 0.6,
+            vy: 0, landed: false,
+          });
+        }
+        streamCubes = capStream(streamCubes, STREAM_MAX);
+      }
+      if (streamMesh) {
+        let k = 0;
+        for (const c of streamCubes) {
+          if (!c.landed) {
+            c.vy -= 6 * dt;
+            c.y += c.vy * dt;
+            if (c.y <= 0.2) { c.y = 0.2; c.vy = 0; c.landed = true; }
+          }
+          _p.set(c.x, c.y, c.z);
+          _s.set(1, 1, 1);
+          _m.compose(_p, _q, _s);
+          streamMesh.setMatrixAt(k++, _m);
+        }
+        streamMesh.count = k;
+        streamMesh.instanceMatrix.needsUpdate = true;
+        // Colour the cubes like the contents, but slightly darker.
+        streamMat!.color.setRGB(cr * 0.9, cg * 0.9, cb * 0.9);
+      }
     }
   }
 
@@ -265,6 +380,9 @@ export function createRigView(exp: Experiment): RigView {
       geo.dispose(); mat.dispose();
       tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();
       furnaceRig?.dispose(); expansionRig?.dispose(); hotplateRig?.dispose(); multimeterRig?.dispose();
+      testbedRig?.dispose(); dropRig?.dispose(); containerRig?.dispose();
+      contentsMesh?.geometry.dispose(); contentsMat?.dispose();
+      streamMesh?.geometry.dispose(); streamMat?.dispose();
     },
   };
 }

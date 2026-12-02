@@ -46,7 +46,9 @@ describe("new rig kinds", () => {
   it("builds a scale rig view", () => {
     const exp = scaleTest({ materialId: 1 });
     const view = createRigView(exp);
-    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.scale / 6, 5);
+    // One size per voxel, so a bigger cube is drawn bigger.
+    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.scale / 8, 5);
+    expect(createRigView(scaleTest({ materialId: 1, size: 4 })).group.scale.x).toBe(view.group.scale.x);
     view.update(1);
     view.dispose();
   });

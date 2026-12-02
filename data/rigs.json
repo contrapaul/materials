@@ -3,9 +3,9 @@
   "displayHeight": {
     "tensile": 0.25,
     "press": 0.12,
-    "impact": 0.14,
-    "hardness": 0.08,
-    "scale": 0.06
+    "impact": 0.3,
+    "hardness": 0.14,
+    "scale": 0.12
   },
   "hotColour": "#ff5a1f",
   "brokenScale": 0.35

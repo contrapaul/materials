@@ -6,7 +6,7 @@ import type { RigView } from "../core/types";
 import type { Experiment } from "../sim/experiments";
 import { materialById } from "../sim/materials";
 import rigs from "../../data/rigs.json";
-import { blendColourRgb, hexToRgb, instanceScale, isBroken, armAngle } from "./maths";
+import { blendColourRgb, hexToRgb, instanceScale, isBroken } from "./maths";
 import {
   createTensileMachine, createPressMachine, createImpactMachine, createHardnessMachine, createScaleMachine,
 } from "./machines";
@@ -30,7 +30,9 @@ export function createRigView(exp: Experiment): RigView {
     maxDim = Math.max(maxDim, x + 1, y + 1, z + 1);
   }
   const displayHeight = rigs.displayHeight[exp.kind];
-  const scale = displayHeight / maxDim;
+  // The scale keeps one size per voxel (its largest cube is 8 voxels), so a
+  // bigger block looks bigger on the pan.
+  const scale = displayHeight / (exp.kind === "scale" ? 8 : maxDim);
 
   const group = new THREE.Group();
   group.scale.setScalar(scale);
@@ -61,7 +63,9 @@ export function createRigView(exp: Experiment): RigView {
   let impact: ReturnType<typeof createImpactMachine> | null = null;
   let hardness: ReturnType<typeof createHardnessMachine> | null = null;
   let scaleRig: ReturnType<typeof createScaleMachine> | null = null;
-  let armLength = 1, pivotY = 1, pivotX = 0;
+  // The impact bar sits this many voxels up on its anvils, room for the
+  // striker to push it down (the rig stops after 2 bar heights of travel).
+  let lift = 0;
 
   if (exp.kind === "tensile") {
     tension = createTensileMachine(height, crossW);
@@ -73,12 +77,11 @@ export function createRigView(exp: Experiment): RigView {
     for (let i = 0; i < L.n; i++) if (L.nodeU[i * 4 + 1] === 1) supp.add(L.cell[i * 3]);
     const supportXs = [...supp].sort((a, b) => a - b);
     const c0 = Math.floor(maxX / 2) - 1; // striker mid-span column
-    pivotX = c0 + 0.5;
-    pivotY = maxY + 2.5;
-    armLength = 3.0; // tip just touches the bar top at rest
+    lift = 2 * maxY + 1.5;
     impact = createImpactMachine({
-      length: maxX, depth: maxZ, height: maxY, supportXs, pivotX, pivotY, armLength,
+      length: maxX, depth: maxZ, height: maxY, supportXs, strikerX: c0 + 0.5, lift,
     });
+    mesh.position.y = lift;
   } else if (exp.kind === "hardness") {
     hardness = createHardnessMachine({ size: maxX, height: maxY });
   } else {
@@ -148,7 +151,7 @@ export function createRigView(exp: Experiment): RigView {
       press.platen.position.y = maxTop + 0.15;
     } else if (impact) {
       const edgeY = topCount ? meanTopY / topCount + 0.5 : height;
-      impact.arm.rotation.x = armAngle(pivotY, edgeY, armLength);
+      impact.striker.position.y = edgeY + lift;
     } else if (hardness) {
       const tipY = topCount ? meanTopY / topCount + 0.5 : height;
       hardness.indenter.position.y = tipY + hardness.indenterH / 2;
@@ -158,6 +161,15 @@ export function createRigView(exp: Experiment): RigView {
   }
 
   update(1);
+
+  // Centre the model on the bench in x and z: it is built from voxel (0,0,0),
+  // so a turned bench (facing pi) put a long bar off to one side.
+  let ex = 0, ez = 0;
+  for (let i = 0; i < L.n; i++) { ex = Math.max(ex, L.cell[i * 3]!); ez = Math.max(ez, L.cell[i * 3 + 2]!); }
+  const inner = new THREE.Group();
+  inner.position.set(-ex / 2, 0, -ez / 2);
+  inner.add(...group.children);
+  group.add(inner);
 
   return {
     group,

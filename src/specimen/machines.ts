@@ -63,24 +63,22 @@ export function createPressMachine(height: number, width: number): {
   };
 }
 
-/** Impact: a Charpy-style frame. Base, two anvils under the support lines,
- *  and a pendulum arm with a hammer head, pivoted above the bar. The arm
- *  swings about a pivot above the bar so the striking edge meets the
- *  mean y of the group 2 nodes; the solver does not swing it. */
+/** Impact: a drop-weight tower. The bar rests on two tall anvils with room
+ *  below it, and a striker on two guide rails follows the mean y of the
+ *  group 2 nodes straight down, which is how the solver drives it. */
 export function createImpactMachine(opts: {
   length: number;   // bar length in lattice units (x extent)
   depth: number;    // bar depth in lattice units (z extent)
   height: number;   // bar height in lattice units (y extent)
   supportXs: number[]; // lattice x positions of the two support lines
-  pivotX: number;
-  pivotY: number;
-  armLength: number;
+  strikerX: number; // lattice x of the striker's centre
+  lift: number;     // lattice units the bar is raised above the base
 }): {
   group: THREE.Group;
-  arm: THREE.Group;
+  striker: THREE.Group;
   dispose(): void;
 } {
-  const { length, depth, supportXs, pivotX, pivotY, armLength } = opts;
+  const { length, depth, height, supportXs, strikerX, lift } = opts;
   const group = new THREE.Group();
   const pieces: THREE.Mesh[] = [];
   const cz = (depth - 1) / 2;
@@ -89,25 +87,25 @@ export function createImpactMachine(opts: {
     group.add(m);
     pieces.push(m);
   };
-  add(box(length * 1.18, 0.14, depth * 1.5, dark), length / 2, 0.07, cz); // base slab
-  for (const x of supportXs) {
-    add(box(1.15, 0.34, depth * 1.18, steel), x + 0.5, 0.24, cz); // anvil
+  add(box(length * 1.18, 0.14, depth * 2.2, dark), (length - 1) / 2, 0.07, cz); // base slab
+  const anvilH = lift - 0.5 - 0.14; // from the base to the bar's underside
+  for (const x of supportXs) add(box(1.15, anvilH, depth * 1.18, steel), x, 0.14 + anvilH / 2, cz);
+  const top = lift + height + 9; // rails reach well above the striker's start
+  for (const dz of [-1, 1]) {
+    add(box(0.35, top, 0.35, steel), strikerX, top / 2, cz + dz * (depth / 2 + 0.6)); // guide rail
   }
-  add(box(0.4, pivotY, 0.4, steel), pivotX, pivotY / 2, -0.95); // post at the back
-  add(box(0.3, 0.3, depth + 1.3, steel), pivotX, pivotY, cz - 0.2); // cross pin
-  const arm = new THREE.Group();
-  arm.position.set(pivotX, pivotY, cz);
-  const armMesh = box(0.35, armLength, 0.35, steel);
-  armMesh.position.set(0, -armLength / 2, 0);
-  const head = box(1.5, 1.1, depth * 1.05, dark);
-  head.position.set(0, -armLength, 0);
-  const edge = box(1.7, 0.25, depth * 1.2, steel);
-  edge.position.set(0, -armLength - 0.55, 0);
-  arm.add(armMesh, head, edge);
-  pieces.push(armMesh, head, edge);
-  group.add(arm);
+  add(box(0.5, 0.4, depth + 1.9, steel), strikerX, top, cz); // top beam
+  const striker = new THREE.Group();
+  striker.position.set(strikerX, 0, cz);
+  const edge = box(1.6, 0.3, depth * 1.1, steel); // the tup's striking edge, bottom at y 0
+  edge.position.y = 0.15;
+  const weight = box(2.2, 2.4, depth + 1.1, dark);
+  weight.position.y = 0.3 + 1.2;
+  striker.add(edge, weight);
+  pieces.push(edge, weight);
+  group.add(striker);
   return {
-    group, arm,
+    group, striker,
     dispose() { pieces.forEach((p) => p.geometry.dispose()); },
   };
 }

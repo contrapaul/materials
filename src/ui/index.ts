@@ -26,6 +26,7 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
   const pauseOverlay = overlay(root, "lab-pause");
   const touchLayer = doc.createElement("div");
   touchLayer.className = "lab-touch";
+  touchLayer.style.display = "none";
   root.appendChild(touchLayer);
 
   const stored = loadSettings(safeStorage());

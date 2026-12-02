@@ -7,7 +7,7 @@
   "groundAccel": 70,
   "airAccel": 18,
   "gravity": 22,
-  "jumpSpeed": 5.5,
+  "jumpSpeed": 4.3,
   "maxFallSpeed": 40,
   "coyoteTime": 0.1,
   "jumpBuffer": 0.12,

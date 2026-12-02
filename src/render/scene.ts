@@ -1,16 +1,32 @@
 import * as THREE from "three";
 import { QUALITY, type QualityPreset } from "./quality";
+import renderJson from "../../data/render.json";
 
-/** A bigger level than the test course needs its fog pushed out and a
- *  shadow box that covers it. The defaults are the test course's, so
- *  index.html renders exactly as before. */
+interface LookData {
+  look: { toneMapping: string; exposure: number };
+}
+
+const LOOK = (renderJson as unknown as LookData).look;
+
+/** Lab look: neutral light background, no purple fog, soft key light with
+ *  shadows plus a soft fill. Tone mapping and exposure come from
+ *  data/render.json's look section. */
 export interface SceneOptions {
   /** Fog near and far, metres. */
   fog?: [number, number];
-  /** Half extent of the sun's shadow camera, metres. */
+  /** Half extent of the key light's shadow camera, metres. */
   shadowRadius?: number;
   /** Shadow map size in pixels, a power of two. */
   shadowMap?: number;
+}
+
+function toneMappingFor(name: string): THREE.ToneMapping {
+  switch (name) {
+    case "aces": return THREE.ACESFilmicToneMapping;
+    case "agx": return THREE.AgXToneMapping;
+    case "neutral": return THREE.NeutralToneMapping;
+    default: return THREE.NoToneMapping;
+  }
 }
 
 export function createRenderer(
@@ -21,25 +37,29 @@ export function createRenderer(
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: preset.antialias });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.pixelRatioMax));
   renderer.shadowMap.enabled = preset.shadows;
+  renderer.toneMapping = toneMappingFor(LOOK.toneMapping);
+  renderer.toneMappingExposure = LOOK.exposure;
 
+  const BACKGROUND = 0xe8ebef;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x1b1430);
-  const fog = opts.fog ?? [20, 60];
-  scene.fog = new THREE.Fog(0x1b1430, fog[0], fog[1]);
+  scene.background = new THREE.Color(BACKGROUND);
+  const fog = opts.fog ?? [30, 90];
+  scene.fog = new THREE.Fog(BACKGROUND, fog[0], fog[1]);
 
   const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 200);
 
-  scene.add(new THREE.HemisphereLight(0xfff0e0, 0x3a2a60, 1.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 2);
-  sun.position.set(6, 12, 4);
-  sun.castShadow = preset.shadows;
+  // Soft fill from sky and floor, then one key with shadows.
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c2cc, 0.9));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  key.position.set(6, 12, 4);
+  key.castShadow = preset.shadows;
   const shadow = Math.min(opts.shadowMap ?? 1024, preset.shadowMapMax);
-  sun.shadow.mapSize.set(shadow, shadow);
+  key.shadow.mapSize.set(shadow, shadow);
   const r = opts.shadowRadius ?? 12;
-  sun.shadow.camera.left = sun.shadow.camera.bottom = -r;
-  sun.shadow.camera.right = sun.shadow.camera.top = r;
-  sun.shadow.camera.updateProjectionMatrix();
-  scene.add(sun);
+  key.shadow.camera.left = key.shadow.camera.bottom = -r;
+  key.shadow.camera.right = key.shadow.camera.top = r;
+  key.shadow.camera.updateProjectionMatrix();
+  scene.add(key);
 
   function resize() {
     const w = window.innerWidth;

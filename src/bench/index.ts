@@ -1,25 +1,48 @@
 import * as THREE from "three";
 import type { BenchDef, BenchSession } from "../core/types";
-import { tensileTest, pressTest, type Experiment } from "../sim/experiments";
+import { tensileTest, pressTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
-import { materialByName } from "../sim/materials";
+import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu";
 import { createRigView } from "../specimen/index";
+import { BenchPanel, defaultMaterialId } from "./panel";
+import { ENTER_SECONDS, interpolatePose, type Pose } from "./camera";
+import { peakStress, strainAtBreak, stiffnessEstimate } from "./readouts";
+import { SIZES } from "./options";
+import type { StepParams } from "../sim/params";
 
-// P1 skeleton stub, owned by the bench role. Walk within reach of a bench,
-// press use (E): the camera jumps to the bench view, a default test runs on
-// the CPU solver, and use again leaves. No prompt, no tween, no panel, no
-// GPU solver: those are the bench role's task.
+// The bench keeper: tracks the active bench, moves the camera smoothly to its
+// locked view, and runs the solver (WebGPU with a CPU fallback) behind the
+// panel. The game loop handles E; Escape leaves too.
 
 const DEFAULT_REACH = 1.6;
-const STEPS_PER_FRAME = 40;
+
+type Solver = CpuSolver | GpuSolver;
+
+export interface ActiveBench extends BenchSession {
+  exp: Experiment;
+  solver: Solver | null;
+  gpu: GpuSolver | null;
+  panel: BenchPanel;
+  samples: Sample[];
+  running: boolean;
+  stepsPerFrame: number;
+  exaggeration: number;
+  enterStart: number;
+  fromPose: Pose;
+  toPose: Pose;
+  materialId: number;
+  sizeIndex: number;
+}
 
 export class Benches {
-  /** The bench in use, or null while walking. */
-  active: (BenchSession & { exp: Experiment; solver: CpuSolver }) | null = null;
+  active: ActiveBench | null = null;
   readonly group = new THREE.Group();
 
   constructor(readonly defs: BenchDef[], scene: THREE.Scene) {
     scene.add(this.group);
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this.active) this.exit();
+    });
   }
 
   /** The nearest bench within reach of the player's feet, or null. */
@@ -33,23 +56,58 @@ export class Benches {
     return best;
   }
 
-  /** camera: where the view is now, so a bench can move it smoothly. */
+  /** camera: where the view is now, so the bench eases from there. */
   enter(def: BenchDef, camera: THREE.PerspectiveCamera) {
-    void camera;
-    const exp = def.kind === "tensile"
-      ? tensileTest({ materialId: materialByName("mild steel").id, width: 4, length: 24 })
-      : pressTest({ materialId: materialByName("modelling clay").id, size: [12, 12, 12] });
-    const view = createRigView(exp);
-    view.group.position.set(...def.pos);
-    view.group.rotation.y = def.facing;
-    this.group.add(view.group);
-    this.active = { def, view, exp, solver: new CpuSolver(exp.lattice) };
+    if (this.active) this.exit();
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    const from: Pose = {
+      pos: [camera.position.x, camera.position.y, camera.position.z],
+      target: [camera.position.x + dir.x * 2, camera.position.y + dir.y * 2, camera.position.z + dir.z * 2],
+    };
+    const to = this.benchPose(def);
+    const panel = new BenchPanel(
+      def.kind,
+      defaultMaterialId(def.kind),
+      0,
+      {
+        onMaterial: (id) => { this.active && (this.active.materialId = id); this.rebuild(); },
+        onSize: (i) => { this.active && (this.active.sizeIndex = i); this.rebuild(); },
+        onSteps: (n) => { this.active && (this.active.stepsPerFrame = n); },
+        onExaggeration: (v) => { this.active && (this.active.exaggeration = v); },
+        onStart: () => { this.active && this.toggleRun(); },
+        onReset: () => this.rebuild(),
+      },
+    );
+    this.active = {
+      def,
+      view: null,
+      exp: null as unknown as Experiment,
+      solver: null,
+      gpu: null,
+      panel,
+      samples: [],
+      running: false,
+      stepsPerFrame: 120,
+      exaggeration: 1,
+      enterStart: performance.now(),
+      fromPose: from,
+      toPose: to,
+      materialId: defaultMaterialId(def.kind),
+      sizeIndex: 0,
+    };
+    document.body.classList.add("in-bench");
+    document.body.append(panel.element);
+    this.rebuild();
   }
 
   exit() {
-    if (!this.active) return;
-    this.group.remove(this.active.view!.group);
-    this.active.view!.dispose();
+    const a = this.active;
+    if (!a) return;
+    if (a.gpu) a.gpu.destroy();
+    if (a.view) { this.group.remove(a.view.group); a.view.dispose(); }
+    a.panel.hide();
+    document.body.classList.remove("in-bench");
     this.active = null;
   }
 
@@ -57,16 +115,104 @@ export class Benches {
   update() {
     const a = this.active;
     if (!a) return;
-    for (let i = 0; i < STEPS_PER_FRAME && !a.exp.done; i++) a.solver.step(a.exp.next());
-    a.view!.update(1);
+    if (a.running && !a.exp.done && a.solver) {
+      const n = Math.min(a.stepsPerFrame, MAX_STEPS_PER_BATCH);
+      const batch: StepParams[] = [];
+      for (let i = 0; i < n && !a.exp.done; i++) batch.push(a.exp.next());
+      if (batch.length) {
+        if (a.gpu) void this.runGpu(a, batch);
+        else {
+          for (const p of batch) (a.solver as CpuSolver).step(p);
+          a.samples.push(a.exp.read(a.exp.lattice.out));
+        }
+      }
+    }
+    if (a.view) a.view.update(a.exaggeration);
+    this.refreshPanel(a);
   }
 
-  /** Puts the camera on the active bench's view. */
+  /** Puts the camera on the active bench's locked view, eased from the pose
+   *  captured at enter. */
   placeCamera(camera: THREE.PerspectiveCamera) {
-    const d = this.active!.def;
-    const c = d.camera ?? defaultCamera(d);
-    camera.position.set(...c.pos);
-    camera.lookAt(...c.target);
+    const a = this.active;
+    if (!a) return;
+    const t = (performance.now() - a.enterStart) / 1000 / ENTER_SECONDS;
+    const pose = t >= 1 ? a.toPose : interpolatePose(a.fromPose, a.toPose, t);
+    camera.position.set(...pose.pos);
+    camera.lookAt(...pose.target);
+  }
+
+  private benchPose(def: BenchDef): Pose {
+    const c = def.camera ?? defaultCamera(def);
+    return { pos: [c.pos[0], c.pos[1], c.pos[2]], target: [c.target[0], c.target[1], c.target[2]] };
+  }
+
+  private rebuild() {
+    const a = this.active;
+    if (!a) return;
+    if (a.gpu) { a.gpu.destroy(); a.gpu = null; }
+    if (a.view) { this.group.remove(a.view.group); a.view.dispose(); }
+    const exp = this.makeExperiment(a.def, a.materialId, a.sizeIndex);
+    const view = createRigView(exp);
+    view.group.position.set(...a.def.pos);
+    view.group.rotation.y = a.def.facing;
+    this.group.add(view.group);
+    a.exp = exp;
+    a.view = view;
+    a.samples = [];
+    a.running = false;
+    a.panel.setRunning(false);
+    a.panel.drawGraph([]);
+    a.panel.setStats([]);
+    a.solver = null;
+    a.gpu = null;
+    createGpuSolver(exp.lattice).then((g) => {
+      if (this.active !== a) return;
+      a.gpu = g;
+      a.solver = g ?? new CpuSolver(exp.lattice);
+    });
+  }
+
+  private toggleRun() {
+    const a = this.active;
+    if (!a || a.exp.done) return;
+    a.running = !a.running;
+    a.panel.setRunning(a.running);
+  }
+
+  private refreshPanel(a: ActiveBench) {
+    a.panel.drawGraph(a.samples);
+    const last = a.samples[a.samples.length - 1];
+    const rows: [string, string][] = [
+      ["Solver", a.gpu ? "WebGPU" : a.solver ? "CPU" : "starting"],
+      ["Strain", last ? `${fmt(last.strain * 100)}%` : "-"],
+      ["Stress now", last ? `${fmt(last.stress)} MPa` : "-"],
+      ["Peak stress", `${fmt(peakStress(a.samples))} MPa`],
+      ["Strain at break", `${fmt(strainAtBreak(a.samples) * 100)}%`],
+    ];
+    const st = stiffnessEstimate(a.samples);
+    rows.push(["Stiffness", st === null ? "-" : `${fmt(st)} MPa/strain`]);
+    if (a.exp.done) rows.push(["Status", "done"]);
+    a.panel.setStats(rows);
+  }
+
+  private async runGpu(a: ActiveBench, batch: StepParams[]) {
+    try {
+      await a.gpu!.run(batch);
+      if (this.active !== a) return;
+      a.samples.push(a.exp.read(a.exp.lattice.out));
+    } catch {
+      // Fall through: keep running on whatever the last readback gave us.
+    }
+  }
+
+  private makeExperiment(def: BenchDef, materialId: number, sizeIndex: number): Experiment {
+    if (def.kind === "tensile") {
+      const pick = (SIZES.tensile[sizeIndex] ?? SIZES.tensile[0]);
+      return tensileTest({ materialId, width: pick[1][0], length: pick[1][1] });
+    }
+    const pick = (SIZES.press[sizeIndex] ?? SIZES.press[0]);
+    return pressTest({ materialId, size: [pick[1][0], pick[1][0], pick[1][0]] });
   }
 }
 
@@ -77,4 +223,8 @@ export function defaultCamera(d: BenchDef) {
     pos: [d.pos[0] + Math.sin(d.facing) * back, d.pos[1] + 0.45, d.pos[2] + Math.cos(d.facing) * back] as [number, number, number],
     target: [d.pos[0], d.pos[1] + 0.12, d.pos[2]] as [number, number, number],
   };
+}
+
+function fmt(v: number) {
+  return Number(v.toPrecision(2)).toLocaleString();
 }

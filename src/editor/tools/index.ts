@@ -67,12 +67,13 @@ function placePrim(shape: "box" | "cylinder", size: [number, number, number]): T
 
 function placeBench(kind: "tensile" | "press"): Tool {
   const preview = ghost([2.4, 0.9, 0.9], "#bfe3c0");
-  // The camera is not part of the tool contract, so the ghost and the bench
-  // face the side the click normal points to (the room side). For floor
-  // clicks there is no horizontal normal, so facing falls back to 0, the
-  // training room default: operator on the +z side. See the reply.
+  // The bench faces the camera when the view passes hit.eye. Without it, it
+  // faces the side the click normal points to; for floor clicks that falls
+  // back to 0, the training room default: operator on the +z side.
   const at = (hit: PickHit) => {
-    const hint = hit.normal.y > 0.5
+    const hint = hit.eye
+      ? { x: hit.eye.x, y: hit.point.y, z: hit.eye.z }
+      : hit.normal.y > 0.5
       ? { x: hit.point.x, y: 0, z: hit.point.z + 1 }
       : { x: hit.point.x + hit.normal.x, y: hit.point.y, z: hit.point.z + hit.normal.z };
     return benchPlacement(hit.point, hit.normal, hint);

@@ -25,6 +25,8 @@ export interface PickHit {
   /** 0 left, 2 right. */
   button: number;
   shift: boolean;
+  /** The camera's world position when the pick was made, if the view knows it. */
+  eye?: THREE.Vector3;
 }
 
 /** A palette tool. The view calls it on clicks and hovers while it is armed.

@@ -5,3 +5,6 @@ normal points to, and fall back to facing 0 for floor clicks, which is not
 exactly "toward the camera". Asking the lead to pass the camera position in
 PickHit (or another way for tools to see it) would let benches face the
 camera exactly.
+
+Lead, 2026-12-02: done. `PickHit.eye` (optional) carries the camera
+position; the bench tool faces it when present.

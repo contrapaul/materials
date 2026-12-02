@@ -96,7 +96,7 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
   function renderInspector() {
     inspector.replaceChildren();
     const sel = editor.selection[0];
-    if (!sel) { inspector.append(emptyNote("[Paul] Nothing selected.")); return; }
+    if (!sel) { inspector.append(emptyNote("Nothing selected.")); return; }
     const f = editor.facility;
     switch (sel.kind) {
       case "shell": { const e = f.shell.find((b) => b.id === sel.id); if (e) shellFields(inspector, e, (p) => editor.doc.change(sel, p)); break; }
@@ -348,7 +348,7 @@ function startFields(host: HTMLElement, f: Facility, change: (p: object) => void
 
 function lightingFields(host: HTMLElement, f: Facility, change: (p: object) => void) {
   const l = f.lighting;
-  if (!l) { host.append(emptyNote("[Paul] No lighting section.")); return; }
+  if (!l) { host.append(emptyNote("No lighting section.")); return; }
   row(host, "ambient", colorInput(l.ambient, (v) => change({ ambient: v })));
   row(host, "ambientIntensity", numInput(l.ambientIntensity, 0.1, (n) => change({ ambientIntensity: n })));
   row(host, "background", colorInput(l.background, (v) => change({ background: v })));
@@ -360,6 +360,6 @@ function metaFields(host: HTMLElement, f: Facility, change: (p: object) => void)
 
 function voxelFields(host: HTMLElement, f: Facility) {
   const v = f.voxels;
-  if (!v) { host.append(emptyNote("[Paul] No voxel layer.")); return; }
+  if (!v) { host.append(emptyNote("No voxel layer.")); return; }
   host.append(emptyNote(`${v.fills.length} fills, edge ${round3(v.size)} m`));
 }

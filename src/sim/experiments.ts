@@ -1,0 +1,124 @@
+import { boxGrid, buildLattice, type Lattice } from "./lattice";
+import { defaultParams, type StepParams } from "./params";
+
+// The two P0 rigs. Each owns a lattice and drives it one step at a time:
+// next() returns the parameters for the coming step and moves the machine;
+// read() turns the solver's out buffer into a point on the graph.
+
+export interface Sample {
+  /** Engineering strain, as a fraction. */
+  strain: number;
+  /** Engineering stress, MPa. Positive in tension for the tensile tester, positive in compression for the press. */
+  stress: number;
+}
+
+export interface Experiment {
+  kind: "tensile" | "press";
+  lattice: Lattice;
+  next(): StepParams;
+  read(out: Float32Array): Sample;
+  done: boolean;
+}
+
+export interface TensileOptions {
+  materialId: number;
+  /** Cross-section in voxels (square). */
+  width: number;
+  /** Gauge length in voxels, between the grips. */
+  length: number;
+  /** Rows of voxels held by each grip. */
+  grip?: number;
+  /** Voxel size in metres. */
+  h?: number;
+  /** Strain per simulated second. */
+  strainRate?: number;
+  /** Stop at this strain. */
+  maxStrain?: number;
+}
+
+/** A square bar standing on the y axis. The bottom grip holds still, the top
+ *  grip (the crosshead) pulls up at a steady rate. */
+export function tensileTest(o: TensileOptions): Experiment {
+  const grip = o.grip ?? 3;
+  const h = o.h ?? 0.001;
+  const ny = o.length + 2 * grip;
+  const lattice = buildLattice(boxGrid(o.width, ny, o.width, o.materialId), h, (_x, y) =>
+    y < grip ? 1 : y >= ny - grip ? 2 : 0,
+  );
+  const rate = o.strainRate ?? 0.02;
+  const maxStrain = o.maxStrain ?? 0.5;
+  const area = o.width * o.width * h * h;
+  const params = defaultParams();
+  const speed = rate * o.length;
+  let disp = 0;
+  const exp: Experiment = {
+    kind: "tensile",
+    lattice,
+    done: false,
+    next() {
+      params.group2Vel = [0, speed, 0];
+      disp += speed * params.dt;
+      if (disp / o.length >= maxStrain) exp.done = true;
+      return params;
+    },
+    read(out) {
+      let fy = 0;
+      const { nodeU, n } = lattice;
+      for (let i = 0; i < n; i++) if (nodeU[i * 4 + 1] === 2) fy += out[i * 4 + 1];
+      return { strain: disp / o.length, stress: -fy / area / 1e6 };
+    },
+  };
+  return exp;
+}
+
+export interface PressOptions {
+  materialId: number;
+  /** Block size in voxels. */
+  size: [number, number, number];
+  h?: number;
+  /** Squash as a fraction of the height before the platen lifts off. */
+  squash?: number;
+  /** Strain per simulated second. */
+  strainRate?: number;
+}
+
+/** A block on the anvil, squashed by a platen coming down, then released. */
+export function pressTest(o: PressOptions): Experiment {
+  const h = o.h ?? 0.002;
+  const [nx, ny, nz] = o.size;
+  const lattice = buildLattice(boxGrid(nx, ny, nz, o.materialId), h);
+  const params = defaultParams();
+  params.floorY = 0;
+  const top = ny - 1;
+  const speed = (o.strainRate ?? 0.05) * ny;
+  const squash = o.squash ?? 0.4;
+  let travel = -0.05 * ny; // start a little above the block
+  let dir = 1;
+  const area = nx * nz * h * h;
+  const exp: Experiment = {
+    kind: "press",
+    lattice,
+    done: false,
+    next() {
+      travel += dir * speed * params.dt;
+      if (travel / ny >= squash) dir = -1;
+      if (dir < 0 && travel < -0.1 * ny) exp.done = true;
+      params.platenY = top + 0.5 - travel;
+      return params;
+    },
+    read(out) {
+      let f = 0;
+      const { nodeU, n } = lattice;
+      for (let i = 0; i < n; i++) if (nodeU[i * 4 + 1] === 0) f += out[i * 4];
+      return { strain: Math.max(0, travel / ny), stress: f / area / 1e6 };
+    },
+  };
+  return exp;
+}
+
+/** Height of the block now, in voxels (top of the highest cube minus the floor). */
+export function blockHeight(lattice: Lattice): number {
+  let top = -Infinity;
+  for (let i = 0; i < lattice.n; i++) top = Math.max(top, lattice.state[i * 8 + 1]);
+  return top + 0.5;
+}

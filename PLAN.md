@@ -1,0 +1,375 @@
+# Materials: planning document (draft 1)
+
+Repo `materials`, at `~/Documents/GitHub/materials`. The edu site links to it from `edu/tools` once it is deployed. The in-game title is **[Paul]**.
+
+A browser game and teaching tool. The player is an intern at a materials
+testing lab who has to finish basic training. They use simulated test
+equipment (tensile tester, press, Charpy pendulum, hardness tester, furnace)
+and then go off script: scale models of bridges and buildings on different
+foundations, dropping things, heating things, and seeing what fails and how.
+
+This is a living document. **[Paul]** marks creative content that is Paul's
+to write. **Proposed** marks a suggestion to accept, change or cut.
+**Open** marks a question that must be answered before the part it affects
+is built. Decisions move to section 12 with a date.
+
+---
+
+## 1. Goals and non-goals
+
+**Goals**
+
+- Every property named in A3.1 and B3.1 (and the A3.1 expansion draft) can be
+  seen, tested or compared in the sandbox. Coverage table in section 4.
+- Real time. A test runs at interactive frame rates on a student M1 MacBook
+  Air in Chrome. Nothing waits on a "Run" button the way EasyFEA does.
+- Numbers that are right in order of magnitude and right in ranking. Steel
+  is stiffer than aluminium, which is stiffer than nylon, by about the right
+  ratios. Students can use them to compare and pick the best fit for a
+  product.
+- A map builder, so Paul can build the facility and test elements directly,
+  and so new rooms and tests are data, not code.
+
+**Non-goals**
+
+- Engineering-grade accuracy. This is for play and learning, not a gospel
+  truth. The UI says so (section 9).
+- A general physics engine for arbitrary student CAD imports.
+- Student-built objects in version 1. A bridge builder and other build tools
+  can come later (decided 2026-12-02).
+- Real liquids and gases (decided 2026-12-02, see 3.5).
+
+---
+
+## 2. Player experience (story, script and voice acting [Paul])
+
+Paul writes and voices the whole facility, including the onboarding
+tutorial. The audience is DP, but the game should make sense and be fun for
+grade 9 and 10 students who find it.
+
+**Intern checklist (decided).** A checklist guides the game. Doors stay
+locked until conditions are met:
+
+1. Material properties first (physical: density, thermal, electrical,
+   hygroscopy and so on).
+2. Chemical testing opens when material properties are finished (corrosion,
+   reactivity, flammability).
+3. Mechanical testing opens when material and chemical properties are both
+   finished (tensile, press, impact, hardness, fatigue).
+
+Checklist items, door rules and their pass conditions are data (JSON), so
+Paul can set them in the map builder. Wording [Paul].
+
+**Cameras (decided).** The player walks the facility in first person and
+does most things that way. Some tests switch camera: scale-model tests
+(bridges, buildings) use a bird's-eye camera, and some benches lock to a
+bench view. Each station names its camera in its data.
+
+1. **Induction.** Arrive at the lab, safety briefing, meet the supervisor
+   [Paul: name, character]. Learn camera and hands.
+2. **Basic training.** One station per standard test, each a short guided
+   task with a pass condition: "find the yield point of sample A", "rank
+   these three by toughness using the pendulum".
+3. **Open lab.** Same equipment, no script. The fun tests live here: the
+   hydraulic press on anything, scale-model buildings and blocks on sand,
+   clay, concrete and a timber raft, a drop tower, a furnace.
+4. **Client jobs.** A request arrives ("we need a bracket for a cold store",
+   "a pan handle"), the player tests candidates and submits a pick with
+   evidence. This is where B3.1 selection lives (requirements, aesthetics,
+   cost, availability, environmental impact, secondary research).
+
+Every test writes to a lab notebook (graph, numbers). Saved for the player
+on their own device only: no export, accounts or class tracking (decided
+2026-12-02).
+
+---
+
+## 3. Simulation approach (Proposed)
+
+The hard requirement is "real time and believable", not "accurate". That
+rules out the EasyFEA approach (a linear static solve, then a picture) as
+the main engine: it cannot show fracture, plasticity, crushing or flow.
+
+### 3.1 Recommendation: voxels as a particle lattice
+
+Each voxel is a node with mass. Neighbouring voxels are joined by **bonds**
+(face, edge and corner neighbours). Each bond is a spring with:
+
+- stiffness from Young's modulus,
+- a yield strain: past it the bond's rest length creeps (plasticity),
+- a break strain or energy: past it the bond snaps (fracture),
+- separate tension and compression limits (concrete, cast iron, glass).
+
+Integration is position based dynamics (XPBD) on the GPU or in a worker. It
+is stable at large time steps, handles contact cheaply, and is the method
+most real-time destruction demos use. A tensile bar, a crushed can, a
+cracked beam and a sinking foundation are all the same solver with
+different bond rules.
+
+Material behaviour then falls out of a short property table:
+
+| Behaviour | Bond rule |
+|---|---|
+| Stiff vs flexible | spring stiffness |
+| Elastic vs plastic | yield strain; plastic bonds take a new rest length |
+| Ductile vs brittle | large vs tiny gap between yield and break |
+| Tough vs not | energy a bond absorbs before breaking |
+| Hard vs soft | surface bonds resist indentation; drives the hardness tests |
+| Tension vs compression strength | different break strains each way |
+| Density | node mass |
+| Granular (sand, gravel, soil) | no bonds, friction only, or weak bonds that break and do not reform |
+
+Thermal and electrical properties run on the **same grid** as a separate,
+cheap field (heat diffusion per voxel). Heat lowers yield strength, melts
+voxels past the melting point, drives thermal expansion and triggers
+shape memory. Smart materials are rules on top: piezo voxels report a
+voltage from strain, photochromic voxels change colour under a UV lamp,
+MR/ER fluid voxels change viscosity in a field.
+
+### 3.2 What is reused
+
+- **DART (`~/Documents/GitHub/dart/src/voxel`)**: chunked volume, greedy
+  mesher in a worker pool, `carveSphere`, island detection (pieces that come
+  loose become debris), the materials table as JSON. That covers surface
+  damage, carving and collapse. What DART lacks is stress: today a voxel
+  breaks by hardness alone. The lattice above adds that.
+- **DART editor (`src/editor`)**: the starting point for the map builder
+  (section 5). Same doc format, outliner, inspector, play-in-editor.
+- **EasyFEA (`edu/tools/easyfea`)**: its materials data, its accuracy test
+  cases (beam deflection by hand calculation) and its challenge format.
+  Optionally, EasyFEA's solver as a "slow and careful" mode that checks the
+  lattice's numbers in the training stations.
+
+### 3.3 Scale and budget (Proposed, to verify in the spike)
+
+- Test specimens: about 20k to 60k active voxels at once.
+- Big structures are scale models on a test bed in the facility, not full
+  size (decided 2026-12-02). Same voxel solver, bird's-eye camera.
+- Everything that spawns (debris, particles, dust) has a hard cap.
+- Phase 0 is a spike to measure this before anything else is built
+  (section 10).
+
+### 3.5 Contents, corrosion and pouring (no liquids)
+
+No liquid simulation (decided 2026-12-02). What matters is what happens to
+a container and its contents:
+
+- A container's contents are rules, not fluid: what it holds, what that
+  attacks (acid on steel, salt water on iron), how fast.
+- Corrosion eats the shell voxel by voxel at a rate per material pair, so
+  resistance shows as a shell that lasts. Pieces that break off can
+  contaminate the contents (a flag and a colour change).
+- When the shell is breached, contents pour out as a stream of small voxel
+  cubes or granules that bounce and settle, reusing DART's barrel stream
+  effect. Splashes and mixing use the same cubes.
+- A build-your-own composites workshop may come after the rest runs. Any
+  liquid there (resin) is a visual only.
+
+### 3.4 Honesty about numbers
+
+- A **calibration test** per material: run the virtual tensile test and check
+  that Young's modulus, yield and UTS land within a set band (Proposed: 25 %)
+  of the table value, and that ranking order is always right. These run
+  headless in Vitest.
+- Displayed numbers round to 2 significant figures.
+
+---
+
+## 4. Curriculum coverage
+
+Each property gets at least one station or open-lab test.
+
+| Property (A3.1 / B3.1) | Where the player meets it |
+|---|---|
+| Density | weigh station; same-size blocks on a scale |
+| Tensile strength, yield, stiffness, ductility, elasticity, plasticity | tensile tester with live stress-strain graph |
+| Compressive strength | hydraulic press; columns in scale-model buildings |
+| Toughness, brittleness | Charpy pendulum; drop tower; cold Charpy (steel goes brittle) |
+| Hardness | Brinell, Vickers, Rockwell indenters; scratch test |
+| Malleability | press-forming and hammering a sheet |
+| Fatigue | cyclic loading rig, counts cycles to failure |
+| Creep | **Open**: long-time loading in fast-forward |
+| Thermal conductivity | hot plate, thermal camera view |
+| Thermal expansion | heated bar against a gap gauge; bimetal strip |
+| Melting point | furnace |
+| Electrical conductivity, resistivity | multimeter probe across a sample |
+| Corrosion resistance | salt-spray cabinet in fast-forward |
+| Flammability | burn test hood (cartoon flames, no harm content) |
+| Hygroscopy | humidity chamber; timber swells |
+| Food safety, toxicity, biodegradability, recyclability | data panel and client jobs; not simulated |
+| Smart: piezo, shape memory, photochromic, MR fluid, ER fluid, thermoelectric | smart materials bench, one rig each |
+| Composites | lay-up bench: fibre direction changes the tensile result |
+| Structures: frame, shell, solid | build-a-bridge or shelf from voxels, then load it |
+| B3.1 selection factors (aesthetics, cost, availability, LCA) | client jobs, using data plus the player's own test results |
+
+Materials (Proposed starting list, all values from the existing EasyFEA
+table where present): mild steel, stainless steel, tool steel, cast iron,
+aluminium, copper, brass, titanium, lead, glass, borosilicate, ceramic,
+concrete, brick, granite, oak, pine, MDF, plywood, ABS, PP, HDPE, nylon,
+acrylic, polycarbonate, rubber, foam, CFRP, GFRP, Nitinol, PZT, sand,
+gravel, clay, water. The list is data; add more without code.
+
+---
+
+## 5. The map builder (Proposed)
+
+Paul builds the facility; the tool exposes everything the game uses.
+
+- Place, paint and erase voxels by material. Prefabs for equipment.
+- **Equipment as placed kinds**: press, tensile tester, pendulum, furnace,
+  drop tower, scale, crane. Each has an inspector (force limit, speed,
+  temperature) and works in play mode at once.
+- **Play in editor**: press a key, walk the room, run the machine. This is
+  the "work in tandem" loop: Paul builds and tests, reports what feels
+  wrong, the code side fixes the rule or the data.
+- **Stations and scripts**: a station names its task, pass condition and
+  dialogue ([Paul]). Stored as JSON next to the map.
+- **Materials editor**: tweak a material's numbers and see the tensile
+  curve update, so tuning does not need code.
+- Files saved as JSON, committed to the repo.
+
+---
+
+## 6. Stack (decided 2026-12-02: A)
+
+Reusing as much code as possible is the priority, DART's map builder
+especially. Two options were considered, both keeping every file local:
+
+- **A. Follow DART**: TypeScript, Vite, three.js from npm, Vitest,
+  Cloudflare. Reuses DART's voxel and editor code nearly as is. Needs a
+  build step. Rapier only if a test needs rigid bodies the lattice cannot do.
+- **B. Follow edu**: plain ES modules served as is, three.js committed to
+  the repo. Matches the rest of `edu/tools`, but DART's TypeScript has to be
+  ported by hand.
+
+Recommendation: **A**. The reuse is large, the code is TypeScript already,
+and the result can be built into `dist/` and served as static files.
+
+The lattice runs on WebGPU compute (decided: target is an M1 MacBook Air
+in Chrome, WebGPU expected). The CPU solver is the fallback and the
+reference the tests run against. Moving the CPU fallback into a worker is
+still to do.
+
+---
+
+## 7. Architecture (draft)
+
+```
+src/
+  sim/        lattice, bonds, heat field, smart rules   (pure, no DOM)
+  materials/  table loader, calibration                  (pure)
+  voxel/      volume, mesher, carve, islands             (from DART)
+  equipment/  press, tester, pendulum ... logic          (pure)
+  render/     three.js scene, meshes, graphs
+  editor/     map builder                                (from DART)
+  game/       stations, notebook, client jobs, dialogue
+data/
+  materials.json, equipment.json, tuning.json, maps/*.json
+tests/
+```
+
+Simulation never imports the renderer. Seeded PRNG for anything random.
+All tuning numbers in `data/`.
+
+---
+
+## 8. Content rules
+
+From `~/Documents/CLAUDE.md` and the edu rules: ages 10 and up, no
+trademarks (no real testing machine brands), no em dashes, nothing fetched
+from another host, Paul writes story, names, characters and lesson wording.
+
+---
+
+## 9. Limitations text (to show in the UI)
+
+Draft of what the lab admits about its own numbers: simplified model,
+numbers right in size and order, not for real engineering decisions. Final
+wording [Paul].
+
+---
+
+## 10. Phases (Proposed)
+
+| Phase | Goal | Done when |
+|---|---|---|
+| P0 Spike (done, see 13) | Lattice solver on WebGPU with a CPU fallback; one steel bar pulled apart, one glass bar snapped, one clay block squashed | three behaviours visibly different at 60 fps with 30k voxels; tensile E within 25 % in a headless test |
+| P1 Skeleton | DART voxel code and first-person controller ported, one room, walk to a bench and switch to its camera | preflight green; room loads in the browser |
+| P2 Map builder v1 | DART editor ported: paint voxels, place equipment, doors with checklist conditions, play in editor | Paul builds a room and runs the press in it |
+| P3 Core equipment | Tensile tester with graph, press, pendulum, hardness, scale | calibration tests pass for 10 materials |
+| P4 Heat and electrics | Heat field, furnace, hot plate, multimeter | melting, expansion and conductivity stations work |
+| P5 Scale models and chemistry | Scale-model test bed, foundations, granular soil, drop tower; containers, corrosion, pouring | a model block sinks in sand, cracks concrete, holds on bedrock; acid eats a steel can and the contents pour out |
+| P6 Smart and composites | Smart bench, lay-up bench | one rig per smart behaviour |
+| P7 Training and jobs | Intern checklist, locked doors, stations, notebook, client jobs, Paul's voice lines | full basic training playable |
+
+Each phase can be split into task cards for an Inkling swarm (see
+`~/Documents/INKLING.md`): the lead keeps the solver core, the contracts and
+any 3D maths; builders take equipment, UI, data and editor panels, each in
+owned folders. P0 is lead work only.
+
+---
+
+## 11. Open questions
+
+1. How the solver should handle loose pieces. Mass scaling (see 13) makes
+   free pieces fall very slowly, so they probably need to become rigid
+   debris, as DART's islands do. Needed by P5.
+2. Specimen shapes: dog-bone bars so breaks happen in the gauge length, not
+   at the grips. Needed by P3.
+3. Drawing: fixed-size cubes show gaps when a bar stretches. A deformed
+   surface mesh or stretched cubes. Needed by P3.
+
+---
+
+## 12. Decisions log
+
+| Date | Decision |
+|---|---|
+| 2026-12-02 | Draft 0 written. Repo started at `edu/tools/materialslab`. |
+| 2026-12-02 | Repo moved out of edu to its own folder, `~/Documents/GitHub/materials`; edu will only link to it. |
+| 2026-12-02 | Repo named `materials`. Stack A (Vite, TypeScript, three.js) for maximum reuse, DART's map builder included. |
+| 2026-12-02 | Target M1 MacBook Air in Chrome; WebGPU used, CPU fallback. |
+| 2026-12-02 | First person throughout; bird's-eye camera for scale-model tests; some benches lock to a bench view. |
+| 2026-12-02 | Big tests are scale models. No real liquids: contents are rules, pouring is voxel cubes or granules (DART barrel stream). Composites workshop possibly later. |
+| 2026-12-02 | Notebook saved for the player only. Audience DP, approachable for grades 9 and 10. No student builds in v1. |
+| 2026-12-02 | Paul writes and voices the facility. Intern checklist with locked doors: material properties, then chemical, then mechanical. |
+| 2026-12-02 | P0 spike done: spring lattice with plastic and breaking bonds, WebGPU and CPU, calibrated (section 13). |
+
+---
+
+## 13. P0 spike results (2026-12-02)
+
+Code: `src/sim/` (solver, rigs), `src/spike/` (test page), `tests/sim/`.
+Run with `npm run dev`; preflight is `.swarm/preflight.sh` (`npm run check`).
+
+**Method.** One node per voxel, 18 springs each (faces and edges).
+Each spring yields (its rest length creeps) and breaks (in tension or
+compression). Explicit integration with mass scaling: every node gets
+enough inertia to be stable at dt = 1 ms, so all materials share one time
+step. Calibration factors in `data/tuning.json`: `kFactor` 0.5 (stiffness)
+and `yieldFactor` 0.58 (a spring lattice yields about 1.75 times high
+because the diagonal springs stay elastic). Brittle materials weaken springs
+next to a crack so the crack runs. A compression-only pressure term keeps
+plastic volume roughly constant, so squashed clay bulges.
+
+**Measured (CPU tests, 5 x 5 x 24 bar):** steel E 200 GPa (target 200),
+ranking steel > copper > aluminium > ABS correct, glass snaps at about 49 MPa
+(target 50) and drops to zero, steel yields and hardens. Clay squashed 40%
+stays squashed and widens from 10 to about 12.5 voxels (volume-preserving
+would be 13.4).
+
+**Measured (browser, WebGPU, this Mac):** 32,768-voxel clay press at about
+9,300 steps per second, so about 70 fps at 128 steps per frame. 3,456-voxel
+glass bar about 27,000 steps per second. CPU fallback: about 2,800 steps
+per second on 750 voxels, so only small specimens. Not yet measured on an
+M1 Air.
+
+**Known weak spots.**
+- Steel's peak is about 460 to 530 MPa (table 400) and it breaks at 25 to
+  33% strain depending on speed; it breaks next to the grip (straight bar).
+- Faster pulls read higher stresses (spring damping).
+- Brittle cracks are a few voxels thick, not one clean plane.
+- Mass scaling: static loads are right (gravity uses true mass), but loose
+  pieces fall in slow motion. See open question 1.
+- Fixed-size cubes leave gaps when a bar stretches a lot.
+

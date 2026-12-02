@@ -1,0 +1,81 @@
+.lab-ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-family: system-ui, sans-serif;
+  z-index: 10;
+}
+.lab-ui :root, :root {
+  --lab-bg: rgba(12, 16, 20, 0.72);
+  --lab-fg: #e8e6e1;
+  --lab-muted: #9aa3ab;
+  --lab-accent: #7fd4a8;
+  --lab-btn: #22303a;
+}
+.lab-ui > div { pointer-events: auto; }
+.lab-start, .lab-pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: var(--lab-bg);
+  color: var(--lab-fg);
+  text-align: center;
+  padding: 24px;
+  backdrop-filter: blur(3px);
+}
+.lab-start h1, .lab-pause h2 { margin: 0; font-weight: 600; letter-spacing: 0.04em; }
+.lab-controls { color: var(--lab-muted); margin: 0; max-width: 420px; line-height: 1.5; }
+.lab-hint { color: var(--lab-accent); margin: 0; font-size: 1.05rem; animation: lab-pulse 1.6s infinite; }
+@keyframes lab-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.lab-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--lab-muted);
+  background: rgba(255,255,255,0.04);
+  padding: 12px 18px;
+  border-radius: 10px;
+}
+.lab-check { display: flex; align-items: center; gap: 6px; color: var(--lab-fg); }
+.lab-check input { accent-color: var(--lab-accent); }
+.lab-settings input[type="range"] { accent-color: var(--lab-accent); width: 220px; }
+.lab-touch { position: absolute; inset: 0; pointer-events: none; }
+.lab-stick-zone, .lab-look-zone { position: absolute; top: 0; bottom: 0; pointer-events: auto; }
+.lab-stick-zone { left: 0; width: 45%; }
+.lab-look-zone { right: 0; width: 55%; }
+.lab-stick-base {
+  position: absolute;
+  width: 96px; height: 96px;
+  margin: -48px 0 0 -48px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.35);
+  pointer-events: none;
+}
+.lab-stick-knob {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 44px; height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.45);
+}
+.lab-btn {
+  position: absolute;
+  right: 22px; bottom: 34px;
+  pointer-events: auto;
+  width: 76px; height: 76px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.4);
+  background: var(--lab-btn);
+  color: var(--lab-fg);
+  font-size: 1rem;
+  touch-action: none;
+}
+.lab-btn:active { background: var(--lab-accent); color: #10211a}
+.lab-ui [hidden] { display: none !important; }

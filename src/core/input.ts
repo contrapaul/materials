@@ -10,13 +10,7 @@ import config from "../../data/input.json";
 
 export const ACTIONS = [
   "moveForward", "moveBack", "moveLeft", "moveRight",
-  "jump", "sprint", "dash",
-  "fire", "shield", "melee", "reload", "use", "debugBlast",
-  "zoom",
-  "weaponNext", "weaponPrev",
-  "weapon1", "weapon2", "weapon3", "weapon4",
-  "weapon5", "weapon6", "weapon7", "weapon8",
-  "pause", "mute",
+  "jump", "sprint", "dash", "use", "pause",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -52,6 +46,12 @@ export class Input {
   /** Move to use in place of the computed one (the range page auto-strafe
    *  feeds a sideways vector here). Null until set. */
   moveOverride: { x: number; y: number } | null = null;
+
+  /** Touch look: feed drag deltas (pixels) the same way the mouse does. */
+  touchLook(dx: number, dy: number) {
+    this.mouseX += dx;
+    this.mouseY += dy;
+  }
 
   private held = new Map<Action, number>();
   private pressed = new Set<Action>();

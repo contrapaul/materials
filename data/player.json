@@ -2,12 +2,12 @@
   "height": 1.8,
   "radius": 0.35,
   "eyeHeight": 1.6,
-  "walkSpeed": 7,
-  "sprintSpeed": 10.5,
+  "walkSpeed": 4.2,
+  "sprintSpeed": 6.5,
   "groundAccel": 70,
   "airAccel": 18,
   "gravity": 22,
-  "jumpSpeed": 7.5,
+  "jumpSpeed": 4.3,
   "maxFallSpeed": 40,
   "coyoteTime": 0.1,
   "jumpBuffer": 0.12,
@@ -18,5 +18,9 @@
   "dashCooldown": 0.7,
   "mantleMaxHeight": 1.5,
   "mantleTime": 0.28,
-  "health": { "max": 100, "hitGrace": 0.5 }
+  "health": {
+    "max": 100,
+    "hitGrace": 0.5
+  },
+  "dashEnabled": false
 }

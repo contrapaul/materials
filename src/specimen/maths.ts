@@ -46,3 +46,21 @@ export function blendColourRgb(
 export function instanceColourRgb(baseHex: string, hotHex: string, utilisation: number, damage: number): [number, number, number] {
   return blendColourRgb(hexToRgb(baseHex), hexToRgb(hotHex), utilisation, damage);
 }
+
+/** Mean of an array of numbers (0 when empty). */
+export function mean(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  let s = 0;
+  for (const v of values) s += v;
+  return s / values.length;
+}
+
+/** Swing angle of a pendulum arm (about x, in the z-y plane) so its tip sits
+ *  at the target edge y, given the pivot y and arm length. Returns 0 when the
+ *  target is at or above the pivot. */
+export function armAngle(pivotY: number, edgeY: number, armLength: number): number {
+  const cos = (pivotY - edgeY) / armLength;
+  if (cos >= 1) return 0;
+  if (cos <= -1) return Math.PI;
+  return Math.acos(cos);
+}

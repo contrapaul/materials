@@ -2,6 +2,48 @@
 
 Newest entry first.
 
+## 2026-12-02: P3 core equipment merged
+
+**Asked:** start P3.
+
+**Plan:** the p3-scout's draft was reviewed and rewritten (`docs/plan/P3.md`).
+The draft's falling hammer and separate indenter could not work (the solver
+has no contact between separate bodies, and mass scaling makes falls slow),
+and its hardness numbers were not handbook values.
+
+**Lead (259e000, 8fdf27d):** `impactTest` (notched Charpy-size bar on two
+supports, striker driven down at mid-span), `hardnessTest` (a 2 by 2 square
+of the top face pushed in), `scaleTest` (cube settles on the pan, gravity
+raised for stiff blocks because their self-weight strain is below 32-bit
+precision, reading divided back). `BENCH_KINDS`, `Experiment.specimen`,
+`SAMPLE_UNITS`, `src/sim/results.ts`. Press fixes: the floor started half
+a voxel inside the block (the P2 "peak at zero strain"), the platen now
+eases in, and the plastic-volume push is scaled by each bond's compressive
+yield strain with `compressFactor` 0.3 (steel squashes at 252 MPa, was
+460). Calibration suite `tests/sim/calibration.test.ts`. Editor places all
+five bench kinds; the training room has impact-1, hardness-1 and scale-1 on
+the south wall, and the player start moved to [0, 0, 0.5].
+
+**Swarm:** specimen (Spark, 17 min) and bench (V100, 7 min). Both merged.
+
+**Lead fixes after merging (a50da43):** rigs centred on the bench; the
+impact machine redrawn as a drop tower (the pendulum arm could not follow
+the bar down, and the bar sank through the bench); scale cubes keep their
+true relative size.
+
+**Checked in the browser (WebGPU):** impact steel 350 J, peak 26 kN, bar
+bends into a V under the striker; hardness steel 130 HV; scale aluminium
+2 cm cube 21.6 g and 4 cm cube 173 g, both 2,700 kg/m3; press steel 240 MPa
+at 2% with press readouts only. Preflight green, 137 tests.
+
+**Not verified or open:** brittle materials under pressure (PLAN.md open
+question 4: glass crushes at about 180 MPa, concrete reads 51, glass reads
+softer than steel); copper squashes 30% high; the bench camera stays 0.9 m
+back, so the small rigs are small on screen; the hardness graph has few
+points at high steps per frame; benches were entered through `window.lab`,
+not the start screen. Student-facing wording on the new panels is still to
+write ([Paul]).
+
 ## 2026-12-02: P2 map builder merged
 
 **Asked:** start P2.

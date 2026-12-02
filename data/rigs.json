@@ -5,7 +5,11 @@
     "press": 0.12,
     "impact": 0.3,
     "hardness": 0.14,
-    "scale": 0.12
+    "scale": 0.12,
+    "furnace": 0.12,
+    "expansion": 0.3,
+    "hotplate": 0.25,
+    "multimeter": 0.3
   },
   "hotColour": "#ff5a1f",
   "brokenScale": 0.35

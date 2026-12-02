@@ -1,5 +1,6 @@
 import tuning from "../../data/tuning.json";
-import type { Experiment, Sample } from "./experiments";
+import { heatFlow, type Experiment, type Sample } from "./experiments";
+import { STATE_STRIDE } from "./lattice";
 
 // The result numbers each rig reports, from its samples. Pure: the bench
 // panels and the calibration tests both use these, so the numbers a player
@@ -69,4 +70,52 @@ export function stressAt(samples: readonly Sample[], x: number): number | null {
     }
   }
   return null;
+}
+
+// P4 readings.
+
+/** Expansion: the linear expansion coefficient from the last sample, in
+ *  millionths per K (growth over length over temperature rise). Null
+ *  before the bar has warmed by 1 K. */
+export function expansionCoefficient(exp: Experiment, samples: readonly Sample[]): number | null {
+  const last = samples[samples.length - 1];
+  if (!last || last.strain < 1 || !exp.specimen.length) return null;
+  return (last.stress / 1000 / exp.specimen.length / last.strain) * 1e6;
+}
+
+/** Hot plate: heat flowing in from the plate and out through the cap, W. */
+export function hotplateFlows(exp: Experiment): { into: number; out: number } {
+  return { into: heatFlow(exp.lattice, 1), out: -heatFlow(exp.lattice, 2) };
+}
+
+/** Hot plate: thermal conductivity measured from the heat leaving through
+ *  the cap, W/(m K): Q L / (A dT). Right once the bar is steady (exp.done). */
+export function measuredConductivity(exp: Experiment): number | null {
+  const L = exp.specimen.length;
+  const lat = exp.lattice;
+  let hot = 0, cold = 0, nh = 0, nc = 0;
+  for (let i = 0; i < lat.n; i++) {
+    const tag = lat.nodeU[i * 4 + 3];
+    const t = lat.state[i * STATE_STRIDE + 9]!;
+    if (tag === 1) { hot += t; nh++; } else if (tag === 2) { cold += t; nc++; }
+  }
+  const dT = hot / nh - cold / nc;
+  if (!L || !(dT > 0)) return null;
+  return (-heatFlow(lat, 2) * L) / (exp.specimen.area * dT);
+}
+
+/** Multimeter: the resistance read, ohms (Infinity: no path). */
+export function meterResistance(samples: readonly Sample[]): number | null {
+  return samples[samples.length - 1]?.stress ?? null;
+}
+
+/** Resistivity from a resistance, ohm metres: R A / L. */
+export function resistivity(exp: Experiment, ohms: number): number {
+  return (ohms * exp.specimen.area) / (exp.specimen.length ?? 1);
+}
+
+/** What the meter's display shows: the resistance, or null for "OL"
+ *  (over its range, tuning.meterRange ohms). */
+export function meterDisplay(ohms: number): number | null {
+  return ohms > tuning.meterRange ? null : ohms;
 }

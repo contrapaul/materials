@@ -13,7 +13,7 @@ import { bondRules, materialById } from "./materials";
 export const SLOT_COUNT = 18;
 
 /** Floats per node in Lattice.state: pos xyz + damage, vel xyz + plastic
- *  volume pressure, squeeze + 3 spare. */
+ *  volume pressure, squeeze, temperature (C) + 2 spare. */
 export const STATE_STRIDE = 12;
 
 /** Neighbour offsets. Slot s and slot s ^ 1 point in opposite directions. */
@@ -26,8 +26,10 @@ export const SLOTS: [number, number, number][] = [
 
 export const REST = SLOTS.map(([x, y, z]) => Math.hypot(x, y, z));
 
-/** Floats per material in the material table: kL, y0, hard, breakT, yC, breakC, density, soften. */
-export const MAT_STRIDE = 8;
+/** Floats per material in the material table: kL, y0, hard, breakT, yC,
+ *  breakC, density, soften, expansion (per K), melt (C), conductivity
+ *  (W/(m K)), heat capacity (J/(m3 K)). */
+export const MAT_STRIDE = 12;
 export const MAX_MATERIALS = 64;
 
 export interface VoxelGrid {
@@ -45,13 +47,14 @@ export interface Lattice {
   dt: number;
   /** Per node, STATE_STRIDE floats: pos xyz + damage, vel xyz + plastic
    *  volume pressure, then squeeze (the strain of the node's most compressed
-   *  bond, positive, 0 when none is) and three spare. */
+   *  bond, positive, 0 when none is), temperature in C, and two spare. */
   state: Float32Array;
   /** Per node, per slot: neighbour index, or -1 for none or broken. */
   nbr: Int32Array;
   /** Per node, per slot: plastic strain of that bond. */
   plastic: Float32Array;
-  /** Per node: material id, group (0 free, 1 and 2 driven), initial bond count, spare. */
+  /** Per node: material id, group (0 free, 1 and 2 driven), initial bond
+   *  count, heat tag (0 free, 1 held at StepParams.tempA, 2 held at tempB). */
   nodeU: Uint32Array;
   /** Per node: 1 / (inertial mass * h), true mass / (inertial mass * h), spare, spare. */
   nodeF: Float32Array;
@@ -82,7 +85,8 @@ export function buildLattice(
     if (id >= MAX_MATERIALS) throw new Error(`material id ${id} is over ${MAX_MATERIALS - 1}`);
     const r = bondRules(materialById(id));
     kSI[id] = r.kPerMetre * h;
-    mats.set([kSI[id] * h, r.y0, r.hard, r.breakT, r.yC, r.breakC, r.density, r.soften], id * MAT_STRIDE);
+    mats.set([kSI[id] * h, r.y0, r.hard, r.breakT, r.yC, r.breakC, r.density, r.soften,
+      r.expansion, r.melt, r.conductivity, r.heatCapacity], id * MAT_STRIDE);
   }
 
   const state = new Float32Array(n * STATE_STRIDE);
@@ -103,6 +107,7 @@ export function buildLattice(
         state[i * STATE_STRIDE] = x;
         state[i * STATE_STRIDE + 1] = y;
         state[i * STATE_STRIDE + 2] = z;
+        state[i * STATE_STRIDE + 9] = tuning.roomTemp;
         cell.set([x, y, z], i * 3);
         let count = 0;
         let sumK = tuning.contactFactor * kSI[id];

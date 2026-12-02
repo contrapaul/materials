@@ -31,6 +31,10 @@ export class CpuSolver {
       const mo = mi * MAT_STRIDE;
       let fx = 0, fy = 0, fz = 0, intact = 0, util = 0, plSum = 0, eMin = 0;
       const pi = cur[b + 7];
+      // Heat: q sums conductivity times the temperature step across each
+      // intact face bond; faces counts them, the rest are open to the air.
+      const Ti = cur[b + 9];
+      let q = 0, faces = 0;
 
       for (let s = 0; s < SLOT_COUNT; s++) {
         const k = i * SLOT_COUNT + s;
@@ -39,8 +43,14 @@ export class CpuSolver {
         const c = j * STATE_STRIDE;
         const dx = cur[c] - px, dy = cur[c + 1] - py, dz = cur[c + 2] - pz;
         const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        const rest = REST[s];
         const jo = nodeU[j * 4] * MAT_STRIDE;
+        // A warm bond is longer at rest (thermal expansion), weaker toward
+        // the melting point, and gone at it.
+        const Tj = cur[c + 9];
+        const Tb = 0.5 * (Ti + Tj);
+        const rest = REST[s] * (1 + 0.5 * (mats[mo + 8] + mats[jo + 8]) * (Tb - p.refT));
+        const melt = Math.min(mats[mo + 9], mats[jo + 9]);
+        const warm = Math.min(1, Math.max(0.01, 1 - (Tb - p.refT) / (melt - p.refT)));
         // Brittle: a bond next to a crack is weaker, so the crack runs.
         const soften = Math.max(mats[mo + 7], mats[jo + 7]) * Math.max(cur[b + 3], cur[c + 3]);
         const v = (1 + p.variation * (2 * bondNoise(i, j) - 1)) * Math.max(0.1, 1 - soften);
@@ -58,14 +68,14 @@ export class CpuSolver {
         const breakT = (bT + sq) * v;
         const breakC = Math.min(mats[mo + 5], mats[jo + 5]) * v;
         const e = (len - rest) / rest;
-        if (e > breakT || e < -breakC) {
+        if (e > breakT || e < -breakC || Tb >= melt) {
           nbr[k] = -1;
           continue;
         }
         const kL = Math.min(mats[mo], mats[jo]);
-        const y0 = Math.min(mats[mo + 1], mats[jo + 1]);
+        const y0 = Math.min(mats[mo + 1], mats[jo + 1]) * warm;
         const hard = Math.min(mats[mo + 2], mats[jo + 2]);
-        const yC = Math.min(mats[mo + 4], mats[jo + 4]);
+        const yC = Math.min(mats[mo + 4], mats[jo + 4]) * warm;
         const pl = yieldBond(e, plastic[k], y0, yC, hard);
         plastic[k] = pl;
         const ee = e - pl;
@@ -87,6 +97,11 @@ export class CpuSolver {
         eMin = Math.min(eMin, e);
         fx += f * nx; fy += f * ny; fz += f * nz;
         intact++;
+        if (s < 6) {
+          const ki = mats[mo + 10], kj = mats[jo + 10];
+          q += ((2 * ki * kj) / (ki + kj)) * (Tj - Ti);
+          faces++;
+        }
       }
 
       const o = i * 4;
@@ -117,6 +132,13 @@ export class CpuSolver {
       nxt[b + 3] = nb0 > 0 ? 1 - intact / nb0 : 0;
       nxt[b + 7] = intact > 0 ? Math.max(0, 1 - (plSum / intact) ** 3) : 0;
       nxt[b + 8] = -eMin;
+      // Heat: conduction through the face bonds (k h per kelvin each) and
+      // exchange with the air through the open faces (envRate h2 each),
+      // over the node's heat capacity (rho c h3).
+      const tag = nodeU[i * 4 + 3];
+      const hv = p.voxel;
+      nxt[b + 9] = tag === 1 ? p.tempA : tag === 2 ? p.tempB
+        : Ti + (p.heatDt * (q + (6 - faces) * p.envRate * hv * (p.envT - Ti))) / (mats[mo + 11] * hv * hv);
     }
     L.state = nxt;
     this.next = cur;

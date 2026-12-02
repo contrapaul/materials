@@ -8,6 +8,11 @@ export const SIZES = {
   impact: [["4 x 4 x 22 voxels", [22, 4, 4]]],
   hardness: [["10 x 6 x 10 voxels", [10, 6, 10]], ["16 x 8 x 16 voxels", [16, 8, 16]]],
   scale: [["2 cm cube", [4]], ["3 cm cube", [6]], ["4 cm cube", [8]]],
+  // P4 stubs (lead): one size each; the bench role fills these in.
+  furnace: [["3 cm cube", [6]]],
+  expansion: [["20 cm bar", [40]]],
+  hotplate: [["10 cm bar", [20]]],
+  multimeter: [["20 cm bar", [40, 3, 3]]],
 } as const;
 
 export const EXAGERATIONS = [1, 10, 100] as const;

@@ -21,6 +21,16 @@ export interface Material {
   /** MPa */
   compressive: number;
   compressiveBrittle: boolean;
+  /** W/(m K) */
+  thermalConductivity: number;
+  /** J/(kg K) */
+  specificHeat: number;
+  /** Linear expansion, millionths per K. */
+  expansion: number;
+  /** C, or null when it chars, burns or decomposes before it melts. */
+  melt: number | null;
+  /** ohm metres */
+  resistivity: number;
 }
 
 /** Bond rules for one material, all as strains except kSI and density. */
@@ -40,9 +50,20 @@ export interface BondRules {
   density: number;
   /** Brittle materials: how fast a bond weakens once its nodes are cracked, so a crack runs. */
   soften: number;
+  /** Linear expansion per K. */
+  expansion: number;
+  /** C; NO_MELT when it does not melt. Bonds weaken toward it and break at it. */
+  melt: number;
+  /** W/(m K) */
+  conductivity: number;
+  /** Heat to warm one cubic metre by 1 K, J/(m3 K): density times specific heat. */
+  heatCapacity: number;
 }
 
-export const MATERIALS: Material[] = data.materials;
+/** Melting point given to materials that do not melt, C. */
+export const NO_MELT = 1e9;
+
+export const MATERIALS: Material[] = data.materials as Material[];
 
 const byId = new Map(MATERIALS.map((m) => [m.id, m]));
 const byName = new Map(MATERIALS.map((m) => [m.name, m]));
@@ -85,5 +106,9 @@ export function bondRules(m: Material): BondRules {
     breakC,
     density: m.density,
     soften: brittle ? tuning.brittleSoftening : 0,
+    expansion: m.expansion * 1e-6,
+    melt: m.melt ?? NO_MELT,
+    conductivity: m.thermalConductivity,
+    heatCapacity: m.density * m.specificHeat,
   };
 }

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { BenchDef, BenchSession } from "../core/types";
-import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, type Experiment, type Sample } from "../sim/experiments";
+import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
 import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu";
 import { createRigView } from "../specimen/index";
@@ -236,6 +236,11 @@ export class Benches {
       const pick = SIZES.scale[sizeIndex] ?? SIZES.scale[0];
       return scaleTest({ materialId, size: pick[1][0] });
     }
+    // P4 stubs (lead): the bench role adds options and readouts.
+    if (def.kind === "furnace") return furnaceTest({ materialId, size: SIZES.furnace[0][1][0] });
+    if (def.kind === "expansion") return expansionTest({ materialId, length: SIZES.expansion[0][1][0] });
+    if (def.kind === "hotplate") return hotplateTest({ materialId, length: SIZES.hotplate[0][1][0] });
+    if (def.kind === "multimeter") return multimeterTest({ materialId, size: [...SIZES.multimeter[0][1]] as [number, number, number] });
     const pick = (SIZES.press[sizeIndex] ?? SIZES.press[0]);
     return pressTest({ materialId, size: [pick[1][0], pick[1][0], pick[1][0]] });
   }

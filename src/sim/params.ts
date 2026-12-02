@@ -2,7 +2,7 @@ import tuning from "../../data/tuning.json";
 
 // What one solver step needs besides the lattice. The experiment builds one
 // of these per step; the WebGPU solver packs it into a uniform buffer with
-// the layout in solver.wgsl (struct Params, 96 bytes).
+// the layout in solver.wgsl (struct Params, 128 bytes).
 
 export interface StepParams {
   dt: number;
@@ -26,6 +26,22 @@ export interface StepParams {
    *  averaged), so brittle solids do not split sideways under a load that
    *  squeezes them. 0 = off. */
   squeeze: number;
+  /** Heat field (P4). Simulated seconds of heat flow per step (0 = off);
+   *  the heat clock runs apart from the motion clock (dt), so a test that
+   *  takes minutes of heating runs in a few thousand steps. Keep it under
+   *  stableHeatDt(lattice). */
+  heatDt: number;
+  /** Temperatures, C, that nodes with heat tag 1 and 2 are held at. */
+  tempA: number;
+  tempB: number;
+  /** Air or bath temperature around the specimen, C, and the heat transfer
+   *  coefficient to it through each open face, W/(m2 K) (0 = insulated). */
+  envT: number;
+  envRate: number;
+  /** Temperature at which bonds are at their rest length, C. */
+  refT: number;
+  /** Voxel size, metres (the heat field needs it; the motion does not). */
+  voxel: number;
 }
 
 export function defaultParams(): StepParams {
@@ -43,10 +59,17 @@ export function defaultParams(): StepParams {
     variation: tuning.strengthVariation,
     plasticVolume: tuning.plasticVolume,
     squeeze: tuning.squeeze,
+    heatDt: 0,
+    tempA: tuning.roomTemp,
+    tempB: tuning.roomTemp,
+    envT: tuning.roomTemp,
+    envRate: 0,
+    refT: tuning.roomTemp,
+    voxel: 0.001,
   };
 }
 
-export const PARAMS_BYTES = 96;
+export const PARAMS_BYTES = 128;
 
 export function packParams(p: StepParams, nodeCount: number, f32: Float32Array, u32: Uint32Array, offsetFloats: number) {
   const o = offsetFloats;
@@ -64,4 +87,11 @@ export function packParams(p: StepParams, nodeCount: number, f32: Float32Array, 
   f32[o + 20] = p.plasticVolume;
   u32[o + 21] = nodeCount;
   f32[o + 22] = p.squeeze;
+  f32[o + 23] = p.heatDt;
+  f32[o + 24] = p.tempA;
+  f32[o + 25] = p.tempB;
+  f32[o + 26] = p.envT;
+  f32[o + 27] = p.envRate;
+  f32[o + 28] = p.refT;
+  f32[o + 29] = p.voxel;
 }

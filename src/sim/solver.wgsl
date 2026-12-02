@@ -8,7 +8,9 @@ struct Params {
   group1Vel: vec4f,
   group2Vel: vec4f,
   floorY: f32, platenY: f32, friction: f32, variation: f32,
-  plasticVolume: f32, nodeCount: u32, squeeze: f32, pad1: u32,
+  plasticVolume: f32, nodeCount: u32, squeeze: f32, heatDt: f32,
+  tempA: f32, tempB: f32, envT: f32, envRate: f32,
+  refT: f32, voxel: f32, pad0: f32, pad1: f32,
 };
 
 const SLOT_COUNT = 18u;
@@ -20,15 +22,16 @@ const SLOTS = array<vec3f, 18>(
 );
 
 @group(0) @binding(0) var<uniform> P: Params;
-// Two vec4 per material: (kL, y0, hard, breakT), (yC, breakC, density, soften).
-@group(0) @binding(1) var<uniform> mats: array<vec4f, 128>;
+// Three vec4 per material: (kL, y0, hard, breakT), (yC, breakC, density, soften),
+// (expansion, melt, conductivity, heat capacity).
+@group(0) @binding(1) var<uniform> mats: array<vec4f, 192>;
 // Three vec4 per node: (pos, damage), (vel, plastic volume pressure),
-// (squeeze, spare, spare, spare).
+// (squeeze, temperature, spare, spare).
 @group(0) @binding(2) var<storage, read> cur: array<vec4f>;
 @group(0) @binding(3) var<storage, read_write> nxt: array<vec4f>;
 @group(0) @binding(4) var<storage, read_write> nbr: array<i32>;
 @group(0) @binding(5) var<storage, read_write> plastic: array<f32>;
-// (material, group, initial bond count, spare)
+// (material, group, initial bond count, heat tag)
 @group(0) @binding(6) var<storage, read> nodeU: array<vec4u>;
 // (1 / (inertial mass * h), true mass / (inertial mass * h), spare, spare)
 @group(0) @binding(7) var<storage, read> nodeF: array<vec4f>;
@@ -72,14 +75,18 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
   let v = velI.xyz;
   let u = nodeU[i];
   let invM = nodeF[i].x;
-  let mA = mats[u.x * 2u];
-  let mB = mats[u.x * 2u + 1u];
+  let mA = mats[u.x * 3u];
+  let mB = mats[u.x * 3u + 1u];
+  let mC = mats[u.x * 3u + 2u];
   var f = vec3f(0.0);
   var intact = 0u;
   var util = 0.0;
   var plSum = 0.0;
   var eMin = 0.0;
   let sqI = cur[i * 3u + 2u].x;
+  let Ti = cur[i * 3u + 2u].y;
+  var q = 0.0;
+  var faces = 0u;
 
   for (var s = 0u; s < SLOT_COUNT; s++) {
     let k = i * SLOT_COUNT + s;
@@ -89,10 +96,15 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
     let posJ = cur[j * 3u];
     let d = posJ.xyz - p;
     let len = length(d);
-    let rest = length(SLOTS[s]);
     let mj = nodeU[j].x;
-    let jA = mats[mj * 2u];
-    let jB = mats[mj * 2u + 1u];
+    let jA = mats[mj * 3u];
+    let jB = mats[mj * 3u + 1u];
+    let jC = mats[mj * 3u + 2u];
+    let Tj = cur[j * 3u + 2u].y;
+    let Tb = 0.5 * (Ti + Tj);
+    let rest = length(SLOTS[s]) * (1.0 + 0.5 * (mC.x + jC.x) * (Tb - P.refT));
+    let melt = min(mC.y, jC.y);
+    let warm = min(1.0, max(0.01, 1.0 - (Tb - P.refT) / (melt - P.refT)));
     let soften = max(mB.w, jB.w) * max(posI.w, posJ.w);
     let vr = (1.0 + P.variation * (2.0 * bondNoise(i, j) - 1.0)) * max(0.1, 1.0 - soften);
     let bT = min(mA.w, jA.w);
@@ -100,14 +112,14 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
     let breakT = (bT + sq) * vr;
     let breakC = min(mB.y, jB.y) * vr;
     let e = (len - rest) / rest;
-    if (e > breakT || e < -breakC) {
+    if (e > breakT || e < -breakC || Tb >= melt) {
       nbr[k] = -1;
       continue;
     }
     let kL = min(mA.x, jA.x);
-    let y0 = min(mA.y, jA.y);
+    let y0 = min(mA.y, jA.y) * warm;
     let hard = min(mA.z, jA.z);
-    let yC = min(mB.x, jB.x);
+    let yC = min(mB.x, jB.x) * warm;
     let pl = yieldBond(e, plastic[k], y0, yC, hard);
     plastic[k] = pl;
     let ee = e - pl;
@@ -123,6 +135,10 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
     plSum += 1.0 + pl;
     eMin = min(eMin, e);
     intact++;
+    if (s < 6u) {
+      q += (2.0 * mC.z * jC.z) / (mC.z + jC.z) * (Tj - Ti);
+      faces++;
+    }
   }
 
   var np: vec3f;
@@ -153,5 +169,9 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
   }
   nxt[i * 3u] = vec4f(np, damage);
   nxt[i * 3u + 1u] = vec4f(nv, press);
-  nxt[i * 3u + 2u] = vec4f(-eMin, 0.0, 0.0, 0.0);
+  let hv = P.voxel;
+  var T = Ti + P.heatDt * (q + f32(6u - faces) * P.envRate * hv * (P.envT - Ti)) / (mC.w * hv * hv);
+  if (u.w == 1u) { T = P.tempA; }
+  if (u.w == 2u) { T = P.tempB; }
+  nxt[i * 3u + 2u] = vec4f(-eMin, T, 0.0, 0.0);
 }

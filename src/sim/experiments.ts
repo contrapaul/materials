@@ -1,8 +1,9 @@
-import { boxGrid, buildLattice, STATE_STRIDE, type Lattice, type VoxelGrid } from "./lattice";
+import { boxGrid, buildLattice, MAT_STRIDE, SLOT_COUNT, STATE_STRIDE, type Lattice, type VoxelGrid } from "./lattice";
 import { defaultParams, type StepParams } from "./params";
 import tuning from "../../data/tuning.json";
 import type { BenchKind } from "../core/types";
-import { materialById } from "./materials";
+import { materialById, type Material } from "./materials";
+import { resistance } from "./electric";
 
 // The test rigs. Each owns a lattice and drives it one step at a time:
 // next() returns the parameters for the coming step and moves the machine;
@@ -16,7 +17,14 @@ import { materialById } from "./materials";
  *  so the area under the curve is energy in joules.
  *  hardness: strain is the indenter's depth in mm, stress the mean
  *  pressure under it in MPa.
- *  scale: strain is time in s, stress the force on the pan in N. */
+ *  scale: strain is time in s, stress the force on the pan in N.
+ *  furnace: strain is time in s, stress the temperature at the block's
+ *  centre in C.
+ *  expansion: strain is the bar's mean temperature rise in K, stress how
+ *  much longer it has grown in mm.
+ *  hotplate: strain is time in s, stress the temperature at the
+ *  thermometer three quarters of the way up the bar in C.
+ *  multimeter: one sample, strain 0, stress the resistance in ohms. */
 export interface Sample {
   strain: number;
   stress: number;
@@ -29,6 +37,10 @@ export const SAMPLE_UNITS: Record<BenchKind, { x: string; y: string }> = {
   impact: { x: "mm", y: "kN" },
   hardness: { x: "mm", y: "MPa" },
   scale: { x: "s", y: "N" },
+  furnace: { x: "s", y: "°C" },
+  expansion: { x: "K", y: "mm" },
+  hotplate: { x: "s", y: "°C" },
+  multimeter: { x: "", y: "ohm" },
 };
 
 export interface Experiment {
@@ -37,9 +49,12 @@ export interface Experiment {
   /** Specimen size in SI units, for the readouts in results.ts. area (m2):
    *  what the stress is measured over: the gauge cross-section (tensile),
    *  the block's top (press), the bar behind the notch (impact), the
-   *  indenter face (hardness), the cube's base (scale). volume (m3): the
-   *  whole specimen. */
-  specimen: { area: number; volume: number };
+   *  indenter face (hardness), the cube's base (scale), the bar's
+   *  cross-section (expansion, hotplate, multimeter). volume (m3): the
+   *  whole specimen. length (m): what a reading per length is over: the
+   *  distance between the fixed end and the gauge (expansion), between the
+   *  held hot and cold rows (hotplate), between the probes (multimeter). */
+  specimen: { area: number; volume: number; length?: number };
   /** Most steps between readings, for rigs whose peak can come and go
    *  between two readings (a brittle block cracking). Unset: no limit. */
   maxBatch?: number;
@@ -358,6 +373,301 @@ export function scaleTest(o: ScaleOptions): Experiment {
       let f = 0;
       for (let i = 0; i < lattice.n; i++) f += out[i * 4 + 1];
       return { strain: step * params.dt, stress: f / boost };
+    },
+  };
+  return exp;
+}
+
+// P4: heat and electrics. The heat field runs in the solver beside the
+// motion (StepParams.heatDt); these rigs set its sources.
+
+/** The largest heat step that stays stable for every material in the
+ *  lattice, s: tuning.heatSafety times the explicit limit h2 rho c / 6 k,
+ *  with the air exchange through open faces counted as more conduction. */
+export function stableHeatDt(lattice: Lattice, envRate = 0): number {
+  const { h, mats, nodeU, n } = lattice;
+  let dt = Infinity;
+  const seen = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    const id = nodeU[i * 4]!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const o = id * MAT_STRIDE;
+    dt = Math.min(dt, (mats[o + 11]! * h * h) / (6 * mats[o + 10]! + 6 * envRate * h));
+  }
+  return tuning.heatSafety * dt;
+}
+
+/** Mean temperature of the whole specimen, C. */
+export function meanTemperature(lattice: Lattice): number {
+  let t = 0;
+  for (let i = 0; i < lattice.n; i++) t += lattice.state[i * STATE_STRIDE + 9]!;
+  return lattice.n ? t / lattice.n : tuning.roomTemp;
+}
+
+/** Mean temperature of the nodes whose grid coordinate on axis (0 x, 1 y,
+ *  2 z) is index, C. NaN when there are none. */
+export function layerTemperature(lattice: Lattice, axis: 0 | 1 | 2, index: number): number {
+  let t = 0, c = 0;
+  for (let i = 0; i < lattice.n; i++) {
+    if (lattice.cell[i * 3 + axis] !== index) continue;
+    t += lattice.state[i * STATE_STRIDE + 9]!;
+    c++;
+  }
+  return t / c;
+}
+
+/** Heat flowing out of the nodes held with a heat tag into the rest, W
+ *  (negative when heat flows in). Same conductances as the solver. */
+export function heatFlow(lattice: Lattice, tag: 1 | 2): number {
+  const { n, h, nbr, nodeU, mats, state } = lattice;
+  let w = 0;
+  for (let i = 0; i < n; i++) {
+    if (nodeU[i * 4 + 3] !== tag) continue;
+    const ki = mats[nodeU[i * 4]! * MAT_STRIDE + 10]!;
+    for (let s = 0; s < 6; s++) {
+      const j = nbr[i * SLOT_COUNT + s]!;
+      if (j < 0 || nodeU[j * 4 + 3] === tag) continue;
+      const kj = mats[nodeU[j * 4]! * MAT_STRIDE + 10]!;
+      w += ((2 * ki * kj) / (ki + kj)) * h * (state[i * STATE_STRIDE + 9]! - state[j * STATE_STRIDE + 9]!);
+    }
+  }
+  return w;
+}
+
+/** Fraction of the nodes at or above their material's melting point. */
+export function meltedFraction(lattice: Lattice): number {
+  let m = 0;
+  for (let i = 0; i < lattice.n; i++) {
+    if (lattice.state[i * STATE_STRIDE + 9]! >= lattice.mats[lattice.nodeU[i * 4]! * MAT_STRIDE + 9]!) m++;
+  }
+  return lattice.n ? m / lattice.n : 0;
+}
+
+/** Simulated seconds for a lumped block to close most of the gap to its
+ *  surroundings: rho c V / (h_air A), plus the time for heat to reach its
+ *  middle. Used to size each rig's heat step so it heats over many
+ *  motion steps (a jump in temperature is a jolt to the lattice). */
+function heatingTime(m: Material, thickness: number, rate: number): number {
+  const C = m.density * m.specificHeat;
+  return (C * thickness) / (4 * rate) + (C * (thickness / 2) ** 2) / m.thermalConductivity;
+}
+
+/** Motion steps over which a rig's heating time is spread, at least. */
+const HEAT_STEPS = 300;
+const BATH_STEPS = 20 * HEAT_STEPS;
+
+export interface FurnaceOptions {
+  materialId: number;
+  /** Cube edge, voxels. */
+  size?: number;
+  h?: number;
+  /** Furnace temperature, C. */
+  furnaceT?: number;
+  /** Stop after this many simulated seconds. */
+  maxTime?: number;
+}
+
+/** A cube on the furnace hearth, heated by the furnace air through its
+ *  faces. The furnace warms up over HEAT_STEPS steps (at most the cube's
+ *  own heating time). The reading is the
+ *  temperature at the cube's centre. Bonds weaken as they near the
+ *  melting point and break at it; melted nodes stay where they are (loose
+ *  nodes fall slowly, see PLAN.md open question 1), so the rig view draws
+ *  them as a puddle. No latent heat: the temperature does not pause at
+ *  the melting point. */
+export function furnaceTest(o: FurnaceOptions): Experiment {
+  const n = o.size ?? 6;
+  const h = o.h ?? 0.005;
+  const m = materialById(o.materialId);
+  const lattice = buildLattice(boxGrid(n, n, n, o.materialId), h);
+  const params = defaultParams();
+  const target = o.furnaceT ?? 1000;
+  const room = tuning.roomTemp;
+  params.floorY = -0.5;
+  params.voxel = h;
+  params.envRate = tuning.furnaceRate;
+  params.heatDt = Math.min(stableHeatDt(lattice, params.envRate), heatingTime(m, n * h, params.envRate) / HEAT_STEPS);
+  const maxTime = o.maxTime ?? 3600;
+  const centre = centreNodes(lattice, n);
+  let step = 0, time = 0;
+  const exp: Experiment = {
+    kind: "furnace",
+    lattice,
+    specimen: { area: n * n * h * h, volume: lattice.n * h ** 3 },
+    done: false,
+    next() {
+      params.envT = room + (target - room) * smoothRamp(++step, HEAT_STEPS);
+      time += params.heatDt;
+      if (time >= maxTime) exp.done = true;
+      return params;
+    },
+    read() {
+      let t = 0;
+      for (const i of centre) t += lattice.state[i * STATE_STRIDE + 9]!;
+      t /= centre.length;
+      if (step >= HEAT_STEPS && (Math.abs(target - t) < 1 || meltedFraction(lattice) === 1)) exp.done = true;
+      return { strain: time, stress: t };
+    },
+  };
+  return exp;
+}
+
+/** The node or nodes nearest the middle of an n-cube. */
+function centreNodes(lattice: Lattice, n: number): number[] {
+  const lo = Math.floor((n - 1) / 2), hi = Math.ceil((n - 1) / 2);
+  const out: number[] = [];
+  for (let i = 0; i < lattice.n; i++) {
+    const x = lattice.cell[i * 3]!, y = lattice.cell[i * 3 + 1]!, z = lattice.cell[i * 3 + 2]!;
+    if (x >= lo && x <= hi && y >= lo && y <= hi && z >= lo && z <= hi) out.push(i);
+  }
+  return out;
+}
+
+export interface ExpansionOptions {
+  materialId: number;
+  /** Bar length along x, voxels. */
+  length?: number;
+  /** Square cross-section, voxels. */
+  width?: number;
+  h?: number;
+  /** Hot water bath temperature, C. */
+  bathT?: number;
+}
+
+/** A bar along x lying in a water bath that warms up from room
+ *  temperature. The gauge reads how much longer it is, end to end. No
+ *  gravity and no clamp (the bar lies on rollers): a clamped end stops the
+ *  bar growing sideways there, which cracked concrete. The bath warms over
+ *  BATH_STEPS heat steps, 20 times the bar's heating time, so the bar's
+ *  inside keeps up with its skin (a fast bath cracked concrete too). */
+export function expansionTest(o: ExpansionOptions): Experiment {
+  const nx = o.length ?? 40;
+  const w = o.width ?? 3;
+  const h = o.h ?? 0.005;
+  const m = materialById(o.materialId);
+  const lattice = buildLattice(boxGrid(nx, w, w, o.materialId), h);
+  const params = defaultParams();
+  const target = o.bathT ?? 100;
+  const room = tuning.roomTemp;
+  params.gravity = [0, 0, 0];
+  params.voxel = h;
+  params.envRate = tuning.bathRate;
+  params.heatDt = Math.min(stableHeatDt(lattice, params.envRate), heatingTime(m, w * h, params.envRate) / HEAT_STEPS);
+  const start: number[] = [], end: number[] = [];
+  for (let i = 0; i < lattice.n; i++) {
+    if (lattice.cell[i * 3] === 0) start.push(i);
+    if (lattice.cell[i * 3] === nx - 1) end.push(i);
+  }
+  const meanX = (nodes: number[]) => nodes.reduce((s, i) => s + lattice.state[i * STATE_STRIDE]!, 0) / nodes.length;
+  const L0 = nx - 1; // voxels between the end rows' centres
+  let step = 0;
+  const exp: Experiment = {
+    kind: "expansion",
+    lattice,
+    specimen: { area: w * w * h * h, volume: lattice.n * h ** 3, length: L0 * h },
+    done: false,
+    next() {
+      params.envT = room + (target - room) * smoothRamp(++step, BATH_STEPS);
+      return params;
+    },
+    read() {
+      const grow = meanX(end) - meanX(start) - L0;
+      const rise = meanTemperature(lattice) - room;
+      if (step >= BATH_STEPS && Math.abs(target - room - rise) < 0.1) exp.done = true;
+      return { strain: rise, stress: grow * h * 1000 };
+    },
+  };
+  return exp;
+}
+
+export interface HotplateOptions {
+  materialId: number;
+  /** Bar height along y, voxels. */
+  length?: number;
+  width?: number;
+  h?: number;
+  /** Hot plate temperature, C. The top end is held at room temperature
+   *  by a water-cooled cap. */
+  plateT?: number;
+  /** Stop after this many simulated seconds even if not steady. */
+  maxTime?: number;
+}
+
+/** A lagged bar (no heat lost through its sides) standing on a hot plate,
+ *  with a water-cooled cap on top. Heat tag 1: the bottom row, held at the
+ *  plate's temperature (eased in over tuning.rampSteps). Heat tag 2: the
+ *  top row, held at room temperature. Thermometers along the bar; the
+ *  graph follows the one three quarters of the way up. It stops when as
+ *  much heat leaves through the cap as comes in from the plate (steady),
+ *  and the measured conductivity is then heat flow times length over area
+ *  times the temperature difference. No gravity: motion plays no part. */
+export function hotplateTest(o: HotplateOptions): Experiment {
+  const ny = o.length ?? 20;
+  const w = o.width ?? 3;
+  const h = o.h ?? 0.005;
+  const lattice = buildLattice(boxGrid(w, ny, w, o.materialId), h);
+  for (let i = 0; i < lattice.n; i++) {
+    const y = lattice.cell[i * 3 + 1];
+    lattice.nodeU[i * 4 + 3] = y === 0 ? 1 : y === ny - 1 ? 2 : 0;
+  }
+  const params = defaultParams();
+  const target = o.plateT ?? 100;
+  const room = tuning.roomTemp;
+  params.gravity = [0, 0, 0];
+  params.voxel = h;
+  params.heatDt = stableHeatDt(lattice);
+  const maxTime = o.maxTime ?? 48 * 3600;
+  const probe = Math.round((3 * (ny - 1)) / 4);
+  let step = 0, time = 0;
+  const exp: Experiment = {
+    kind: "hotplate",
+    lattice,
+    specimen: { area: w * w * h * h, volume: lattice.n * h ** 3, length: (ny - 1) * h },
+    done: false,
+    next() {
+      params.tempA = room + (target - room) * smoothRamp(++step, tuning.rampSteps);
+      time += params.heatDt;
+      if (time >= maxTime) exp.done = true;
+      return params;
+    },
+    read() {
+      if (step >= tuning.rampSteps) {
+        const qIn = heatFlow(lattice, 1), qOut = -heatFlow(lattice, 2);
+        if (qIn > 0 && Math.abs(qIn - qOut) < 0.01 * qIn) exp.done = true;
+      }
+      return { strain: time, stress: layerTemperature(lattice, 1, probe) };
+    },
+  };
+  return exp;
+}
+
+export interface MultimeterOptions {
+  materialId: number;
+  /** Bar size in voxels: length between the probes (x), then y and z. */
+  size?: [number, number, number];
+  h?: number;
+}
+
+/** Probe plates across the two end faces of a bar. One reading, no
+ *  motion: the resistance of the bar's intact face bonds as a resistor
+ *  network (electric.ts). */
+export function multimeterTest(o: MultimeterOptions): Experiment {
+  const [nx, ny, nz] = o.size ?? [40, 3, 3];
+  const h = o.h ?? 0.005;
+  const lattice = buildLattice(boxGrid(nx, ny, nz, o.materialId), h);
+  const params = defaultParams();
+  const exp: Experiment = {
+    kind: "multimeter",
+    lattice,
+    specimen: { area: ny * nz * h * h, volume: lattice.n * h ** 3, length: nx * h },
+    done: false,
+    next() {
+      exp.done = true;
+      return params;
+    },
+    read() {
+      return { strain: 0, stress: resistance(lattice, 0) };
     },
   };
   return exp;

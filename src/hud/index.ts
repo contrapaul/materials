@@ -1,6 +1,6 @@
 import type { Training, TrainingEvent } from "../training/engine";
 import type { Station, VoiceLine } from "../core/types";
-import { checklistRows, type ChecklistRow } from "./checklist";
+import { checklistRows, rankStart, type ChecklistRow } from "./checklist";
 import { SubtitleQueue, subtitleMs } from "./subtitles";
 import "./hud.css";
 
@@ -156,7 +156,7 @@ export function createHud(training: Training, onEvents?: (ev: TrainingEvent[]) =
   function rankRow(station: Station): HTMLElement {
     const p = station.pass;
     if (p.type !== "rank") return document.createElement("div");
-    const order = [...p.subjects];
+    const order = rankStart(p.subjects);
     const list = document.createElement("ol");
     list.className = "hud-card-rank";
     const reasons = document.createElement("div");

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { FinishedRun, KeyValue } from "../../src/training/notebook";
 import { Notebook as Nb } from "../../src/training/notebook";
 import { Training } from "../../src/training/engine";
-import { checklistRows } from "../../src/hud/checklist";
+import { checklistRows, rankStart } from "../../src/hud/checklist";
 import type { Facility } from "../../src/core/types";
 import training from "../../data/rooms/training.json";
 
@@ -66,5 +66,13 @@ describe("checklist rows", () => {
     const rows = checklistRows(t);
     expect(rows.find((r) => r.id === "material-properties")!.done).toBe(true);
     expect(rows.find((r) => r.id === "chemical")!.locked).toBe(false);
+  });
+});
+
+describe("rankStart", () => {
+  test("never starts in the listed order", () => {
+    expect(rankStart(["mild steel", "oak", "glass"])).toEqual(["glass", "mild steel", "oak"]);
+    expect(rankStart(["a", "b", "c"])).toEqual(["b", "c", "a"]);
+    expect(rankStart(["x"])).toEqual(["x"]);
   });
 });

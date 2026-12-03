@@ -37,3 +37,11 @@ export function checklistRows(training: Training): ChecklistRow[] {
   }
   return rows;
 }
+
+/** Where a ranking card's list starts: alphabetical, but never in the
+ *  room's own listed order, which authors usually write as the answer. */
+export function rankStart(subjects: readonly string[]): string[] {
+  const sorted = [...subjects].sort((a, b) => a.localeCompare(b));
+  if (subjects.length > 1 && sorted.every((s, i) => s === subjects[i])) sorted.push(sorted.shift()!);
+  return sorted;
+}

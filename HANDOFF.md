@@ -2,6 +2,24 @@
 
 Newest entry first.
 
+## 2026-12-03: P7 training and jobs
+
+**Asked:** start P7. Done when the full basic training is playable.
+
+**Lead (ce51cb0, cc7c173, c0d0115, 6a6d924, and the ranking fix in this commit):**
+- Room data: `checklist`, `stations` (pass by a run, an answer within a tolerance, or a ranking), `jobs` (needs on measures, evidence from the notebook), `lines`, `induction`, and `requires` on benches. Validated in `validateTraining`.
+- `src/training/`: `measures.ts` (named measures per bench kind), `notebook.ts` (local, capped at 200 entries of 150 points), `engine.ts` (pure: stations, items, doors, bench locks, jobs, progress in localStorage).
+- `main.ts`: finished runs go to the notebook and the engine; locked benches say "Locked"; doors open; N opens the notebook; `?unlock=1` opens everything.
+- Training room: material properties (scale, furnace, expansion, hot plate, multimeter), then chemical (container), then mechanical (tensile yield answer within 20%, press, impact ranking of mild steel, oak and glass, hardness). One client job: a bracket needing tensile strength at least 250 MPa and density at most 3000 kg/m3. Every word a student reads is [Paul].
+
+**Swarm:** hud (Spark, 23 min): checklist panel, station cards, subtitles with audio, toasts. Notebook (Spark, 74 min, after a first try on the V100 died at once on a malformed tool call): notebook view with graph, delete and clear, job board.
+
+**Fixed after merge:** station card answers now go through the game's handler, so doors open (hud request). No pause overlay over the notebook (notebook request). A failed job can be submitted again (the view hid Submit). The ranking list started in the answer's order, so Check passed at once; it now starts alphabetical and never in the listed order.
+
+**Played through in the browser** (fresh progress, phone size, WebGPU): induction subtitles, the "Locked" prompt, every station, the storage door, every bench unlocking in order, a wrong and a right yield (269 MPa measured, as on CPU), the ranking, and the job failing for mild steel with a plain reason, then passing for aluminium. 337 tests green.
+
+**Not done, for later:** no audio files yet (subtitles only). The training editor has no panels for checklist, stations, jobs or lines; it keeps them when saving. Blind "sample A" stations are not built. The default press material is modelling clay, so the press station passes on a near-zero reading.
+
 ## 2026-12-03: scratch test and dust on the hardness bench
 
 **Asked:** scrape into surfaces on the hardness bench, removing voxels that act like dust or sand when the load is strong enough. Paul chose a scratch mode plus dust, with a rule-based cut.

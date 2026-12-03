@@ -1,6 +1,9 @@
 import type { Training, TrainingEvent } from "../training/engine";
 import type { NotebookEntry } from "../training/notebook";
 import { filterKinds, formatTime, listRows, measureText } from "./rows";
+import { MATERIALS } from "../sim/materials";
+import { SELECTION } from "../training/selection";
+import { familyOptions, filterFamily, sortMaterials, fieldText, type SortDir } from "./data";
 import { renderDetail } from "./detail";
 import { renderJobs, type JobState } from "./jobs";
 import "./notebook.css";
@@ -21,7 +24,10 @@ export function createNotebookView(training: Training, onEvents: (ev: TrainingEv
   document.getElementById("hud")!.append(root);
 
   let open = false;
-  let tab: "entries" | "jobs" = "entries";
+  let tab: "entries" | "jobs" | "data" = "entries";
+  let dataSortKey = "cost";
+  let dataSortDir: SortDir = "asc";
+  let dataFamily = "all";
   let filter = "all";
   let selectedId: string | null = null;
   let pendingClear = false;
@@ -41,7 +47,10 @@ export function createNotebookView(training: Training, onEvents: (ev: TrainingEv
   const jobsTab = document.createElement("button");
   jobsTab.className = "nb-tab";
   jobsTab.textContent = "Jobs";
-  tabs.append(entriesTab, jobsTab);
+  const dataTab = document.createElement("button");
+  dataTab.className = "nb-tab";
+  dataTab.textContent = "Data";
+  tabs.append(entriesTab, jobsTab, dataTab);
 
   const body = document.createElement("div");
   body.className = "nb-body";
@@ -57,6 +66,7 @@ export function createNotebookView(training: Training, onEvents: (ev: TrainingEv
 
   entriesTab.addEventListener("click", () => { tab = "entries"; render(); });
   jobsTab.addEventListener("click", () => { tab = "jobs"; render(); });
+  dataTab.addEventListener("click", () => { tab = "data"; render(); });
 
   window.addEventListener("keydown", (e) => {
     if (open && e.key === "Escape") { e.stopPropagation(); setOpen(false); }
@@ -67,8 +77,11 @@ export function createNotebookView(training: Training, onEvents: (ev: TrainingEv
   function render() {
     entriesTab.classList.toggle("active", tab === "entries");
     jobsTab.classList.toggle("active", tab === "jobs");
+    dataTab.classList.toggle("active", tab === "data");
     body.replaceChildren();
-    if (tab === "entries") renderEntries(); else renderJobsTab();
+    if (tab === "entries") renderEntries();
+    else if (tab === "jobs") renderJobsTab();
+    else renderDataTab();
   }
 
   function renderEntries() {
@@ -162,6 +175,82 @@ export function createNotebookView(training: Training, onEvents: (ev: TrainingEv
     });
     wrap.append(del);
     return wrap;
+  }
+
+  function renderDataTab() {
+    const wrap = document.createElement("div");
+    wrap.className = "nb-data";
+
+    const filterRow = document.createElement("div");
+    filterRow.className = "nb-data-filter";
+    const select = document.createElement("select");
+    select.className = "nb-select";
+    select.setAttribute("aria-label", "Filter by family");
+    for (const f of familyOptions()) {
+      const opt = document.createElement("option");
+      opt.value = f;
+      opt.textContent = f === "all" ? "All families" : f;
+      select.append(opt);
+    }
+    select.value = dataFamily;
+    select.addEventListener("change", () => { dataFamily = select.value; render(); });
+    filterRow.append(select);
+
+    const scroller = document.createElement("div");
+    scroller.className = "nb-data-scroll";
+    const table = document.createElement("table");
+    table.className = "nb-data-table";
+    const head = document.createElement("thead");
+    const hrow = document.createElement("tr");
+    for (const col of ["name", "family", ...SELECTION.map((d) => d.id)]) {
+      const th = document.createElement("th");
+      th.className = "nb-data-th" + (col === "name" ? " nb-data-name" : "");
+      if (col === "name") th.textContent = "Name";
+      else if (col === "family") th.textContent = "Family";
+      else {
+        const def = SELECTION.find((d) => d.id === col)!;
+        th.textContent = def.unit ? `${def.label} (${def.unit})` : def.label;
+      }
+      th.classList.add("nb-data-sortable");
+      if (dataSortKey === col) th.classList.add("sorted");
+      const arrow = document.createElement("span");
+      arrow.className = "nb-data-arrow";
+      arrow.textContent = dataSortKey === col ? (dataSortDir === "asc" ? " ↑" : " ↓") : "";
+      th.append(arrow);
+      th.addEventListener("click", () => {
+        if (dataSortKey === col) dataSortDir = dataSortDir === "asc" ? "desc" : "asc";
+        else { dataSortKey = col; dataSortDir = "asc"; }
+        render();
+      });
+      hrow.append(th);
+    }
+    head.append(hrow);
+    table.append(head);
+
+    const filtered = filterFamily(MATERIALS, dataFamily);
+    const rows = sortMaterials(filtered, dataSortKey, dataSortDir);
+    const tbody = document.createElement("tbody");
+    for (const m of rows) {
+      const tr = document.createElement("tr");
+      const name = document.createElement("td");
+      name.className = "nb-data-name";
+      name.textContent = m.name;
+      tr.append(name);
+      const fam = document.createElement("td");
+      fam.textContent = m.family;
+      tr.append(fam);
+      for (const def of SELECTION) {
+        const td = document.createElement("td");
+        td.textContent = fieldText(m, def.id);
+        tr.append(td);
+      }
+      tbody.append(tr);
+    }
+    table.append(tbody);
+    scroller.append(table);
+
+    wrap.append(filterRow, scroller);
+    body.append(wrap);
   }
 
   function renderJobsTab() {

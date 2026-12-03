@@ -1,5 +1,7 @@
 import type { Training } from "../training/engine";
 import { needsText, evidenceFor, formatTime } from "./rows";
+import { materialByName } from "../sim/materials";
+import { dataNeedMark } from "./data";
 
 // The job board: open jobs, candidate pick, evidence ticks, submit.
 
@@ -61,11 +63,23 @@ function renderJob(
 
   const needs = document.createElement("ul");
   needs.className = "nb-job-needs";
-  for (const need of job.needs) {
-    const li = document.createElement("li");
-    li.textContent = needsText(need);
-    needs.append(li);
-  }
+  const drawNeeds = () => {
+    needs.replaceChildren();
+    const row = (() => { try { return materialByName(pickSel.value); } catch { return undefined; } })();
+    for (const need of job.needs) {
+      const li = document.createElement("li");
+      li.textContent = needsText(need);
+      if ("data" in need) {
+        const mark = document.createElement("span");
+        mark.className = "nb-need-mark";
+        const m = dataNeedMark(need, row);
+        mark.classList.add(m.met ? "met" : "unmet");
+        mark.textContent = ` ${m.met ? "✓" : "✗"} ${m.valueText}`;
+        li.append(mark);
+      }
+      needs.append(li);
+    }
+  };
   container.append(needs);
 
   const row = document.createElement("div");
@@ -135,6 +149,7 @@ function renderJob(
     st.reasons = [];
     reasons.textContent = "";
     drawEvidence();
+    drawNeeds();
   });
 
   submit.addEventListener("click", () => {
@@ -150,5 +165,6 @@ function renderJob(
   }
 
   drawEvidence();
+  drawNeeds();
   return container;
 }

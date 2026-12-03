@@ -67,3 +67,21 @@ body.nb-open .lab-pause, body.nb-open .lab-start { visibility: hidden; pointer-e
 .nb-job-done { font-weight: 700; }
 .nb-job-done.pass { color: #8ee08e; }
 .nb-job-done.fail { color: #e08e8e; }
+
+/* Data tab: materials table, sideways scroll on a phone. */
+.nb-data { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.nb-data-filter { display: flex; gap: 8px; }
+.nb-data-filter .nb-select { flex: 1; }
+.nb-data-scroll { overflow-x: auto; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; }
+.nb-data-table { border-collapse: collapse; width: 100%; font-size: 12px; min-width: 560px; }
+.nb-data-th, .nb-data-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); white-space: nowrap; }
+.nb-data-th.nb-data-sortable { cursor: pointer; user-select: none; }
+.nb-data-th.sorted { color: var(--ink); background: rgba(255,255,255,0.06); }
+.nb-data-arrow { color: var(--ink-dim); }
+.nb-data-name { position: sticky; left: 0; background: #14181e; font-weight: 600; z-index: 1; }
+.nb-data-th.nb-data-name { background: #1b212b; }
+.nb-data-table tbody tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+.nb-data-table tbody tr:nth-child(even) td.nb-data-name { background: #171c24; }
+
+.nb-need-mark.met { color: #8ee08e; font-weight: 700; }
+.nb-need-mark.unmet { color: #ffb3b3; font-weight: 700; }

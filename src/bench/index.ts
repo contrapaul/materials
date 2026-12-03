@@ -12,6 +12,10 @@ import { SIZES, DEFAULT_FURNACE_T, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_P
 import type { Layup } from "../sim/experiments";
 import type { Behaviour } from "../sim/smart";
 import type { StepParams } from "../sim/params";
+import { materialById } from "../sim/materials";
+import { SAMPLE_UNITS } from "../sim/experiments";
+import { measuresOf } from "../training/measures";
+import type { FinishedRun } from "../training/notebook";
 
 // The bench keeper: tracks the active bench, moves the camera smoothly to its
 // locked view, and runs the solver (WebGPU with a CPU fallback) behind the
@@ -50,6 +54,8 @@ export interface ActiveBench extends BenchSession {
   smartChoice: number;
   /** A GPU batch is in flight; no new one starts until it is read back. */
   gpuBusy?: boolean;
+  /** This run's finish has been reported to onFinish (P7). */
+  reported?: boolean;
 }
 
 /** Below this strain, batches are kept small so the elastic part of the
@@ -63,6 +69,8 @@ const FINE_STEPS = 10;
 export class Benches {
   active: ActiveBench | null = null;
   readonly group = new THREE.Group();
+  /** Called once when a run finishes (P7: the notebook and the checklist). */
+  onFinish: ((run: FinishedRun) => void) | null = null;
 
   constructor(readonly defs: BenchDef[], scene: THREE.Scene) {
     scene.add(this.group);
@@ -198,6 +206,10 @@ export class Benches {
     }
     if (a.view) a.view.update(a.exaggeration);
     this.refreshPanel(a);
+    if (a.exp.done && !a.reported && !a.gpuBusy && a.samples.length) {
+      a.reported = true;
+      this.onFinish?.(finishedRun(a));
+    }
   }
 
   /** Puts the camera on the active bench's locked view, eased from the pose
@@ -229,6 +241,7 @@ export class Benches {
     a.exp = exp;
     a.view = view;
     a.samples = [];
+    a.reported = false;
     a.running = false;
     a.panel.setRunning(false);
     a.panel.drawGraph([]);
@@ -342,3 +355,30 @@ export function defaultCamera(d: BenchDef) {
   };
 }
 
+
+/** What a finished run tested and how, for the notebook (P7). The settings
+ *  are read from the panel's selects, so every kind reports them. */
+export function finishedRun(a: ActiveBench): FinishedRun {
+  const kind = a.def.kind;
+  const subject =
+    kind === "testbed" ? a.foundation
+    : kind === "layup" ? (a.fibreId ? `${materialById(a.fibreId).name} ${a.layup}` : "epoxy")
+    : kind === "smart" ? a.smartMaterial
+    : materialById(a.materialId).name;
+  const options: Record<string, string> = {};
+  for (const label of a.panel.element.querySelectorAll("label")) {
+    const select = label.querySelector("select");
+    const name = label.firstChild?.textContent?.trim();
+    if (!select || !name || name === "Movement exaggeration") continue;
+    options[name] = select.selectedOptions[0]?.text ?? select.value;
+  }
+  return {
+    bench: a.def.id,
+    kind,
+    subject,
+    options,
+    measures: measuresOf(a.exp, a.samples),
+    samples: a.samples,
+    units: a.exp.units ?? SAMPLE_UNITS[kind],
+  };
+}

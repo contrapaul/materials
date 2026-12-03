@@ -10,7 +10,7 @@ import config from "../../data/input.json";
 
 export const ACTIONS = [
   "moveForward", "moveBack", "moveLeft", "moveRight",
-  "jump", "sprint", "dash", "use", "pause",
+  "jump", "sprint", "dash", "use", "pause", "notebook",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

@@ -1,0 +1,180 @@
+import type { BenchKind } from "../core/types";
+import { meltedFraction, type ContainerExperiment, type DropExperiment, type Experiment, type Sample, type TestbedExperiment } from "../sim/experiments";
+import {
+  expansionCoefficient, hardnessPressure, impactEnergy, measuredConductivity, meterResistance, peak,
+  resistivity, scaleReading, stressAt, toVickers,
+} from "../sim/results";
+import type { SmartExperiment } from "../sim/smart";
+
+// What a finished run measured, as named numbers. The notebook stores
+// them, stations check them (PassCondition "answer" and "rank") and client
+// jobs compare them (JobNeed). Pure: no DOM.
+
+export interface MeasureDef {
+  id: string;
+  /** Plain label for the notebook and the editor. */
+  label: string;
+  unit: string;
+}
+
+/** The measures each bench kind records. */
+export const MEASURES: Record<BenchKind, MeasureDef[]> = {
+  tensile: [
+    { id: "E", label: "Stiffness (E)", unit: "GPa" },
+    { id: "yield", label: "Yield strength", unit: "MPa" },
+    { id: "uts", label: "Tensile strength", unit: "MPa" },
+    { id: "elongation", label: "Elongation at break", unit: "%" },
+  ],
+  press: [{ id: "compressive", label: "Stress at 2% squash", unit: "MPa" }],
+  impact: [{ id: "toughness", label: "Energy absorbed", unit: "J" }],
+  hardness: [{ id: "hardness", label: "Hardness", unit: "HV" }],
+  scale: [
+    { id: "density", label: "Density", unit: "kg/m3" },
+    { id: "mass", label: "Mass", unit: "g" },
+  ],
+  furnace: [
+    { id: "melted", label: "Melted", unit: "%" },
+    { id: "core", label: "Core temperature", unit: "°C" },
+  ],
+  expansion: [{ id: "expansion", label: "Expansion", unit: "x10^-6 /K" }],
+  hotplate: [{ id: "conductivity", label: "Thermal conductivity", unit: "W/(m K)" }],
+  multimeter: [
+    { id: "resistance", label: "Resistance", unit: "ohm" },
+    { id: "resistivity", label: "Resistivity", unit: "ohm m" },
+  ],
+  testbed: [
+    { id: "held", label: "Held (1) or sank (0)", unit: "" },
+    { id: "settlement", label: "Settlement", unit: "mm" },
+  ],
+  drop: [
+    { id: "held", label: "Held (1) or broke (0)", unit: "" },
+    { id: "dent", label: "Dent", unit: "mm" },
+  ],
+  container: [
+    { id: "leaked", label: "Leaked (1) or held (0)", unit: "" },
+    { id: "eaten", label: "Wall eaten", unit: "g" },
+    { id: "days", label: "Time", unit: "days" },
+  ],
+  layup: [
+    { id: "uts", label: "Tensile strength", unit: "MPa" },
+    { id: "E", label: "Stiffness (E)", unit: "GPa" },
+  ],
+  smart: [
+    { id: "voltage", label: "Highest voltage", unit: "V" },
+    { id: "recovered", label: "Shape recovered", unit: "%" },
+    { id: "light", label: "Least light through", unit: "%" },
+    { id: "force", label: "Highest force", unit: "N" },
+  ],
+};
+
+/** Slope through the origin of the samples below 40% of the peak (the
+ *  elastic part), in the samples' units per unit strain; null if too few. */
+export function elasticSlope(samples: readonly Sample[]): number | null {
+  const limit = 0.4 * peak(samples);
+  let sxy = 0, sxx = 0, n = 0;
+  for (const s of samples) {
+    if (s.stress > limit) break;
+    if (s.strain <= 0) continue;
+    sxy += s.strain * s.stress; sxx += s.strain * s.strain; n++;
+  }
+  return n >= 2 && sxx > 0 ? sxy / sxx : null;
+}
+
+/** 0.2% offset yield: the stress where the curve first falls below the
+ *  elastic line moved over by 0.002 strain, up to the peak. MPa, or null
+ *  (a brittle bar breaks before it yields). */
+export function offsetYield(samples: readonly Sample[], slope = elasticSlope(samples)): number | null {
+  if (!slope) return null;
+  const p = peak(samples);
+  for (const s of samples) {
+    if (s.strain > 0.002 && s.stress <= slope * (s.strain - 0.002)) return s.stress;
+    if (s.stress >= p) break;
+  }
+  return null;
+}
+
+/** Strain where the load first drops below a tenth of the peak after the
+ *  peak; the last strain if it never does. */
+export function breakStrain(samples: readonly Sample[]): number {
+  const p = peak(samples);
+  let seen = false;
+  for (const s of samples) {
+    if (s.stress >= p) seen = true;
+    else if (seen && s.stress < 0.1 * p) return s.strain;
+  }
+  return samples.at(-1)?.strain ?? 0;
+}
+
+/** Everything a finished run measured. Measures a run cannot give (no
+ *  yield in a brittle bar, no reading on an open circuit) are left out. */
+export function measuresOf(exp: Experiment, samples: readonly Sample[]): Record<string, number> {
+  const m: Record<string, number> = {};
+  const put = (id: string, v: number | null | undefined) => {
+    if (v !== null && v !== undefined && Number.isFinite(v)) m[id] = v;
+  };
+  const last = samples.at(-1);
+  switch (exp.kind) {
+    case "tensile":
+    case "layup": {
+      const slope = elasticSlope(samples);
+      put("E", slope === null ? null : slope / 1000);
+      put("uts", peak(samples));
+      if (exp.kind === "tensile") {
+        const y = offsetYield(samples, slope);
+        put("yield", y);
+        put("elongation", breakStrain(samples) * 100);
+      }
+      break;
+    }
+    case "press": put("compressive", stressAt(samples, 0.02) ?? peak(samples)); break;
+    case "impact": put("toughness", impactEnergy(samples)); break;
+    case "hardness": put("hardness", toVickers(hardnessPressure(samples))); break;
+    case "scale": {
+      const r = scaleReading(exp, samples);
+      put("density", r?.density);
+      put("mass", r ? r.mass * 1000 : null);
+      break;
+    }
+    case "furnace":
+      put("melted", meltedFraction(exp.lattice) * 100);
+      put("core", last?.stress);
+      break;
+    case "expansion": put("expansion", expansionCoefficient(exp, samples)); break;
+    case "hotplate": put("conductivity", measuredConductivity(exp)); break;
+    case "multimeter": {
+      const R = meterResistance(samples);
+      put("resistance", R);
+      put("resistivity", R === null ? null : resistivity(exp, R));
+      break;
+    }
+    case "testbed": {
+      const t = (exp as TestbedExperiment).testbed;
+      put("held", t.result === "held" ? 1 : 0);
+      put("settlement", last?.stress);
+      break;
+    }
+    case "drop": {
+      const d = (exp as DropExperiment).drop;
+      put("held", d.result === "held" ? 1 : 0);
+      if (d.result === "held") put("dent", last?.strain);
+      break;
+    }
+    case "container": {
+      const c = (exp as ContainerExperiment).container;
+      put("leaked", c.holes.length > 0 || c.level <= 0 ? 1 : 0);
+      put("eaten", c.lost * 1000);
+      put("days", c.time / 86400);
+      break;
+    }
+    case "smart": {
+      const s = (exp as SmartExperiment).smart;
+      const ys = samples.map((x) => x.stress);
+      if (s.behaviour === "piezo" || s.behaviour === "thermoelectric") put("voltage", Math.max(0, ...ys));
+      if (s.behaviour === "shapeMemory") put("recovered", (s.recovered ?? 0) * 100);
+      if (s.behaviour === "photochromic") put("light", Math.min(...ys));
+      if (s.behaviour === "mrFluid" || s.behaviour === "erFluid") put("force", Math.max(0, ...ys));
+      break;
+    }
+  }
+  return m;
+}

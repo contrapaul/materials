@@ -16,7 +16,8 @@
     "sprint": ["ShiftLeft"],
     "dash": ["KeyQ"],
     "use": ["KeyE"],
-    "pause": ["KeyP"]
+    "pause": ["KeyP"],
+    "notebook": ["KeyN"]
   },
   "mouse": {},
   "wheel": {},
@@ -24,6 +25,7 @@
     "jump": [0],
     "use": [1],
     "sprint": [10],
-    "pause": [9]
+    "pause": [9],
+    "notebook": [8]
   }
 }

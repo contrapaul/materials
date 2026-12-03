@@ -26,6 +26,14 @@ export interface Facility {
   playerStart: { pos: Vec3; yaw: number };
   benches: BenchDef[];
   doors?: FacilityDoor[];
+  /** P7 training: the intern checklist, its stations, client jobs and the
+   *  supervisor's lines. All wording is Paul's. */
+  checklist?: ChecklistItem[];
+  stations?: Station[];
+  jobs?: ClientJob[];
+  lines?: VoiceLine[];
+  /** Line ids played in order when the room first loads (the induction). */
+  induction?: string[];
 }
 
 export interface Box {
@@ -102,6 +110,9 @@ export interface BenchDef {
   camera?: { pos: Vec3; target: Vec3; fov?: number };
   /** Metres: how close the player must be to use it. */
   reach?: number;
+  /** Checklist item ids that must all be done before the bench can be
+   *  used (P7). Empty or unset: always usable. */
+  requires?: string[];
 }
 
 /** A door that stays locked until checklist items are done (P7 wires the
@@ -112,6 +123,87 @@ export interface FacilityDoor extends Box {
   requires: string[];
 }
 
+// ---------------------------------------------------------------- training (P7)
+
+/** One line of the intern checklist, done when all its stations are passed. */
+export interface ChecklistItem {
+  id: string;
+  /** [Paul] */
+  title: string;
+  /** Station ids, in the order the HUD lists them. */
+  stations: string[];
+  /** Item ids that must be done before this one opens. */
+  requires?: string[];
+  /** Line id played when the item is done. */
+  doneLine?: string;
+}
+
+/** A guided task at one bench. */
+export interface Station {
+  id: string;
+  /** The bench id it happens at. */
+  bench: string;
+  /** [Paul] What the supervisor asks for. The HUD adds a plain goal line
+   *  made from the pass condition (goalText in src/training/engine.ts). */
+  task: string;
+  pass: PassCondition;
+  /** Line ids: when the player first uses the bench for this station, and
+   *  when it is passed. */
+  startLine?: string;
+  passLine?: string;
+}
+
+/** How a station is passed. Measures are named per bench kind in
+ *  src/training/measures.ts (MEASURES); subjects are what a run tested
+ *  (a material name, or a foundation, lay-up or behaviour). */
+export type PassCondition =
+  /** Finish count runs at the station's bench, of the subject if given. */
+  | { type: "run"; subject?: string; count?: number }
+  /** Type the measure for the subject, within tolerance (a fraction) of
+   *  the player's own latest run of it at this bench. */
+  | { type: "answer"; measure: string; subject: string; tolerance: number }
+  /** Put the subjects in order of the measure, highest first, using the
+   *  player's own runs at this bench (each must have been run). */
+  | { type: "rank"; measure: string; subjects: string[] };
+
+/** A client's request: pick a candidate and back it with notebook entries. */
+export interface ClientJob {
+  id: string;
+  /** [Paul] */
+  title: string;
+  /** [Paul] */
+  brief: string;
+  /** Checklist item ids that must be done before the job is offered. */
+  requires?: string[];
+  /** Subjects the client will accept a pick from. */
+  candidates: string[];
+  /** What the pick must measure up to, from evidence the player attaches:
+   *  a run of the picked subject on a bench of this kind with this measure. */
+  needs: JobNeed[];
+  /** Line ids for a pick that passes and one that fails. */
+  passLine?: string;
+  failLine?: string;
+}
+
+export interface JobNeed {
+  kind: BenchKind;
+  measure: string;
+  op: ">=" | "<=";
+  value: number;
+}
+
+/** A recorded line. Without audio the subtitle shows for a time set by its
+ *  length. */
+export interface VoiceLine {
+  id: string;
+  /** [Paul] Who speaks (the supervisor's name). */
+  speaker?: string;
+  /** [Paul] The subtitle. */
+  text: string;
+  /** A file under public/audio/, e.g. "audio/welcome.mp3". */
+  audio?: string;
+}
+
 // ---------------------------------------------------------------- runtime
 
 /** What the room builder returns. */
@@ -119,6 +211,8 @@ export interface BuiltFacility {
   group: THREE.Group;
   /** Called every frame (voxel remesh polling and similar). */
   update(dt: number): void;
+  /** Open a locked door: its box and collider go (P7). */
+  openDoor(id: string): void;
   dispose(): void;
 }
 

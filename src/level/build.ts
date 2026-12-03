@@ -129,6 +129,7 @@ export function buildFacility(
   // Doors: a closed box with a collider when it requires items; otherwise
   // nothing.
   const doorMeshes: THREE.Mesh[] = [];
+  const doors = new Map<string, { mesh: THREE.Mesh; collider: unknown }>();
   for (const d of f.doors ?? []) {
     if (!d.requires || d.requires.length === 0) continue;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(...d.size), surfaceMaterial(undefined, 0x2a2f38));
@@ -137,10 +138,11 @@ export function buildFacility(
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     doorMeshes.push(mesh);
-    world.createCollider(
+    const collider = world.createCollider(
       rapier.ColliderDesc.cuboid(d.size[0] / 2, d.size[1] / 2, d.size[2] / 2).setTranslation(...d.pos),
       body,
     );
+    doors.set(d.id, { mesh, collider });
   }
 
   scene.add(group);
@@ -149,6 +151,14 @@ export function buildFacility(
     group,
     update() {
       if (voxelMesh) voxelMesh.update();
+    },
+    openDoor(id) {
+      const d = doors.get(id);
+      if (!d) return;
+      doors.delete(id);
+      group.remove(d.mesh);
+      d.mesh.geometry.dispose();
+      world.removeCollider(d.collider as Parameters<typeof world.removeCollider>[0], true);
     },
     dispose() {
       scene.remove(group);

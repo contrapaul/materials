@@ -105,22 +105,73 @@
   "lighting": { "ambient": "#dfe6ee", "ambientIntensity": 0.55, "background": "#dfe5ec" },
   "playerStart": { "pos": [0, 0, 0.5], "yaw": 0 },
   "benches": [
-    { "id": "tensile-1", "kind": "tensile", "pos": [-3, 0.92, -3.8], "facing": 0, "reach": 1.8 },
-    { "id": "press-1", "kind": "press", "pos": [3, 0.92, -3.8], "facing": 0, "reach": 1.8 },
-    { "id": "impact-1", "kind": "impact", "pos": [-4.2, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
-    { "id": "hardness-1", "kind": "hardness", "pos": [0, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
+    { "id": "tensile-1", "requires": ["material-properties", "chemical"], "kind": "tensile", "pos": [-3, 0.92, -3.8], "facing": 0, "reach": 1.8 },
+    { "id": "press-1", "requires": ["material-properties", "chemical"], "kind": "press", "pos": [3, 0.92, -3.8], "facing": 0, "reach": 1.8 },
+    { "id": "impact-1", "requires": ["material-properties", "chemical"], "kind": "impact", "pos": [-4.2, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
+    { "id": "hardness-1", "requires": ["material-properties", "chemical"], "kind": "hardness", "pos": [0, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
     { "id": "scale-1", "kind": "scale", "pos": [4.2, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
     { "id": "furnace-1", "kind": "furnace", "pos": [-6.55, 0.92, -2.2], "facing": 1.5708, "reach": 1.8 },
     { "id": "expansion-1", "kind": "expansion", "pos": [-6.55, 0.92, 2.2], "facing": 1.5708, "reach": 1.8 },
     { "id": "hotplate-1", "kind": "hotplate", "pos": [6.55, 0.92, -2.4], "facing": -1.5708, "reach": 1.8 },
     { "id": "multimeter-1", "kind": "multimeter", "pos": [0, 0.92, -1.4], "facing": 0, "reach": 1.8 },
-    { "id": "testbed-1", "kind": "testbed", "pos": [-3.2, 0.92, 0.6], "facing": 0, "reach": 1.8, "camera": { "pos": [-3.2, 1.75, 1.05], "target": [-3.2, 0.95, 0.6] } },
-    { "id": "drop-1", "kind": "drop", "pos": [3.2, 0.92, 0.6], "facing": 0, "reach": 1.8 },
-    { "id": "container-1", "kind": "container", "pos": [6.55, 0.92, 3.4], "facing": -1.5708, "reach": 1.8 },
-    { "id": "layup-1", "kind": "layup", "pos": [0, 0.92, -3.8], "facing": 0, "reach": 1.8 },
-    { "id": "smart-1", "kind": "smart", "pos": [0, 0.92, 1.9], "facing": 3.14159, "reach": 1.8, "camera": { "pos": [0, 1.01, 1.72], "target": [0, 0.97, 1.9] } }
+    { "id": "testbed-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "testbed", "pos": [-3.2, 0.92, 0.6], "facing": 0, "reach": 1.8, "camera": { "pos": [-3.2, 1.75, 1.05], "target": [-3.2, 0.95, 0.6] } },
+    { "id": "drop-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "drop", "pos": [3.2, 0.92, 0.6], "facing": 0, "reach": 1.8 },
+    { "id": "container-1", "requires": ["material-properties"], "kind": "container", "pos": [6.55, 0.92, 3.4], "facing": -1.5708, "reach": 1.8 },
+    { "id": "layup-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "layup", "pos": [0, 0.92, -3.8], "facing": 0, "reach": 1.8 },
+    { "id": "smart-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "smart", "pos": [0, 0.92, 1.9], "facing": 3.14159, "reach": 1.8, "camera": { "pos": [0, 1.01, 1.72], "target": [0, 0.97, 1.9] } }
   ],
   "doors": [
     { "id": "storage-door", "pos": [7.0, 1.0, 1.5], "size": [0.2, 2.0, 1.4], "requires": ["material-properties"] }
+  ],
+  "induction": ["induction-1", "induction-2", "induction-3"],
+  "checklist": [
+    { "id": "material-properties", "title": "[Paul]", "stations": ["weigh", "melt", "expand", "conduct", "resist"], "doneLine": "material-properties-done" },
+    { "id": "chemical", "title": "[Paul]", "stations": ["corrode"], "requires": ["material-properties"], "doneLine": "chemical-done" },
+    { "id": "mechanical", "title": "[Paul]", "stations": ["pull", "squash", "strike", "dent"], "requires": ["material-properties", "chemical"], "doneLine": "mechanical-done" }
+  ],
+  "stations": [
+    { "id": "weigh", "bench": "scale-1", "task": "[Paul]", "pass": { "type": "run" }, "startLine": "weigh-start", "passLine": "weigh-pass" },
+    { "id": "melt", "bench": "furnace-1", "task": "[Paul]", "pass": { "type": "run" }, "startLine": "melt-start", "passLine": "melt-pass" },
+    { "id": "expand", "bench": "expansion-1", "task": "[Paul]", "pass": { "type": "run" }, "startLine": "expand-start", "passLine": "expand-pass" },
+    { "id": "conduct", "bench": "hotplate-1", "task": "[Paul]", "pass": { "type": "run" }, "startLine": "conduct-start", "passLine": "conduct-pass" },
+    { "id": "resist", "bench": "multimeter-1", "task": "[Paul]", "pass": { "type": "run" }, "startLine": "resist-start", "passLine": "resist-pass" },
+    { "id": "corrode", "bench": "container-1", "task": "[Paul]", "pass": { "type": "run" }, "startLine": "corrode-start", "passLine": "corrode-pass" },
+    { "id": "pull", "bench": "tensile-1", "task": "[Paul]", "pass": { "type": "answer", "measure": "yield", "subject": "mild steel", "tolerance": 0.2 }, "startLine": "pull-start", "passLine": "pull-pass" },
+    { "id": "squash", "bench": "press-1", "task": "[Paul]", "pass": { "type": "run" }, "startLine": "squash-start", "passLine": "squash-pass" },
+    { "id": "strike", "bench": "impact-1", "task": "[Paul]", "pass": { "type": "rank", "measure": "toughness", "subjects": ["mild steel", "oak", "glass"] }, "startLine": "strike-start", "passLine": "strike-pass" },
+    { "id": "dent", "bench": "hardness-1", "task": "[Paul]", "pass": { "type": "run" }, "startLine": "dent-start", "passLine": "dent-pass" }
+  ],
+  "jobs": [
+    { "id": "bracket", "title": "[Paul]", "brief": "[Paul]", "requires": ["mechanical"], "candidates": ["mild steel", "aluminium", "oak", "ABS"], "needs": [{ "kind": "tensile", "measure": "uts", "op": ">=", "value": 250 }, { "kind": "scale", "measure": "density", "op": "<=", "value": 3000 }], "passLine": "bracket-pass", "failLine": "bracket-fail" }
+  ],
+  "lines": [
+    { "id": "induction-1", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "induction-2", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "induction-3", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "weigh-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "weigh-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "melt-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "melt-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "expand-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "expand-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "conduct-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "conduct-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "resist-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "resist-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "corrode-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "corrode-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "pull-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "pull-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "squash-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "squash-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "strike-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "strike-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "dent-start", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "dent-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "material-properties-done", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "chemical-done", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "mechanical-done", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "bracket-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "bracket-fail", "speaker": "[Paul]", "text": "[Paul]" }
   ]
 }

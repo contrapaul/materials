@@ -9,6 +9,10 @@ import { Benches } from "../bench/index";
 import type { Facility } from "../core/types";
 import { createUi } from "../ui/index";
 import { loadRoom } from "../core/room-store";
+import { Notebook } from "../training/notebook";
+import { Training, type TrainingEvent } from "../training/engine";
+import { createHud } from "../hud/index";
+import { createNotebookView } from "../notebook/index";
 
 // P1 skeleton: one room, first-person walking, benches you can use.
 // Owned by the lead; roles add to their own modules, not to this file.
@@ -42,6 +46,18 @@ const feet = new THREE.Vector3();
 
 const ui = createUi(input, canvas);
 
+// P7: the notebook and the intern checklist. ?unlock=1 opens everything.
+const store = (() => { try { return localStorage; } catch { return null; } })();
+const notebook = new Notebook(store);
+const training = new Training(room, notebook, store, params.get("unlock") === "1");
+const hud = createHud(training);
+const notebookView = createNotebookView(training);
+function handle(ev: TrainingEvent[]) {
+  for (const e of ev) if (e.type === "doorOpen") facility.openDoor(e.id);
+  hud.events(ev);
+}
+benches.onFinish = (run) => handle(training.runFinished(notebook.add(run)));
+
 const loop = startLoop({
   frame(dt) {
     input.poll();
@@ -55,15 +71,22 @@ const loop = startLoop({
   update(dt) {
     if (ui.paused) { input.endStep(); return; }
     const near = benches.active ? null : benches.nearest(player.eye(1, feet));
+    const locked = near ? training.benchLocked(near.id) : [];
+    if (input.wasPressed("notebook")) { notebookView.toggle(); if (notebookView.open) document.exitPointerLock(); }
     if (input.wasPressed("use")) {
-      if (benches.active) benches.exit();
-      else if (near) { benches.enter(near, camera); document.exitPointerLock(); }
+      if (benches.active) { benches.exit(); hud.bench(null); }
+      else if (near && !locked.length) {
+        benches.enter(near, camera);
+        document.exitPointerLock();
+        hud.bench(near.id);
+        handle(training.enterBench(near.id));
+      }
     }
     if (!benches.active) player.update(dt, input);
     world.step();
     input.endStep();
     prompt.hidden = !near;
-    if (near) prompt.textContent = `E: use ${near.kind} bench`;
+    if (near) prompt.textContent = locked.length ? `Locked: ${near.kind} bench` : `E: use ${near.kind} bench`;
   },
   render(_dt, alpha) {
     benches.update();
@@ -76,7 +99,8 @@ const loop = startLoop({
   },
 });
 input.setReady();
-status.textContent = "Click to look around. WASD to walk, E at a bench.";
+status.textContent = "Click to look around. WASD to walk, E at a bench, N for the notebook.";
+handle(training.start());
 
 // Test hook, as in the spike page.
-(window as unknown as { lab: unknown }).lab = { player, benches, loop, room, input };
+(window as unknown as { lab: unknown }).lab = { player, benches, loop, room, input, training, notebook, hud, notebookView };

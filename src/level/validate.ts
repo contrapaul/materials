@@ -1,5 +1,6 @@
 import { materialId } from "../voxel/materials";
 import type { Facility } from "../core/types";
+import { MEASURES } from "../training/measures";
 
 // Pure validator: no three.js, no physics. Returns plain problems.
 // Bounds and solid-prim checks treat boxes as axis aligned (prims keep rot
@@ -69,6 +70,56 @@ export function validateFacility(f: Facility): string[] {
   for (const d of f.doors ?? []) {
     if (d.requires.length > 0 && insideBox(s, d.pos, d.size)) problems.push(`player start inside door ${d.id}`);
   }
+
+  problems.push(...validateTraining(f));
+  return problems;
+}
+
+/** P7: every id the checklist, stations, jobs and lines name exists, and
+ *  every measure is one its bench kind records. */
+export function validateTraining(f: Facility): string[] {
+  const problems: string[] = [];
+  const items = new Set((f.checklist ?? []).map((i) => i.id));
+  const stations = new Map((f.stations ?? []).map((s) => [s.id, s]));
+  const lines = new Set((f.lines ?? []).map((l) => l.id));
+  const benches = new Map(f.benches.map((b) => [b.id, b]));
+  const needItems = (ids: string[] | undefined, where: string) => {
+    for (const id of ids ?? []) if (!items.has(id)) problems.push(`${where}: unknown checklist item ${id}`);
+  };
+  const needLine = (id: string | undefined, where: string) => {
+    if (id && !lines.has(id)) problems.push(`${where}: unknown line ${id}`);
+  };
+  const ids = new Set<string>();
+  for (const x of [...(f.checklist ?? []), ...(f.stations ?? []), ...(f.jobs ?? []), ...(f.lines ?? [])]) {
+    if (ids.has(x.id)) problems.push(`duplicate training id ${x.id}`);
+    ids.add(x.id);
+  }
+  for (const i of f.checklist ?? []) {
+    needItems(i.requires, `item ${i.id}`);
+    needLine(i.doneLine, `item ${i.id}`);
+    for (const sid of i.stations) if (!stations.has(sid)) problems.push(`item ${i.id}: unknown station ${sid}`);
+  }
+  for (const s of f.stations ?? []) {
+    const b = benches.get(s.bench);
+    if (!b) { problems.push(`station ${s.id}: unknown bench ${s.bench}`); continue; }
+    needLine(s.startLine, `station ${s.id}`);
+    needLine(s.passLine, `station ${s.id}`);
+    const p = s.pass;
+    if (p.type !== "run" && !MEASURES[b.kind].some((m) => m.id === p.measure)) {
+      problems.push(`station ${s.id}: the ${b.kind} bench does not measure ${p.measure}`);
+    }
+  }
+  for (const b of f.benches) needItems(b.requires, `bench ${b.id}`);
+  for (const d of f.doors ?? []) needItems(d.requires, `door ${d.id}`);
+  for (const j of f.jobs ?? []) {
+    needItems(j.requires, `job ${j.id}`);
+    needLine(j.passLine, `job ${j.id}`);
+    needLine(j.failLine, `job ${j.id}`);
+    for (const n of j.needs) {
+      if (!MEASURES[n.kind]?.some((m) => m.id === n.measure)) problems.push(`job ${j.id}: the ${n.kind} bench does not measure ${n.measure}`);
+    }
+  }
+  for (const id of f.induction ?? []) needLine(id, "induction");
 
   return problems;
 }

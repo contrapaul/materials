@@ -36,3 +36,5 @@
   .hud-checklist-body { max-width: 260px; }
   .hud-subtitle { bottom: 38%; }
 }
+
+.hud-ui [hidden] { display: none !important; }

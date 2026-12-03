@@ -12,7 +12,9 @@
     "multimeter": 0.3,
     "testbed": 0.2,
     "drop": 0.15,
-    "container": 0.12
+    "container": 0.12,
+    "layup": 0.15,
+    "smart": 0.1
   },
   "hotColour": "#ff5a1f",
   "brokenScale": 0.35,

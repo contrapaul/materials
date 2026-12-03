@@ -31,6 +31,9 @@ export interface Material {
   melt: number | null;
   /** ohm metres */
   resistivity: number;
+  /** Set for materials used on one bench only (P6): "layup" for the
+   *  epoxy and fibres, "smart" for the smart bench's specimens. */
+  only?: "layup" | "smart";
 }
 
 /** Bond rules for one material, all as strains except kSI and density. */
@@ -64,6 +67,10 @@ export interface BondRules {
 export const NO_MELT = 1e9;
 
 export const MATERIALS: Material[] = data.materials as Material[];
+
+/** The materials every general bench offers and calibrates: all but the
+ *  ones kept for the lay-up and smart benches. */
+export const BENCH_MATERIALS: Material[] = MATERIALS.filter((m) => !m.only);
 
 const byId = new Map(MATERIALS.map((m) => [m.id, m]));
 const byName = new Map(MATERIALS.map((m) => [m.name, m]));

@@ -87,7 +87,7 @@ export interface FacilityLighting {
 
 /** The kinds of bench. impact is the Charpy-style striker, hardness the
  *  indenter, scale the weigh station (P3). More arrive in P4 to P6. */
-export const BENCH_KINDS = ["tensile", "press", "impact", "hardness", "scale", "furnace", "expansion", "hotplate", "multimeter", "testbed", "drop", "container"] as const;
+export const BENCH_KINDS = ["tensile", "press", "impact", "hardness", "scale", "furnace", "expansion", "hotplate", "multimeter", "testbed", "drop", "container", "layup", "smart"] as const;
 export type BenchKind = (typeof BENCH_KINDS)[number];
 
 /** A test station: walk up, press use, and the view moves to its camera. */

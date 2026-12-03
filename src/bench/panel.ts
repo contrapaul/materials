@@ -1,4 +1,4 @@
-import { MATERIALS, materialByName } from "../sim/materials";
+import { BENCH_MATERIALS, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
 import { SIZES, EXAGERATIONS, FURNACE_TEMPS, DEFAULT_FURNACE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS } from "./options";
@@ -47,7 +47,7 @@ export class BenchPanel {
     if (kind !== "testbed") {
       const matLabel = label("Material");
       const mat = selectbox();
-      for (const m of MATERIALS) mat.add(option(m.name, String(m.id)));
+      for (const m of BENCH_MATERIALS) mat.add(option(m.name, String(m.id)));
       mat.value = String(defaultMaterialId);
       mat.addEventListener("change", () => cb.onMaterial(Number(mat.value)));
       matLabel.append(mat);
@@ -266,4 +266,6 @@ const TITLES: Record<BenchKind, string> = {
   testbed: "Foundation test bed",
   drop: "Drop tower",
   container: "Container",
+  layup: "Lay-up test",
+  smart: "Smart materials",
 };

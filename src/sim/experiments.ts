@@ -48,6 +48,8 @@ export const SAMPLE_UNITS: Record<BenchKind, { x: string; y: string }> = {
   testbed: { x: "s", y: "mm" },
   drop: { x: "mm", y: "kN" },
   container: { x: "days", y: "g" },
+  layup: { x: "strain", y: "MPa" },
+  smart: { x: "s", y: "V" },
 };
 
 export interface Experiment {
@@ -68,6 +70,9 @@ export interface Experiment {
   /** No solver: the rig moves its own state in next() (one call per
    *  frame), and the lattice is only there to be drawn. The container. */
   solverless?: boolean;
+  /** Graph axes when they depend on an option (the smart bench); unset:
+   *  SAMPLE_UNITS[kind]. */
+  units?: { x: string; y: string };
   next(): StepParams;
   read(out: Float32Array): Sample;
   done: boolean;
@@ -126,21 +131,31 @@ export function tensileTest(o: TensileOptions): Experiment {
   const grip = o.grip ?? 3;
   const h = o.h ?? 0.001;
   const sh = o.shoulder ?? 0;
-  const end = grip + sh; // rows from each end that are not gauge section
-  const ny = o.length + 2 * end;
-  const lattice = buildLattice(dogBoneGrid(o.width, o.length, grip, sh, o.materialId), h, (_x, y) =>
+  return pullTest("tensile", dogBoneGrid(o.width, o.length, grip, sh, o.materialId), o.length, o.width * o.width * h * h, o);
+}
+
+/** The tensile machine on any grid standing on the y axis: rows below
+ *  grip are held, rows at the top above grip pull up. Strain is over
+ *  length (the gauge), stress over area (m2). */
+function pullTest(
+  kind: BenchKind, grid: VoxelGrid, length: number, area: number,
+  o: { grip?: number; h?: number; strainRate?: number; maxStrain?: number; rampSteps?: number },
+): Experiment {
+  const grip = o.grip ?? 3;
+  const h = o.h ?? 0.001;
+  const ny = grid.ny;
+  const lattice = buildLattice(grid, h, (_x, y) =>
     y < grip ? 1 : y >= ny - grip ? 2 : 0,
   );
   const rate = o.strainRate ?? 0.02;
   const maxStrain = o.maxStrain ?? 0.5;
-  const area = o.width * o.width * h * h;
   const params = defaultParams();
-  const speed = rate * o.length;
+  const speed = rate * length;
   const rampSteps = o.rampSteps ?? tuning.rampSteps;
   let stepCount = 0;
   let disp = 0;
   const exp: Experiment = {
-    kind: "tensile",
+    kind,
     lattice,
     specimen: { area, volume: lattice.n * h ** 3 },
     done: false,
@@ -150,17 +165,69 @@ export function tensileTest(o: TensileOptions): Experiment {
       const v = speed * smoothRamp(++stepCount, rampSteps);
       params.group2Vel = [0, v, 0];
       disp += v * params.dt;
-      if (disp / o.length >= maxStrain) exp.done = true;
+      if (disp / length >= maxStrain) exp.done = true;
       return params;
     },
     read(out) {
       let fy = 0;
       const { nodeU, n } = lattice;
       for (let i = 0; i < n; i++) if (nodeU[i * 4 + 1] === 2) fy += out[i * 4 + 1];
-      return { strain: disp / o.length, stress: -fy / area / 1e6 };
+      return { strain: disp / length, stress: -fy / area / 1e6 };
     },
   };
   return exp;
+}
+
+/** Fibre directions in a lay-up, as the angle from the pull (y) axis of
+ *  each ply in turn through the thickness (z), repeating. */
+export const LAYUPS = {
+  "0": [0],
+  "90": [90],
+  "0/90": [0, 90],
+} as const;
+export type Layup = keyof typeof LAYUPS;
+
+export interface LayupOptions {
+  /** Fibre material id, or 0 for plain epoxy. */
+  fibreId: number;
+  layup: Layup;
+  /** Coupon width (x) and gauge length (y) in voxels, and plies (z). */
+  width?: number;
+  length?: number;
+  plies?: number;
+  h?: number;
+  strainRate?: number;
+  maxStrain?: number;
+}
+
+/** A flat coupon of epoxy with fibres laid in it. In each ply every other
+ *  line of voxels is fibre, along y (0) or along x (90). Plies stack
+ *  along z. No +45/-45: tried 2026-12-03, it came out no stronger than
+ *  90, because the lattice's diagonal fibres scissor and leave the epoxy
+ *  pulled in tension; a real one is 2 to 3 times stronger (the epoxy
+ *  carries it in shear). */
+export function layupGrid(o: LayupOptions & { grip: number }): VoxelGrid {
+  const nx = o.width ?? 8, nz = o.plies ?? 4;
+  const ny = (o.length ?? 24) + 2 * o.grip;
+  const matrix = materialByName("epoxy").id;
+  const angles = LAYUPS[o.layup];
+  const cells = new Uint8Array(nx * ny * nz);
+  for (let z = 0; z < nz; z++) {
+    const a = angles[z % angles.length]!;
+    for (let y = 0; y < ny; y++)
+      for (let x = 0; x < nx; x++) {
+        const fibre = a === 0 ? x % 2 === 0 : y % 2 === 0;
+        cells[x + nx * (y + ny * z)] = fibre && o.fibreId ? o.fibreId : matrix;
+      }
+  }
+  return { nx, ny, nz, cells };
+}
+
+/** The tensile machine pulling a lay-up coupon along y. */
+export function layupTest(o: LayupOptions): Experiment {
+  const grip = 3, h = o.h ?? 0.001;
+  const grid = layupGrid({ ...o, grip });
+  return pullTest("layup", grid, o.length ?? 24, grid.nx * grid.nz * h * h, { grip, h, strainRate: o.strainRate, maxStrain: o.maxStrain ?? 0.05 });
 }
 
 export interface PressOptions {

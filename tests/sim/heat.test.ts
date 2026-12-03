@@ -5,7 +5,7 @@ import {
   type Experiment, type Sample,
 } from "../../src/sim/experiments";
 import { boxGrid, buildLattice, STATE_STRIDE } from "../../src/sim/lattice";
-import { materialByName, MATERIALS } from "../../src/sim/materials";
+import { materialByName, BENCH_MATERIALS } from "../../src/sim/materials";
 import { defaultParams } from "../../src/sim/params";
 import { resistance } from "../../src/sim/electric";
 import { expansionCoefficient, measuredConductivity, meterDisplay, meterResistance, resistivity } from "../../src/sim/results";
@@ -56,7 +56,7 @@ describe("heat field", () => {
 });
 
 describe("expansion", () => {
-  test.each(MATERIALS.map((m) => [m.name]))("%s within 2%% of the table", (name) => {
+  test.each(BENCH_MATERIALS.map((m) => [m.name]))("%s within 2%% of the table", (name) => {
     const exp = expansionTest({ materialId: id(name) });
     within(expansionCoefficient(exp, run(exp))!, materialByName(name).expansion, 0.02);
     for (let i = 0; i < exp.lattice.n; i++) expect(exp.lattice.state[i * STATE_STRIDE + 3]).toBe(0);
@@ -64,7 +64,7 @@ describe("expansion", () => {
 });
 
 describe("hot plate", () => {
-  test.each(MATERIALS.map((m) => [m.name]))("%s conductivity within 5%% of the table", (name) => {
+  test.each(BENCH_MATERIALS.map((m) => [m.name]))("%s conductivity within 5%% of the table", (name) => {
     const exp = hotplateTest({ materialId: id(name) });
     run(exp, 50);
     within(measuredConductivity(exp)!, materialByName(name).thermalConductivity, 0.05);
@@ -116,7 +116,7 @@ describe("multimeter", () => {
     exp.next();
     return { exp, R: meterResistance([exp.read(exp.lattice.out)])! };
   };
-  test.each(MATERIALS.map((m) => [m.name]))("%s resistivity within 1%% of the table", (name) => {
+  test.each(BENCH_MATERIALS.map((m) => [m.name]))("%s resistivity within 1%% of the table", (name) => {
     const { exp, R } = read(name);
     within(resistivity(exp, R), materialByName(name).resistivity, 0.01);
   });
@@ -126,7 +126,7 @@ describe("multimeter", () => {
     within(read("copper", [20, 4, 2]).R, base / 2, 0.01);
   });
   test("metals show a reading, the rest read OL", () => {
-    for (const m of MATERIALS) {
+    for (const m of BENCH_MATERIALS) {
       const shown = meterDisplay(read(m.name).R);
       const metal = ["mild steel", "aluminium", "copper", "cast iron"].includes(m.name);
       expect(shown === null).toBe(!metal);

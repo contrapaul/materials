@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import type { BenchDef, BenchSession } from "../core/types";
-import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, type Experiment, type Sample } from "../sim/experiments";
+import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
+import { smartTest } from "../sim/smart";
+import { materialByName } from "../sim/materials";
 import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu";
 import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
@@ -290,6 +292,9 @@ export class Benches {
     if (def.kind === "testbed") return testbedTest({ foundation: (opts?.foundation ?? DEFAULT_TESTBED_FOUNDATION) as import("../sim/experiments").Foundation, pressure: opts?.pressure ?? DEFAULT_TESTBED_PRESSURE, bed: [...SIZES.testbed[0][1]] as [number, number] });
     if (def.kind === "drop") return dropTest({ materialId, size: [...SIZES.drop[0][1]] as [number, number, number], height: opts?.dropHeight ?? DEFAULT_DROP_HEIGHT, mass: opts?.dropMass ?? DEFAULT_DROP_MASS });
     if (def.kind === "container") return containerTest({ materialId, contents: opts?.contents ?? DEFAULT_CONTAINER_CONTENTS, size: [...SIZES.container[0][1]] as [number, number, number] });
+    // P6 stubs (lead): the bench role adds the options and readouts.
+    if (def.kind === "layup") return layupTest({ fibreId: materialByName("carbon fibre").id, layup: "0" });
+    if (def.kind === "smart") return smartTest({ behaviour: "piezo" });
     const pick = (SIZES.press[sizeIndex] ?? SIZES.press[0]);
     return pressTest({ materialId, size: [pick[1][0], pick[1][0], pick[1][0]] });
   }

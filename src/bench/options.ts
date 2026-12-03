@@ -17,6 +17,9 @@ export const SIZES = {
   testbed: [["16 cm bed", [16, 8]]],
   drop: [["5 cm plate", [20, 2, 8]]],
   container: [["4 cm box", [8, 10, 8]]],
+  // P6 stubs (lead): one size each; the bench role fills these in.
+  layup: [["8 x 4 mm coupon", [8, 24, 4]]],
+  smart: [["one size", [1]]],
 } as const;
 
 export const EXAGERATIONS = [1, 10, 100] as const;

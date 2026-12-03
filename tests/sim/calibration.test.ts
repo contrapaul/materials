@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { CpuSolver } from "../../src/sim/cpu";
 import { hardnessTest, impactTest, pressTest, scaleTest, type Experiment, type Sample } from "../../src/sim/experiments";
-import { materialByName, MATERIALS } from "../../src/sim/materials";
+import { materialByName, BENCH_MATERIALS } from "../../src/sim/materials";
 import { hardnessPressure, impactEnergy, scaleReading, stressAt, toVickers } from "../../src/sim/results";
 
 // P3 calibration (docs/plan/P3.md): each rig's reading against the table,
@@ -28,7 +28,7 @@ const within = (v: number, target: number, band: number) => {
 
 describe("scale", () => {
   test("every material's density within 1% of the table", () => {
-    for (const m of MATERIALS) {
+    for (const m of BENCH_MATERIALS) {
       const exp = scaleTest({ materialId: m.id });
       const r = scaleReading(exp, run(exp, 50))!;
       within(r.density, m.density, 0.01);

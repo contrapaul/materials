@@ -1,0 +1,65 @@
+{
+  "_note": "Smart materials bench (P6). Rules, not lattice mechanics: each rig moves its own specimen. Typical values, rounded, for size and ranking. Each rig has two materials: the smart one first, then an ordinary one that shows no effect. frameTime: simulated seconds per frame. choices: the extra select, labels are plain quantities. piezo: g33, volt metres per newton (PZT about 0.025; glass is not piezoelectric); voltage is g33 times stress times thickness, with no leak through the meter. shapeMemory: As and Af, C, where a wire made for hot water starts and finishes going back to the shape it remembers; springback, the fraction of the bend that comes back when the bending stops; wireLag, s, how far the wire's temperature trails the water. photochromic: darkenTime and fadeTime, s, the time constants under full UV and in the dark; clear and dark, percent of light through. mrFluid and erFluid: a blade pushed into the fluid at speed (m/s); each choice's yieldStress, kPa, is the fluid's at that field (MR fluids reach tens of kPa near 0.5 T, ER fluids a few kPa at 3 kV/mm); viscosity, Pa s, with no field; shearGap, m, between the blade and its guides. thermoelectric: a module of couples, seebeck per couple in V/K (bismuth telluride legs; a copper block between copper leads gives none); lag, s, for the hot side to warm to the plate.",
+  "fluids": [
+    { "name": "MR fluid", "colour": "#3a3a40" },
+    { "name": "ER fluid", "colour": "#cdbb86" },
+    { "name": "silicone oil", "colour": "#ece6c4" }
+  ],
+  "piezo": {
+    "materials": ["PZT", "glass"],
+    "g33": 0.025,
+    "size": [10, 2, 10], "h": 0.001,
+    "squeeze": 0.5, "hold": 1, "release": 0.5, "rest": 1,
+    "frameTime": 0.0166667,
+    "choices": [{ "label": "10 N", "force": 10 }, { "label": "100 N", "force": 100 }, { "label": "1000 N", "force": 1000 }],
+    "default": 1
+  },
+  "shapeMemory": {
+    "materials": ["nitinol", "mild steel"],
+    "As": 50, "Af": 70,
+    "springback": { "nitinol": 0.1, "mild steel": 0.05 },
+    "length": 40, "h": 0.0005,
+    "bend": 180, "bendTime": 2, "releaseTime": 0.5,
+    "heatRate": 3, "wireLag": 0.5, "holdTime": 5,
+    "frameTime": 0.0166667,
+    "choices": [{ "label": "40 °C water", "bath": 40 }, { "label": "60 °C water", "bath": 60 }, { "label": "90 °C water", "bath": 90 }],
+    "default": 2
+  },
+  "photochromic": {
+    "materials": ["photochromic glass", "glass"],
+    "darkenTime": 20, "fadeTime": 120,
+    "clear": 90, "dark": 15,
+    "size": [16, 16, 2], "h": 0.001,
+    "lampTime": 90, "duration": 360,
+    "frameTime": 0.5,
+    "choices": [{ "label": "UV lamp", "uv": 1 }, { "label": "sunlight", "uv": 0.5 }, { "label": "desk lamp", "uv": 0 }],
+    "default": 0
+  },
+  "mrFluid": {
+    "materials": ["MR fluid", "silicone oil"],
+    "viscosity": { "MR fluid": 0.3, "silicone oil": 0.1 },
+    "blade": [16, 20, 1], "h": 0.001,
+    "depth": 16, "speed": 0.004, "shearGap": 0.001,
+    "frameTime": 0.0166667,
+    "choices": [{ "label": "no field", "yieldStress": 0 }, { "label": "0.1 T", "yieldStress": 5 }, { "label": "0.3 T", "yieldStress": 25 }, { "label": "0.5 T", "yieldStress": 40 }],
+    "default": 3
+  },
+  "erFluid": {
+    "materials": ["ER fluid", "silicone oil"],
+    "viscosity": { "ER fluid": 0.2, "silicone oil": 0.1 },
+    "blade": [16, 20, 1], "h": 0.001,
+    "depth": 16, "speed": 0.004, "shearGap": 0.001,
+    "frameTime": 0.0166667,
+    "choices": [{ "label": "no field", "yieldStress": 0 }, { "label": "1 kV/mm", "yieldStress": 0.3 }, { "label": "2 kV/mm", "yieldStress": 1.2 }, { "label": "3 kV/mm", "yieldStress": 2.7 }],
+    "default": 3
+  },
+  "thermoelectric": {
+    "materials": ["bismuth telluride", "copper"],
+    "couples": 127, "seebeck": 0.0004,
+    "legs": 4, "legHeight": 3, "h": 0.001,
+    "lag": 8, "duration": 60,
+    "frameTime": 0.1,
+    "choices": [{ "label": "40 °C plate", "plate": 40 }, { "label": "60 °C plate", "plate": 60 }, { "label": "100 °C plate", "plate": 100 }],
+    "default": 2
+  }
+}

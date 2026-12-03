@@ -1,7 +1,7 @@
 // Probe runs for the P3 rigs: prints readings per material, CPU solver.
 import { CpuSolver } from "../src/sim/cpu";
 import { impactTest, hardnessTest, scaleTest, type Experiment, type Sample } from "../src/sim/experiments";
-import { MATERIALS } from "../src/sim/materials";
+import { BENCH_MATERIALS } from "../src/sim/materials";
 
 function run(exp: Experiment, every = 20): Sample[] {
   const s = new CpuSolver(exp.lattice);
@@ -11,7 +11,7 @@ function run(exp: Experiment, every = 20): Sample[] {
   return out;
 }
 const which = process.argv[2] ?? "all";
-for (const m of MATERIALS) {
+for (const m of BENCH_MATERIALS) {
   const row: string[] = [m.name.padEnd(15)];
   if (which === "all" || which === "scale") {
     const exp = scaleTest({ materialId: m.id });

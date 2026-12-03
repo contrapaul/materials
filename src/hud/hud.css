@@ -1,0 +1,40 @@
+.hud-ui { position: absolute; inset: 0; pointer-events: none; font-size: 14px; }
+
+.hud-checklist { position: absolute; top: 12px; left: 12px; max-width: 280px; pointer-events: auto; }
+.hud-toggle { background: var(--panel); color: var(--ink); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.hud-checklist-body { margin-top: 6px; background: var(--panel); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.hud-checklist-item.locked { opacity: 0.45; }
+.hud-checklist-title { color: var(--ink); font-weight: 600; }
+.hud-checklist-item.done .hud-checklist-title { color: var(--ink-dim); text-decoration: line-through; }
+.hud-checklist-lock { color: var(--ink-dim); font-size: 12px; }
+.hud-checklist-stations { margin: 2px 0 0; padding-left: 18px; color: var(--ink-dim); font-size: 12px; }
+.hud-checklist-stations li { list-style: none; margin-left: -18px; }
+
+.hud-card { position: absolute; top: 48px; left: 0; right: 0; width: calc(100vw - 24px); max-width: 460px; margin: 0 auto; background: var(--panel); border-radius: 8px; padding: 10px 12px; pointer-events: auto; display: flex; flex-direction: column; gap: 10px; }
+.hud-card-station { display: flex; flex-direction: column; gap: 4px; }
+.hud-card-task { color: var(--ink); font-weight: 600; }
+.hud-card-goal { color: var(--ink-dim); font-size: 13px; }
+.hud-card-row { display: flex; gap: 6px; }
+.hud-card-input { flex: 1; background: #0d1117; color: var(--ink); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 5px 8px; font: inherit; min-width: 0; }
+.hud-card-button { background: var(--panel); color: var(--ink); border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; padding: 5px 12px; font: inherit; cursor: pointer; }
+.hud-card-reasons { color: #ffb3b3; font-size: 12px; min-height: 1em; }
+.hud-card-rank { margin: 4px 0; padding-left: 18px; }
+.hud-card-rank-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.hud-card-rank-row span { flex: 1; }
+.hud-card-move { background: var(--panel); color: var(--ink); border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; width: 26px; height: 26px; cursor: pointer; }
+
+.hud-subtitle { position: absolute; left: 50%; bottom: 45%; transform: translateX(-50%); max-width: 520px; width: calc(100vw - 48px); background: var(--panel); border-radius: 8px; padding: 10px 12px; pointer-events: auto; display: flex; gap: 8px; align-items: center; justify-content: center; text-align: center; }
+.hud-subtitle-speaker { font-weight: 700; color: var(--ink); white-space: nowrap; }
+.hud-subtitle-skip { background: var(--panel); color: var(--ink-dim); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; padding: 2px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+
+.hud-toasts { position: absolute; bottom: 12px; left: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
+.hud-toast { background: var(--panel); color: var(--ink); border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+
+@media (min-width: 640px) {
+  .hud-checklist { max-width: 300px; }
+  .hud-card { top: 12px; right: 12px; left: auto; margin: 0; transform: none; width: 400px; }
+  .hud-checklist-body { max-width: 260px; }
+  .hud-subtitle { bottom: 38%; }
+}
+
+.hud-ui [hidden] { display: none !important; }

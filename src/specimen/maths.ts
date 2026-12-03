@@ -145,3 +145,53 @@ export function capStream<T>(items: readonly T[], max: number): T[] {
   if (items.length <= max) return [...items];
   return items.slice(items.length - max);
 }
+
+// P6 smart rig maths.
+
+/** Tint the water from blue toward warm by the bath temperature (20 to 90 C). */
+export function waterTintRgb(baseHex: string, warmHex: string, bath: number): [number, number, number] {
+  const f = Math.max(0, Math.min(1, (bath - 20) / 70));
+  return blendColourRgb(hexToRgb(baseHex), hexToRgb(warmHex), f, 0);
+}
+
+/** Tint the lens from its colour toward dark grey by darkness (0 clear, 1 dark). */
+export function lensTintRgb(baseHex: string, darkHex: string, darkness: number): [number, number, number] {
+  return blendColourRgb(hexToRgb(baseHex), hexToRgb(darkHex), Math.max(0, Math.min(1, darkness)), 0);
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface Spike { x: number; z: number; h: number }
+
+/** Spikes standing on a surface of width x depth, capped at maxCount, placed by a seeded PRNG.
+ *  Same seed gives the same layout. */
+export function spikeLayout(
+  seed: number,
+  desiredCount: number,
+  width: number,
+  depth: number,
+  heightMin: number,
+  heightMax: number,
+  maxCount = 12,
+): Spike[] {
+  const count = Math.max(0, Math.min(desiredCount, maxCount));
+  const rand = mulberry32(seed);
+  const spikes: Spike[] = [];
+  for (let i = 0; i < count; i++) {
+    spikes.push({
+      x: rand() * width,
+      z: rand() * depth,
+      h: heightMin + rand() * (heightMax - heightMin),
+    });
+  }
+  return spikes;
+}

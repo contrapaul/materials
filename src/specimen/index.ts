@@ -13,8 +13,10 @@ import {
   createFurnaceMachine, createExpansionMachine, createHotplateMachine, createMultimeterMachine,
   createTestbedMachine, createDropMachine, createContainerMachine,
 } from "./machines";
-import { eatenFraction, streamSpawnCount, capStream, tintContents } from "./maths";
+import { eatenFraction, streamSpawnCount, capStream, tintContents, lensTintRgb } from "./maths";
 import { prng } from "../sim/container";
+import { createSmartRig, type SmartRig } from "./smart";
+import type { SmartExperiment } from "../sim/smart";
 import type { ContainerExperiment } from "../sim/experiments";
 import tuning from "../../data/tuning.json";
 
@@ -90,7 +92,11 @@ export function createRigView(exp: Experiment): RigView {
   // striker to push it down (the rig stops after 2 bar heights of travel).
   let lift = 0;
 
-  if (exp.kind === "tensile") {
+  const isSmart = exp.kind === "smart";
+  const sm: SmartExperiment["smart"] | null = isSmart ? (exp as SmartExperiment).smart : null;
+  let smartRig: SmartRig | null = null;
+
+  if (exp.kind === "tensile" || exp.kind === "layup") {
     tension = createTensileMachine(height, crossW);
   } else if (exp.kind === "press") {
     press = createPressMachine(height, crossW);
@@ -124,6 +130,8 @@ export function createRigView(exp: Experiment): RigView {
     mesh.position.y = lift;
   } else if (exp.kind === "container") {
     containerRig = createContainerMachine({ size: [maxX + 1, maxY, maxZ + 1] });
+  } else if (exp.kind === "smart") {
+    smartRig = createSmartRig(exp as SmartExperiment, { maxX, maxY, maxZ });
   } else {
     scaleRig = createScaleMachine({ size: maxX });
   }
@@ -133,8 +141,12 @@ export function createRigView(exp: Experiment): RigView {
   else if (hotplateRig) mesh.position.y = 0.62;
   else if (multimeterRig) mesh.position.y = 0.86;
 
-  const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig ? scaleRig.group : furnaceRig ? furnaceRig.group : expansionRig ? expansionRig.group : hotplateRig ? hotplateRig.group : multimeterRig ? multimeterRig.group : testbedRig ? testbedRig.group : dropRig ? dropRig.group : containerRig ? containerRig.group : scaleRig!.group;
-  group.add(machineGroup);
+  if (smartRig) {
+    group.add(smartRig.group);
+  } else {
+    const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig ? scaleRig.group : furnaceRig ? furnaceRig.group : expansionRig ? expansionRig.group : hotplateRig ? hotplateRig.group : multimeterRig ? multimeterRig.group : testbedRig ? testbedRig.group : dropRig ? dropRig.group : containerRig ? containerRig.group : scaleRig!.group;
+    group.add(machineGroup);
+  }
 
   // +x, +y, +z slot indices in lattice.ts
   const plusX = 0, plusY = 2, plusZ = 4;
@@ -193,7 +205,7 @@ export function createRigView(exp: Experiment): RigView {
   function update(exaggeration: number) {
     // Heat rigs: hottest node drives the glow / thermal range.
     let maxTemp = -Infinity;
-    if (isHeat) {
+    if (isHeat || (isSmart && sm?.behaviour === "thermoelectric")) {
       for (let i = 0; i < L.n; i++) {
         const t = L.state[i * STATE_STRIDE + 9]!;
         if (t > maxTemp) maxTemp = t;
@@ -254,6 +266,13 @@ export function createRigView(exp: Experiment): RigView {
       } else {
         [cr, cg, cb] = blendColourRgb(rgb, _hotRgb, held ? 0 : L.out[i * 4 + 3], L.state[b + 3]);
       }
+      if (isSmart && sm && sm.behaviour === "photochromic") {
+        const [r, g, bl] = lensTintRgb(materialById(mid).color, rigs.smart.lensDarkColour as string, sm.darkness ?? 0);
+        cr = r; cg = g; cb = bl;
+      } else if (isSmart && sm && sm.behaviour === "thermoelectric") {
+        const [r, g, bl] = thermalColourRgb(L.state[b + 9]!, tuning.roomTemp, Math.max(tuning.roomTemp + 1, maxTemp), rigs.thermalColdColour, rigs.thermalHotColour);
+        cr = r; cg = g; cb = bl;
+      }
       _col.setRGB(cr, cg, cb);
       mesh.setColorAt(i, _col);
 
@@ -311,6 +330,8 @@ export function createRigView(exp: Experiment): RigView {
       // Weight's bottom follows the striker face; cylinder height 1.6.
       dropRig.weight.position.set((maxX - 1) / 2, edgeY + lift + 0.8, (maxZ - 1) / 2);
     }
+
+    if (smartRig) smartRig.update(maxTop);
 
     if (container && contentsMesh && containerRig) {
       // Contents box: inside the walls, from the cavity floor to the level.
@@ -380,7 +401,7 @@ export function createRigView(exp: Experiment): RigView {
       geo.dispose(); mat.dispose();
       tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();
       furnaceRig?.dispose(); expansionRig?.dispose(); hotplateRig?.dispose(); multimeterRig?.dispose();
-      testbedRig?.dispose(); dropRig?.dispose(); containerRig?.dispose();
+      testbedRig?.dispose(); dropRig?.dispose(); containerRig?.dispose(); smartRig?.dispose();
       contentsMesh?.geometry.dispose(); contentsMat?.dispose();
       streamMesh?.geometry.dispose(); streamMat?.dispose();
     },

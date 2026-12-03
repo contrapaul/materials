@@ -146,7 +146,7 @@ function renderJob(
     done.className = "nb-job-done" + (pass.pass ? " pass" : " fail");
     done.textContent = pass.pass ? `Passed · ${pass.pick}` : `Failed · ${pass.pick}`;
     container.append(done);
-    submit.hidden = true;
+    submit.hidden = pass.pass; // a failed job can be tried again
   }
 
   drawEvidence();

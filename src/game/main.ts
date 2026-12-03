@@ -62,7 +62,7 @@ const loop = startLoop({
   frame(dt) {
     input.poll();
     facility.update(dt);
-    ui.update(benches.active !== null);
+    ui.update(benches.active !== null || notebookView.open); // no pause overlay over the notebook
     if (benches.active || ui.paused || notebookView.open) return;
     const look = input.takeLook(dt);
     player.yaw -= look.yaw;

@@ -1,5 +1,6 @@
 import { materialId } from "../voxel/materials";
 import type { Facility } from "../core/types";
+import { selectionDef } from "../training/selection";
 import { MEASURES } from "../training/measures";
 
 // Pure validator: no three.js, no physics. Returns plain problems.
@@ -116,7 +117,14 @@ export function validateTraining(f: Facility): string[] {
     needLine(j.passLine, `job ${j.id}`);
     needLine(j.failLine, `job ${j.id}`);
     for (const n of j.needs) {
-      if (!MEASURES[n.kind]?.some((m) => m.id === n.measure)) problems.push(`job ${j.id}: the ${n.kind} bench does not measure ${n.measure}`);
+      if ("data" in n) {
+        const def = selectionDef(n.data);
+        if (!def) problems.push(`job ${j.id}: no selection data called ${n.data}`);
+        else if ((n.op === "is") !== !!def.values) problems.push(`job ${j.id}: ${n.data} needs ${def.values ? '"is"' : '">=" or "<="'}`);
+        else if (n.op === "is") {
+          for (const w of Array.isArray(n.value) ? n.value : [n.value]) if (!def.values!.includes(w)) problems.push(`job ${j.id}: ${n.data} is never ${w}`);
+        }
+      } else if (!MEASURES[n.kind]?.some((m) => m.id === n.measure)) problems.push(`job ${j.id}: the ${n.kind} bench does not measure ${n.measure}`);
     }
   }
   for (const id of f.induction ?? []) needLine(id, "induction");

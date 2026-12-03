@@ -2,7 +2,7 @@ import type { BenchKind } from "../core/types";
 import { meltedFraction, type ContainerExperiment, type DropExperiment, type Experiment, type Sample, type TestbedExperiment } from "../sim/experiments";
 import {
   expansionCoefficient, hardnessPressure, impactEnergy, measuredConductivity, meterResistance, peak,
-  resistivity, scaleReading, stressAt, toVickers,
+  resistivity, scaleReading, toVickers,
 } from "../sim/results";
 import type { SmartExperiment } from "../sim/smart";
 
@@ -25,7 +25,7 @@ export const MEASURES: Record<BenchKind, MeasureDef[]> = {
     { id: "uts", label: "Tensile strength", unit: "MPa" },
     { id: "elongation", label: "Elongation at break", unit: "%" },
   ],
-  press: [{ id: "compressive", label: "Stress at 2% squash", unit: "MPa" }],
+  press: [{ id: "compressive", label: "Compressive strength", unit: "MPa" }],
   impact: [{ id: "toughness", label: "Energy absorbed", unit: "J" }],
   hardness: [
     { id: "hardness", label: "Hardness", unit: "HV" },
@@ -70,14 +70,21 @@ export const MEASURES: Record<BenchKind, MeasureDef[]> = {
   ],
 };
 
-/** Slope through the origin of the samples below 40% of the peak (the
- *  elastic part), in the samples' units per unit strain; null if too few. */
+/** Slope through the origin of the elastic part, in the samples' units
+ *  per unit strain; null if too few samples. The elastic part is the
+ *  samples below 40% of the peak, up to the knee: where the secant falls
+ *  under half its value at 10% of the peak (metals that yield early, such
+ *  as stainless steel and lead, flow for a long way below 40%). */
 export function elasticSlope(samples: readonly Sample[]): number | null {
-  const limit = 0.4 * peak(samples);
+  const p = peak(samples);
+  const limit = 0.4 * p;
+  const ref = samples.find((s) => s.strain > 0 && s.stress >= 0.1 * p);
+  const knee = ref ? 0.5 * (ref.stress / ref.strain) : 0;
   let sxy = 0, sxx = 0, n = 0;
   for (const s of samples) {
     if (s.stress > limit) break;
     if (s.strain <= 0) continue;
+    if (s.stress / s.strain < knee) break;
     sxy += s.strain * s.stress; sxx += s.strain * s.strain; n++;
   }
   return n >= 2 && sxx > 0 ? sxy / sxx : null;
@@ -94,6 +101,14 @@ export function offsetYield(samples: readonly Sample[], slope = elasticSlope(sam
     if (s.stress >= p) break;
   }
   return null;
+}
+
+/** Highest stress up to 2% squash: where a brittle block crushes, or the
+ *  flow stress of one that squashes. MPa. */
+export function compressiveStrength(samples: readonly Sample[]): number {
+  let m = 0;
+  for (const s of samples) if (s.strain <= 0.02 && s.stress > m) m = s.stress;
+  return m;
 }
 
 /** Strain where the load first drops below a tenth of the peak after the
@@ -129,7 +144,7 @@ export function measuresOf(exp: Experiment, samples: readonly Sample[]): Record<
       }
       break;
     }
-    case "press": put("compressive", stressAt(samples, 0.02) ?? peak(samples)); break;
+    case "press": put("compressive", compressiveStrength(samples)); break;
     case "impact": put("toughness", impactEnergy(samples)); break;
     case "hardness":
       // The scratch test (scratch.ts) measures a groove, not a pressure.

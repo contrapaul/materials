@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { Facility } from "../../src/core/types";
+import type { Facility, MeasureNeed } from "../../src/core/types";
 import { validateTraining } from "../../src/level/validate";
 import { Training } from "../../src/training/engine";
 import { downsample, MAX_ENTRIES, Notebook, type FinishedRun, type KeyValue } from "../../src/training/notebook";
@@ -77,7 +77,7 @@ describe("training", () => {
     bad.stations![0]!.bench = "nowhere";
     bad.checklist![0]!.stations.push("ghost");
     bad.stations![6]!.pass = { type: "answer", measure: "colour", subject: "glass", tolerance: 0.1 };
-    bad.jobs![0]!.needs[0]!.measure = "colour";
+    (bad.jobs![0]!.needs[0] as MeasureNeed).measure = "colour";
     bad.induction!.push("silence");
     expect(validateTraining(bad).length).toBe(5);
   });
@@ -171,5 +171,26 @@ describe("training", () => {
     again.reset();
     expect(new Training(room, nb, store).progress.passed).toEqual([]);
     expect(t.goal(t.station("pull")!)).toBe("Measure the yield strength of mild steel and enter it (within 20%).");
+  });
+
+  test("data needs come from the materials table, with no evidence (P8)", () => {
+    const { t, finish } = setup(true);
+    const job = t.jobsOffered().find((j) => j.id === "lunchbox")!;
+    expect(job).toBeDefined();
+    const imp = (s: string, v: number) => finish(run("impact-1", s, { toughness: v }));
+    imp("PP", 21); imp("acrylic", 2);
+    const pp = t.notebook.entries.filter((e) => e.subject === "PP").map((e) => e.id);
+    expect(t.submitJob("lunchbox", "PP", pp).pass).toBe(true);
+    const ac = t.notebook.entries.filter((e) => e.subject === "acrylic").map((e) => e.id);
+    const r = t.submitJob("lunchbox", "acrylic", ac).reasons;
+    expect(r).toContain("food contact is some grades, not yes");
+    expect(r).toContain("recyclable is some, not yes");
+    expect(r.some((x) => x.startsWith("energy absorbed"))).toBe(true);
+  });
+
+  test("bad data needs are caught", () => {
+    const bad = structuredClone(room);
+    bad.jobs![1]!.needs = [{ data: "price", op: "<=", value: 1 }, { data: "cost", op: "is", value: "cheap" }, { data: "recyclable", op: "is", value: "maybe" }];
+    expect(validateTraining(bad).length).toBe(3);
   });
 });

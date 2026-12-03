@@ -142,7 +142,8 @@
     { "id": "dent", "bench": "hardness-1", "task": "[Paul]", "pass": { "type": "run" }, "startLine": "dent-start", "passLine": "dent-pass" }
   ],
   "jobs": [
-    { "id": "bracket", "title": "[Paul]", "brief": "[Paul]", "requires": ["mechanical"], "candidates": ["mild steel", "aluminium", "oak", "ABS"], "needs": [{ "kind": "tensile", "measure": "uts", "op": ">=", "value": 250 }, { "kind": "scale", "measure": "density", "op": "<=", "value": 3000 }], "passLine": "bracket-pass", "failLine": "bracket-fail" }
+    { "id": "bracket", "title": "[Paul]", "brief": "[Paul]", "requires": ["mechanical"], "candidates": ["mild steel", "aluminium", "oak", "ABS"], "needs": [{ "kind": "tensile", "measure": "uts", "op": ">=", "value": 250 }, { "kind": "scale", "measure": "density", "op": "<=", "value": 3000 }], "passLine": "bracket-pass", "failLine": "bracket-fail" },
+    { "id": "lunchbox", "title": "[Paul]", "brief": "[Paul]", "requires": ["mechanical"], "candidates": ["PP", "HDPE", "acrylic", "MDF"], "needs": [{ "data": "foodContact", "op": "is", "value": "yes" }, { "data": "recyclable", "op": "is", "value": "yes" }, { "kind": "impact", "measure": "toughness", "op": ">=", "value": 10 }], "passLine": "lunchbox-pass", "failLine": "lunchbox-fail" }
   ],
   "lines": [
     { "id": "induction-1", "speaker": "[Paul]", "text": "[Paul]" },
@@ -172,6 +173,8 @@
     { "id": "chemical-done", "speaker": "[Paul]", "text": "[Paul]" },
     { "id": "mechanical-done", "speaker": "[Paul]", "text": "[Paul]" },
     { "id": "bracket-pass", "speaker": "[Paul]", "text": "[Paul]" },
-    { "id": "bracket-fail", "speaker": "[Paul]", "text": "[Paul]" }
+    { "id": "bracket-fail", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "lunchbox-pass", "speaker": "[Paul]", "text": "[Paul]" },
+    { "id": "lunchbox-fail", "speaker": "[Paul]", "text": "[Paul]" }
   ]
 }

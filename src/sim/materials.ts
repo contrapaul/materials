@@ -4,6 +4,9 @@ import tuning from "../../data/tuning.json";
 // The material table, and how each material becomes bond rules for the
 // lattice. Edit data/materials.json, not this file.
 
+export const FAMILIES = ["metal", "timber", "plastic", "glass and ceramic", "composite", "smart", "natural"] as const;
+export type Family = (typeof FAMILIES)[number];
+
 export interface Material {
   id: number;
   name: string;
@@ -31,6 +34,17 @@ export interface Material {
   melt: number | null;
   /** ohm metres */
   resistivity: number;
+  /** Selection data (P8): not simulated, shown in the data panel and
+   *  checked by client jobs. See SELECTION in src/training/selection.ts. */
+  family: Family;
+  /** US dollars per kg, bulk, rough. */
+  cost: number;
+  /** Embodied kg CO2e per kg, rough. */
+  co2: number;
+  recyclable: "yes" | "some" | "no";
+  biodegradable: "yes" | "no";
+  foodContact: "yes" | "some grades" | "no";
+  toxicity: "low" | "some" | "high";
   /** HV as the lattice indenter measures it (bench materials only), for
    *  the scratch test's rule (scratch.ts). */
   hardness?: number;
@@ -69,7 +83,7 @@ export interface BondRules {
 /** Melting point given to materials that do not melt, C. */
 export const NO_MELT = 1e9;
 
-export const MATERIALS: Material[] = data.materials as Material[];
+export const MATERIALS: Material[] = data.materials as unknown as Material[];
 
 /** The materials every general bench offers and calibrates: all but the
  *  ones kept for the lay-up and smart benches. */

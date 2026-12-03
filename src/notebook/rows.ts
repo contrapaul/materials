@@ -1,3 +1,4 @@
+import { dataNeedText, selectionDef } from "../training/selection";
 import { MEASURES } from "../training/measures";
 import type { BenchKind, JobNeed } from "../core/types";
 import type { NotebookEntry } from "../training/notebook";
@@ -47,6 +48,8 @@ function formatNumber(v: number): string {
 
 /** "Tensile strength (tensile bench) at least 250 MPa". */
 export function needsText(need: JobNeed): string {
+  // P8: selection data, from the materials table, e.g. "Food contact: yes".
+  if ("data" in need) return `${selectionDef(need.data)?.label ?? need.data}: ${dataNeedText(need)}`;
   const defs = MEASURES[need.kind] ?? [];
   const label = defs.find((m) => m.id === need.measure)?.label ?? need.measure;
   const unit = defs.find((m) => m.id === need.measure)?.unit ?? "";

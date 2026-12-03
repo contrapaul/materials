@@ -1,6 +1,7 @@
 // Pure helpers for the bench panel's numeric readouts.
 import type { BenchKind } from "../core/types";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
+import { elasticSlope } from "../training/measures";
 import { impactEnergy, impactToughness, hardnessPressure, scaleReading, stressAt, toVickers } from "../sim/results";
 import type { Experiment, Sample } from "../sim/experiments";
 import type { SmartExperiment } from "../sim/smart";
@@ -31,23 +32,11 @@ export function strainAtBreak(samples: SampleLike[]): number | null {
   return null;
 }
 
-/**
- * Stiffness (Young's modulus) estimate, MPa per unit strain: a least-squares
- * slope through the origin over the samples below 40% of the peak stress,
- * where every material in the table is still elastic. Null until there are
- * at least two such samples with strain above zero.
+/** Elastic slope of a pulled bar, MPa per unit strain (elasticSlope in
+ *  src/training/measures.ts: below 40% of the peak, up to the knee).
  */
 export function stiffnessEstimate(samples: SampleLike[]): number | null {
-  const limit = 0.4 * peakStress(samples);
-  let sxy = 0, sxx = 0, count = 0;
-  for (const s of samples) {
-    if (s.stress > limit) break;
-    if (s.strain <= 0) continue;
-    sxy += s.strain * s.stress;
-    sxx += s.strain * s.strain;
-    count++;
-  }
-  return count >= 2 && sxx > 0 ? sxy / sxx : null;
+  return elasticSlope(samples);
 }
 
 /** 2 significant figures by default (PLAN.md 3.4); scale keeps 3 for mass and density. */

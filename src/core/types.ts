@@ -185,12 +185,22 @@ export interface ClientJob {
   failLine?: string;
 }
 
-export interface JobNeed {
+/** What a job asks of the pick: a measure from the player's own runs, or
+ *  (P8) selection data from the materials table, which needs no evidence. */
+export type JobNeed = MeasureNeed | DataNeed;
+
+export interface MeasureNeed {
   kind: BenchKind;
   measure: string;
   op: ">=" | "<=";
   value: number;
 }
+
+/** data: a field of SELECTION (src/training/selection.ts). Numbers take
+ *  ">=" or "<="; words take "is" with one accepted word or a list. */
+export type DataNeed =
+  | { data: string; op: ">=" | "<="; value: number }
+  | { data: string; op: "is"; value: string | string[] };
 
 /** A recorded line. Without audio the subtitle shows for a time set by its
  *  length. */

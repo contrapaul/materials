@@ -1,5 +1,7 @@
 import type { BenchKind, ChecklistItem, ClientJob, Facility, Station, VoiceLine } from "../core/types";
 import { MEASURES } from "./measures";
+import { MATERIALS } from "../sim/materials";
+import { dataNeedMet, dataNeedText, selectionDef, selectionValue } from "./selection";
 import type { KeyValue, Notebook, NotebookEntry } from "./notebook";
 
 // The intern checklist (PLAN.md section 2): stations pass, items get done,
@@ -214,7 +216,16 @@ export class Training {
     const reasons: string[] = [];
     if (!job.candidates.includes(pick)) reasons.push(`${pick} is not one of the client's candidates`);
     const entries = this.notebook.entries.filter((e) => evidence.includes(e.id) && e.subject === pick);
+    const row = MATERIALS.find((m) => m.name === pick);
     for (const need of job.needs) {
+      if ("data" in need) {
+        const def = selectionDef(need.data);
+        const label = (def?.label ?? need.data).toLowerCase();
+        const v = row && def ? selectionValue(row, def.id) : undefined;
+        if (v === undefined) { reasons.push(`no data on ${label} for ${pick}`); continue; }
+        if (!dataNeedMet(need, v)) reasons.push(`${label} is ${v}, not ${dataNeedText(need)}`);
+        continue;
+      }
       const label = MEASURES[need.kind].find((m) => m.id === need.measure)?.label ?? need.measure;
       const vals = entries.filter((e) => e.kind === need.kind && e.measures[need.measure] !== undefined).map((e) => e.measures[need.measure]!);
       if (!vals.length) { reasons.push(`no evidence of ${label.toLowerCase()} (${need.kind} bench) for ${pick}`); continue; }

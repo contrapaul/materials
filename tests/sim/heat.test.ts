@@ -128,7 +128,7 @@ describe("multimeter", () => {
   test("metals show a reading, the rest read OL", () => {
     for (const m of BENCH_MATERIALS) {
       const shown = meterDisplay(read(m.name).R);
-      const metal = ["mild steel", "aluminium", "copper", "cast iron"].includes(m.name);
+      const metal = m.family === "metal";
       expect(shown === null).toBe(!metal);
     }
   });

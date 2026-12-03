@@ -1,4 +1,4 @@
-import { BENCH_MATERIALS, materialByName } from "../sim/materials";
+import { BENCH_MATERIALS, FAMILIES, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
 import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice } from "./options";
@@ -79,7 +79,15 @@ export class BenchPanel {
     if (kind !== "testbed" && kind !== "layup" && kind !== "smart") {
       const matLabel = label("Material");
       const mat = selectbox();
-      for (const m of BENCH_MATERIALS) mat.add(option(m.name, String(m.id)));
+      // Grouped by family (P8): the list is long.
+      for (const fam of FAMILIES) {
+        const ms = BENCH_MATERIALS.filter((m) => m.family === fam);
+        if (!ms.length) continue;
+        const g = document.createElement("optgroup");
+        g.label = fam;
+        for (const m of ms) g.append(option(m.name, String(m.id)));
+        mat.append(g);
+      }
       mat.value = String(defaultMaterialId);
       mat.addEventListener("change", () => cb.onMaterial(Number(mat.value)));
       matLabel.append(mat);

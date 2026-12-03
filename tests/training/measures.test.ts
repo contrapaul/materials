@@ -3,7 +3,8 @@ import { CpuSolver } from "../../src/sim/cpu";
 import { impactTest, scaleTest, tensileTest, type Experiment, type Sample } from "../../src/sim/experiments";
 import { materialByName } from "../../src/sim/materials";
 import { smartTest } from "../../src/sim/smart";
-import { breakStrain, measuresOf, MEASURES, offsetYield } from "../../src/training/measures";
+import { breakStrain, compressiveStrength, measuresOf, MEASURES, offsetYield } from "../../src/training/measures";
+import { pressTest } from "../../src/sim/experiments";
 import { BENCH_KINDS } from "../../src/core/types";
 
 // P7: what a finished run measures, for the notebook, stations and jobs.
@@ -63,4 +64,21 @@ describe("measures", () => {
     const sm = smartTest({ behaviour: "shapeMemory" });
     expect(measuresOf(sm, run(sm)).recovered).toBe(100);
   });
+
+  test("early-yielding metals still read their stiffness (P8)", () => {
+    for (const [name, E] of [["stainless steel", 193], ["lead", 16]] as const) {
+      const exp = tensileTest({ materialId: id(name), width: 5, length: 24 });
+      const m = measuresOf(exp, run(exp));
+      expect(m.E, name).toBeGreaterThan(E * 0.6);
+      expect(m.E, name).toBeLessThan(E * 1.6);
+    }
+  }, 120000);
+
+  test("compressive strength is the peak up to 2%, so a crushed block still reads", () => {
+    expect(compressiveStrength([{ strain: 0.01, stress: 900 }, { strain: 0.02, stress: 0 }, { strain: 0.03, stress: 2000 }])).toBe(900);
+    for (const name of ["glass", "alumina ceramic", "brick"]) {
+      const exp = pressTest({ materialId: id(name), size: [8, 8, 8], squash: 0.03 });
+      expect(measuresOf(exp, run(exp)).compressive, name).toBeGreaterThan(materialByName(name).compressive * 0.3);
+    }
+  }, 120000);
 });

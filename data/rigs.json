@@ -13,7 +13,7 @@
     "testbed": 0.2,
     "drop": 0.15,
     "container": 0.12,
-    "layup": 0.15,
+    "layup": 0.22,
     "smart": 0.1
   },
   "hotColour": "#ff5a1f",

@@ -30,7 +30,9 @@ export const DEFAULT_FURNACE_T = 800;
 
 // P5 per-kind option lists.
 import { CONTENTS } from "../sim/container";
-import { FOUNDATIONS } from "../sim/experiments";
+import { FOUNDATIONS, LAYUPS, type Layup } from "../sim/experiments";
+import { materialByName } from "../sim/materials";
+import { SMART, type Behaviour } from "../sim/smart";
 
 export const TESTBED_FOUNDATIONS: { id: string; label: string }[] = [
   { id: "sand", label: "sand" },
@@ -52,3 +54,35 @@ export const CONTAINER_CONTENTS = CONTENTS.map((c) => ({ id: c.id, label: c.name
 export const DEFAULT_CONTAINER_CONTENTS = "acid";
 
 export { FOUNDATIONS };
+
+// P6 lay-up options: fibre select (carbon, glass, none) and lay-up select.
+export const LAYUP_FIBRES: { id: number; label: string }[] = [
+  { id: materialByName("carbon fibre").id, label: "carbon fibre" },
+  { id: materialByName("glass fibre").id, label: "glass fibre" },
+  { id: 0, label: "none (plain epoxy)" },
+];
+export const DEFAULT_LAYUP_FIBRE = LAYUP_FIBRES[0]!.id;
+
+export const LAYUP_CHOICES = Object.keys(LAYUPS) as Layup[];
+export const DEFAULT_LAYUP: Layup = "0";
+
+// P6 smart options: behaviour, then its materials and choices.
+export const SMART_BEHAVIOURS: { id: Behaviour; label: string }[] = [
+  { id: "piezo", label: "piezoelectric" },
+  { id: "shapeMemory", label: "shape memory alloy" },
+  { id: "photochromic", label: "photochromic" },
+  { id: "mrFluid", label: "MR fluid" },
+  { id: "erFluid", label: "ER fluid" },
+  { id: "thermoelectric", label: "thermoelectric" },
+];
+export const DEFAULT_SMART_BEHAVIOUR: Behaviour = "piezo";
+
+export function smartMaterials(behaviour: Behaviour): string[] {
+  return SMART[behaviour].materials;
+}
+export function smartChoices(behaviour: Behaviour) {
+  return SMART[behaviour].choices.map((c) => c.label);
+}
+export function smartDefaultChoice(behaviour: Behaviour): number {
+  return SMART[behaviour].default;
+}

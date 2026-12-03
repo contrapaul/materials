@@ -5,3 +5,5 @@ bench:     src/bench/, tests/bench/, docs/requests/bench.md
 # P7
 hud:       src/hud/, tests/hud/, docs/requests/hud.md
 notebook:  src/notebook/, tests/notebook/, docs/requests/notebook.md
+# P8
+# notebook keeps its P7 paths

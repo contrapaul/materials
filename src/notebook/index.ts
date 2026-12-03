@@ -51,6 +51,7 @@ export function createNotebookView(training: Training, onEvents: (ev: TrainingEv
   function setOpen(v: boolean) {
     open = v;
     root.hidden = !v;
+    document.body.classList.toggle("nb-open", v);
     if (v) render();
   }
 
@@ -139,12 +140,11 @@ export function createNotebookView(training: Training, onEvents: (ev: TrainingEv
       }
     });
 
-    wrap.append(select, list, clear);
+    wrap.append(select, list);
 
     const selected = rows.find((e) => e.id === selectedId) ?? null;
-    if (selected) {
-      wrap.append(renderDetailWithDelete(selected));
-    }
+    if (selected) wrap.append(renderDetailWithDelete(selected));
+    wrap.append(clear);
     body.append(wrap);
   }
 

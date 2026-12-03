@@ -1,7 +1,9 @@
 import { BENCH_MATERIALS, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
-import { SIZES, EXAGERATIONS, FURNACE_TEMPS, DEFAULT_FURNACE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS } from "./options";
+import { SIZES, EXAGERATIONS, FURNACE_TEMPS, DEFAULT_FURNACE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice } from "./options";
+import type { Behaviour } from "../sim/smart";
+import type { Layup } from "../sim/experiments";
 import type { BenchKind } from "../core/types";
 import "./bench.css";
 
@@ -19,8 +21,21 @@ export interface PanelCallbacks {
   onHeight?(m: number): void;
   onMass?(kg: number): void;
   onContents?(id: string): void;
+  onFibre?(id: number): void;
+  onLayup?(layup: Layup): void;
+  onBehaviour?(behaviour: Behaviour): void;
+  onSmartMaterial?(material: string): void;
+  onSmartChoice?(choice: number): void;
   onStart(): void;
   onReset(): void;
+}
+
+export interface PanelInitial {
+  fibreId?: number;
+  layup?: Layup;
+  behaviour?: Behaviour;
+  smartMaterial?: string;
+  smartChoice?: number;
 }
 
 export class BenchPanel {
@@ -30,21 +45,37 @@ export class BenchPanel {
   private statsEl: HTMLDListElement;
   private runButton: HTMLButtonElement;
 
+  private fibreId: number;
+  private layup: Layup;
+  private behaviour: Behaviour;
+  private smartMaterial: string;
+  private smartChoice: number;
+  private smartSection: HTMLDivElement | null = null;
+  private exagLabel: HTMLLabelElement | null = null;
+  private graphUnits: { x: string; y: string } | null = null;
+
   constructor(
     readonly kind: BenchKind,
     defaultMaterialId: number,
     defaultSize: number,
     cb: PanelCallbacks,
     private furnaceT: number = DEFAULT_FURNACE_T,
+    initial: PanelInitial = {},
   ) {
+    this.fibreId = initial.fibreId ?? DEFAULT_LAYUP_FIBRE;
+    this.layup = initial.layup ?? DEFAULT_LAYUP;
+    this.behaviour = initial.behaviour ?? DEFAULT_SMART_BEHAVIOUR;
+    this.smartMaterial = initial.smartMaterial ?? smartMaterials(this.behaviour)[0]!;
+    this.smartChoice = initial.smartChoice ?? smartDefaultChoice(this.behaviour);
     const el = document.createElement("div");
     el.className = "bench-panel";
     const title = document.createElement("h2");
     title.textContent = TITLES[kind];
     el.append(title);
 
-    // The testbed footing is always steel, so it has no material select.
-    if (kind !== "testbed") {
+    // The testbed footing is always steel, and the lay-up and smart rigs
+    // have their own selects, so they have no material select.
+    if (kind !== "testbed" && kind !== "layup" && kind !== "smart") {
       const matLabel = label("Material");
       const mat = selectbox();
       for (const m of BENCH_MATERIALS) mat.add(option(m.name, String(m.id)));
@@ -98,6 +129,9 @@ export class BenchPanel {
       el.append(cLabel);
     }
 
+    if (kind === "layup") this.buildLayupControls(el, cb);
+    if (kind === "smart") this.buildSmartControls(el, cb);
+
     const sizeLabel = label("Size");
     const size = selectbox();
     const list = SIZES[kind];
@@ -105,7 +139,7 @@ export class BenchPanel {
     size.value = String(defaultSize);
     size.addEventListener("change", () => cb.onSize(Number(size.value)));
     sizeLabel.append(size);
-    el.append(sizeLabel);
+    if (kind !== "smart") el.append(sizeLabel);
 
     if (kind === "furnace" && cb.onFurnaceT) {
       const tempLabel = label("Furnace temperature");
@@ -118,8 +152,8 @@ export class BenchPanel {
     }
 
     const stepsLabel = label("Steps per frame");
-    // Solverless rigs (the container) step once per frame.
-    const stepsHidden = kind === "container";
+    // Solverless rigs step once per frame.
+    const stepsHidden = kind === "container" || kind === "smart";
     const steps = document.createElement("input");
     steps.type = "range";
     steps.min = "1";
@@ -135,6 +169,7 @@ export class BenchPanel {
     if (!stepsHidden) el.append(stepsLabel);
 
     const exagLabel = label("Movement exaggeration");
+    this.exagLabel = exagLabel;
     const exag = selectbox();
     for (const v of EXAGERATIONS) exag.add(option(String(v), String(v)));
     exag.value = "1";
@@ -143,8 +178,12 @@ export class BenchPanel {
     // The scale has no moving parts worth exaggerating; the heat rigs have
     // no meaningful exaggeration either, except expansion (bar growth).
     // The container pours at real time, so it has no exaggeration control.
-    const exagAllowed = kind !== "scale" && kind !== "container" && (!["furnace", "hotplate", "multimeter"].includes(kind) || kind === "expansion");
-    if (exagAllowed) el.append(exagLabel);
+    // The smart rigs have moving parts only on the piezo press.
+    const heatKinds = ["furnace", "hotplate", "multimeter"];
+    const exagAllowed = kind !== "scale" && kind !== "container" && (!heatKinds.includes(kind) || kind === "expansion")
+      && (kind !== "smart" || this.behaviour === "piezo");
+    el.append(exagLabel);
+    exagLabel.style.display = exagAllowed ? "" : "none";
 
     const buttons = document.createElement("div");
     buttons.className = "buttons";
@@ -165,6 +204,68 @@ export class BenchPanel {
     el.append(this.statsEl);
 
     this.element = el;
+  }
+
+  /** Set the graph axes, overriding the kind default (smart per behaviour). */
+  setGraphUnits(units: { x: string; y: string } | null) {
+    this.graphUnits = units;
+  }
+
+  private buildLayupControls(el: HTMLElement, cb: PanelCallbacks) {
+    const fibreLabel = label("Fibre");
+    const fibre = selectbox();
+    for (const f of LAYUP_FIBRES) fibre.add(option(f.label, String(f.id)));
+    fibre.value = String(this.fibreId);
+    fibre.addEventListener("change", () => { this.fibreId = Number(fibre.value); cb.onFibre?.(this.fibreId); });
+    fibreLabel.append(fibre);
+    el.append(fibreLabel);
+    const layupLabel = label("Lay-up");
+    const layup = selectbox();
+    for (const l of LAYUP_CHOICES) layup.add(option(l, l));
+    layup.value = this.layup;
+    layup.addEventListener("change", () => { this.layup = layup.value as Layup; cb.onLayup?.(this.layup); });
+    layupLabel.append(layup);
+    el.append(layupLabel);
+  }
+
+  private buildSmartControls(el: HTMLElement, cb: PanelCallbacks) {
+    const behaviourLabel = label("Behaviour");
+    const behaviour = selectbox();
+    for (const b of SMART_BEHAVIOURS) behaviour.add(option(b.label, b.id));
+    behaviour.value = this.behaviour;
+    behaviour.addEventListener("change", () => {
+      this.behaviour = behaviour.value as Behaviour;
+      this.smartMaterial = smartMaterials(this.behaviour)[0]!;
+      this.smartChoice = smartDefaultChoice(this.behaviour);
+      cb.onBehaviour?.(this.behaviour);
+      this.renderSmartSection(cb);
+      if (this.exagLabel) this.exagLabel.style.display = this.behaviour === "piezo" ? "" : "none";
+    });
+    behaviourLabel.append(behaviour);
+    el.append(behaviourLabel);
+    this.smartSection = document.createElement("div");
+    el.append(this.smartSection);
+    this.renderSmartSection(cb);
+  }
+
+  private renderSmartSection(cb: PanelCallbacks) {
+    const el = this.smartSection;
+    if (!el) return;
+    el.replaceChildren();
+    const matLabel = label("Material");
+    const mat = selectbox();
+    for (const m of smartMaterials(this.behaviour)) mat.add(option(m, m));
+    mat.value = this.smartMaterial;
+    mat.addEventListener("change", () => { this.smartMaterial = mat.value; cb.onSmartMaterial?.(mat.value); });
+    matLabel.append(mat);
+    el.append(matLabel);
+    const choiceLabel = label("Choice");
+    const choice = selectbox();
+    smartChoices(this.behaviour).forEach((c, i) => choice.add(option(c, String(i))));
+    choice.value = String(this.smartChoice);
+    choice.addEventListener("change", () => { this.smartChoice = Number(choice.value); cb.onSmartChoice?.(this.smartChoice); });
+    choiceLabel.append(choice);
+    el.append(choiceLabel);
   }
 
   /** Toggle run/pause label. */
@@ -192,7 +293,7 @@ export class BenchPanel {
     g.moveTo(pad - 4, H - pad);
     g.lineTo(W - 8, H - pad);
     g.stroke();
-    const units = SAMPLE_UNITS[this.kind];
+    const units = this.graphUnits ?? SAMPLE_UNITS[this.kind];
     g.fillText(`${fmt(w.maxStress)} ${units.y}`, 2, 12);
     const xLabel = units.x === "strain" ? `strain ${fmt(w.maxStrain * 100)}%` : `${fmt(w.maxStrain)} ${units.x}`;
     g.fillText(xLabel, W - 96, H - 6);

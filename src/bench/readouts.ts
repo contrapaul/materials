@@ -2,6 +2,8 @@
 import type { BenchKind } from "../core/types";
 import { impactEnergy, impactToughness, hardnessPressure, scaleReading, stressAt, toVickers } from "../sim/results";
 import type { Experiment, Sample } from "../sim/experiments";
+import type { SmartExperiment } from "../sim/smart";
+import { materialById } from "../sim/materials";
 
 export interface SampleLike {
   strain: number;
@@ -66,6 +68,9 @@ export interface ReadoutInput {
   /** Drop weight in kg and drop height in m, drop only. */
   dropMass?: number;
   dropHeight?: number;
+  /** Lay-up: the fibre id (0 for plain epoxy) and lay-up id ("0", "90", "0/90"). */
+  fibreId?: number;
+  layup?: string;
 }
 
 // The per-kind stat rows. Pure: samples in, label/value strings out.
@@ -118,6 +123,8 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
   if (kind === "testbed") return testbedReadoutRows(input, exp);
   if (kind === "drop") return dropReadoutRows(input, exp);
   if (kind === "container") return containerReadoutRows(input, exp);
+  if (kind === "layup") return layupReadoutRows(input);
+  if (kind === "smart") return smartReadoutRows(input, exp);
   // scale
   const r = scaleReading(exp, samples);
   rows.push(["Mass", r ? `${fmt(r.mass * 1000, 3)} g` : "-"]);
@@ -312,5 +319,96 @@ export function containerReadoutRows(input: ReadoutInput, exp: Experiment): [str
   rows.push(["Flow", c.flow > 0 ? `${fmt(c.flow * 1e6)} ml/s` : "-"]);
   const status = left <= 0 ? "empty" : c.flow > 0 ? "leaking" : "holding";
   rows.push(["Status", status]);
+  return rows;
+}
+
+// P6 lay-up readouts (pure: samples and state in, label/value strings out).
+
+/** Stiffness (MPa per unit strain) over the samples from 0 to 0.4% strain,
+ *  least-squares slope through the origin. Null until at least two usable
+ *  samples. */
+export function stiffnessToStrain(samples: SampleLike[], strainLimit = 0.004): number | null {
+  let sxy = 0, sxx = 0, count = 0;
+  for (const s of samples) {
+    if (s.strain > strainLimit) break;
+    if (s.strain <= 0) continue;
+    sxy += s.strain * s.stress;
+    sxx += s.strain * s.strain;
+    count++;
+  }
+  return count >= 2 && sxx > 0 ? sxy / sxx : null;
+}
+
+/** Status of a lay-up test: pulling, then broke once the load has fallen
+ *  below half the peak, done at the end. */
+export function layupStatus(samples: SampleLike[], done: boolean): string {
+  if (done) return "done";
+  const peak = peakStress(samples);
+  if (peak > 0) {
+    const last = samples[samples.length - 1];
+    if (last && last.stress < 0.5 * peak) return "broke";
+  }
+  return "pulling";
+}
+
+export function layupReadoutRows(input: ReadoutInput): [string, string][] {
+  const samples = input.samples;
+  const last = samples[samples.length - 1];
+  const rows: [string, string][] = [["Solver", input.solver]];
+  const fibre = input.fibreId ?? 0;
+  const fibreName = fibre ? materialById(fibre).name : "none (plain epoxy)";
+  rows.push(["Fibre", fibreName]);
+  rows.push(["Lay-up", input.layup ?? "-"]);
+  rows.push(["Stress now", last ? `${fmt(last.stress)} MPa` : "-"]);
+  rows.push(["Peak stress", `${fmt(peakStress(samples))} MPa`]);
+  const st = stiffnessToStrain(samples);
+  rows.push(["Stiffness (E)", st === null ? "-" : `${fmt(st / 1000)} GPa`]);
+  rows.push(["Status", layupStatus(samples, input.done)]);
+  return rows;
+}
+
+// P6 smart readouts (pure: smart state in, label/value strings out).
+
+export function smartReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const s = (exp as SmartExperiment).smart;
+  const rows: [string, string][] = [["Solver", input.solver]];
+  switch (s.behaviour) {
+    case "piezo":
+      rows.push(["Squeeze", `${fmt(s.force ?? 0)} N`]);
+      rows.push(["Stress", `${fmt(s.stress ?? 0)} kPa`]);
+      rows.push(["Voltage", `${fmt(s.voltage ?? 0)} V`]);
+      rows.push(["Peak voltage", `${fmt(s.peak ?? 0)} V`]);
+      break;
+    case "shapeMemory":
+      rows.push(["Water temperature", `${fmt(s.bath ?? 0)} C`]);
+      rows.push(["Wire temperature", `${fmt(s.temperature ?? 0)} C`]);
+      rows.push(["Bend", `${fmt(s.angle ?? 0)} degrees`]);
+      rows.push(["Recovered", `${fmt((s.recovered ?? 0) * 100)}%`]);
+      break;
+    case "photochromic":
+      rows.push(["Lamp", s.lamp ? "on" : "off"]);
+      rows.push(["Light through", `${fmt(s.light ?? 0)}%`]);
+      rows.push(["Time", `${fmt(s.time)} s`]);
+      break;
+    case "mrFluid":
+    case "erFluid":
+      rows.push(["Field", s.choice]);
+      rows.push(["Depth", `${fmt(s.depth ?? 0)} mm`]);
+      rows.push(["Force", `${fmt(s.force ?? 0)} N`]);
+      rows.push(["Yield stress", `${fmt(s.stress ?? 0)} kPa`]);
+      break;
+    case "thermoelectric":
+      rows.push(["Plate", `${fmt(s.bath ?? 0)} C`]);
+      rows.push(["Hot side", `${fmt(s.temperature ?? 0)} C`]);
+      rows.push(["Temperature difference", `${fmt(s.deltaT ?? 0)} K`]);
+      rows.push(["Voltage", `${fmt(s.voltage ?? 0)} V`]);
+      {
+        const dt = s.deltaT ?? 0;
+        const v = s.voltage ?? 0;
+        rows.push(["Volts per kelvin", dt > 1 ? `${fmt(v / dt)} V/K` : "-"]);
+      }
+      break;
+  }
+  rows.push(["Status", s.status || "starting"]);
   return rows;
 }

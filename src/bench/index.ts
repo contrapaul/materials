@@ -3,13 +3,14 @@ import type { BenchDef, BenchSession } from "../core/types";
 import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
 import { smartTest } from "../sim/smart";
-import { materialByName } from "../sim/materials";
 import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu";
 import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { ENTER_SECONDS, interpolatePose, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { SIZES, DEFAULT_FURNACE_T, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS } from "./options";
+import { SIZES, DEFAULT_FURNACE_T, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice } from "./options";
+import type { Layup } from "../sim/experiments";
+import type { Behaviour } from "../sim/smart";
 import type { StepParams } from "../sim/params";
 
 // The bench keeper: tracks the active bench, moves the camera smoothly to its
@@ -40,6 +41,13 @@ export interface ActiveBench extends BenchSession {
   dropHeight: number;
   dropMass: number;
   contents: string;
+  /** Layup rig: fibre id (0 for plain epoxy) and lay-up id ("0", "90", "0/90"). */
+  fibreId: number;
+  layup: Layup;
+  /** Smart rig: behaviour, its material and the choice index. */
+  behaviour: Behaviour;
+  smartMaterial: string;
+  smartChoice: number;
   /** A GPU batch is in flight; no new one starts until it is read back. */
   gpuBusy?: boolean;
 }
@@ -90,6 +98,16 @@ export class Benches {
       0,
       {
         onMaterial: (id) => { this.active && (this.active.materialId = id); this.rebuild(); },
+        onFibre: (id) => { this.active && (this.active.fibreId = id); this.rebuild(); },
+        onLayup: (layup) => { this.active && (this.active.layup = layup); this.rebuild(); },
+        onBehaviour: (behaviour) => {
+          this.active && (this.active.behaviour = behaviour);
+          this.active && (this.active.smartMaterial = smartMaterials(behaviour)[0]!);
+          this.active && (this.active.smartChoice = smartDefaultChoice(behaviour));
+          this.rebuild();
+        },
+        onSmartMaterial: (material) => { this.active && (this.active.smartMaterial = material); this.rebuild(); },
+        onSmartChoice: (choice) => { this.active && (this.active.smartChoice = choice); this.rebuild(); },
         onSize: (i) => { this.active && (this.active.sizeIndex = i); this.rebuild(); },
         onSteps: (n) => { this.active && (this.active.stepsPerFrame = n); },
         onFurnaceT: (v) => { this.active && (this.active.furnaceT = v); this.rebuild(); },
@@ -103,6 +121,13 @@ export class Benches {
         onReset: () => this.rebuild(),
       },
       DEFAULT_FURNACE_T,
+      {
+        fibreId: DEFAULT_LAYUP_FIBRE,
+        layup: DEFAULT_LAYUP,
+        behaviour: DEFAULT_SMART_BEHAVIOUR,
+        smartMaterial: smartMaterials(DEFAULT_SMART_BEHAVIOUR)[0]!,
+        smartChoice: smartDefaultChoice(DEFAULT_SMART_BEHAVIOUR),
+      },
     );
     this.active = {
       def,
@@ -120,6 +145,11 @@ export class Benches {
       toPose: to,
       materialId: defaultMaterialId(def.kind),
       sizeIndex: 0,
+      fibreId: DEFAULT_LAYUP_FIBRE,
+      layup: DEFAULT_LAYUP,
+      behaviour: DEFAULT_SMART_BEHAVIOUR,
+      smartMaterial: smartMaterials(DEFAULT_SMART_BEHAVIOUR)[0]!,
+      smartChoice: smartDefaultChoice(DEFAULT_SMART_BEHAVIOUR),
       furnaceT: DEFAULT_FURNACE_T,
       foundation: DEFAULT_TESTBED_FOUNDATION,
       pressure: DEFAULT_TESTBED_PRESSURE,
@@ -225,6 +255,7 @@ export class Benches {
   }
 
   private refreshPanel(a: ActiveBench) {
+    a.panel.setGraphUnits(a.exp.units ?? null);
     a.panel.drawGraph(a.samples);
     const rows = readoutRows({
       kind: a.def.kind,
@@ -237,6 +268,8 @@ export class Benches {
       foundation: a.foundation,
       dropMass: a.dropMass,
       dropHeight: a.dropHeight,
+      fibreId: a.fibreId,
+      layup: a.layup,
     }, a.exp);
     a.panel.setStats(rows);
   }
@@ -293,8 +326,8 @@ export class Benches {
     if (def.kind === "drop") return dropTest({ materialId, size: [...SIZES.drop[0][1]] as [number, number, number], height: opts?.dropHeight ?? DEFAULT_DROP_HEIGHT, mass: opts?.dropMass ?? DEFAULT_DROP_MASS });
     if (def.kind === "container") return containerTest({ materialId, contents: opts?.contents ?? DEFAULT_CONTAINER_CONTENTS, size: [...SIZES.container[0][1]] as [number, number, number] });
     // P6 stubs (lead): the bench role adds the options and readouts.
-    if (def.kind === "layup") return layupTest({ fibreId: materialByName("carbon fibre").id, layup: "0" });
-    if (def.kind === "smart") return smartTest({ behaviour: "piezo" });
+    if (def.kind === "layup") return layupTest({ fibreId: opts?.fibreId ?? DEFAULT_LAYUP_FIBRE, layup: opts?.layup ?? DEFAULT_LAYUP });
+    if (def.kind === "smart") return smartTest({ behaviour: opts?.behaviour ?? DEFAULT_SMART_BEHAVIOUR, material: opts?.smartMaterial, choice: opts?.smartChoice });
     const pick = (SIZES.press[sizeIndex] ?? SIZES.press[0]);
     return pressTest({ materialId, size: [pick[1][0], pick[1][0], pick[1][0]] });
   }

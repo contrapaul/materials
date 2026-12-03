@@ -16,6 +16,7 @@
     "layup": 0.22,
     "smart": 0.1
   },
+  "smartMinVoxels": 16,
   "hotColour": "#ff5a1f",
   "brokenScale": 0.35,
   "heatStops": [
@@ -59,14 +60,14 @@
       "platenD": 12
     },
     "beaker": {
-      "width": 34,
+      "width": 44,
       "depth": 5,
       "height": 11,
       "wall": 0.7,
       "waterLevel": 0.7
     },
     "heater": {
-      "width": 30,
+      "width": 40,
       "depth": 4.4,
       "height": 0.9
     },

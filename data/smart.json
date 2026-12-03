@@ -29,7 +29,7 @@
     "materials": ["photochromic glass", "glass"],
     "darkenTime": 20, "fadeTime": 120,
     "clear": 90, "dark": 15,
-    "size": [16, 16, 2], "h": 0.001,
+    "size": [10, 10, 1], "h": 0.001,
     "lampTime": 90, "duration": 360,
     "frameTime": 0.5,
     "choices": [{ "label": "UV lamp", "uv": 1 }, { "label": "sunlight", "uv": 0.5 }, { "label": "desk lamp", "uv": 0 }],

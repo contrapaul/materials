@@ -167,7 +167,8 @@ function buildFluid(
   piece(group, pieces, box(cp.width, wallH, cp.wall, wallMat), cx, wallY, cz + cp.depth / 2 + cp.wall / 2);
   const fluidColour = (SMART.fluids as any[]).find((f: any) => f.name === sm.material)?.colour ?? "#3a3a40";
   const fluidMat = new THREE.MeshStandardMaterial({ color: fluidColour, roughness: 0.45 });
-  piece(group, pieces, box(cp.width, cp.height, cp.depth, fluidMat), cx, -cp.height / 2, cz);
+  // A hair inside the walls, so the faces do not flicker against them.
+  piece(group, pieces, box(cp.width - 0.1, cp.height, cp.depth - 0.1, fluidMat), cx, -cp.height / 2, cz);
   const fieldOn = choiceObj != null && choiceObj.yieldStress > 0;
   if (fieldOn && isSmartMaterial) {
     const sd = s.spikes;
@@ -186,7 +187,9 @@ function buildFluid(
         new THREE.MeshStandardMaterial({ color: "#b5643a", roughness: 0.5, metalness: 0.5 }),
       );
       torus.rotation.x = Math.PI / 2;
-      torus.scale.set(1.35, 1, 0.42);
+      // Wrap the cup: the ring is cup-wide in x and squashed to the cup's depth.
+      const rx = cp.width / 2 + cp.wall + s.coil.tube;
+      torus.scale.set(rx / s.coil.radius, (cp.depth / 2 + cp.wall + s.coil.tube) / s.coil.radius, 1);
       torus.position.set(cx, -cp.height / 2 + (i - (s.coil.turns - 1) / 2) * 2.4, cz);
       group.add(torus); pieces.push(torus as unknown as THREE.Mesh);
     }

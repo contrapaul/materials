@@ -25,7 +25,8 @@ describe("P6 rig views", () => {
   it("builds the smart view at the display height", () => {
     const exp = smartTest({ behaviour: "piezo", choice: 1 });
     const view = createRigView(exp);
-    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.smart / 10, 5);
+    // The 10-voxel disc is under smartMinVoxels, so it keeps the minimum scale.
+    expect(view.group.scale.x).toBeCloseTo(rigs.displayHeight.smart / Math.max(10, rigs.smartMinVoxels), 5);
     view.update(1);
     view.dispose();
   });

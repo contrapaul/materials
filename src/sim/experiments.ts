@@ -227,7 +227,10 @@ export function layupGrid(o: LayupOptions & { grip: number }): VoxelGrid {
 export function layupTest(o: LayupOptions): Experiment {
   const grip = 3, h = o.h ?? 0.001;
   const grid = layupGrid({ ...o, grip });
-  return pullTest("layup", grid, o.length ?? 24, grid.nx * grid.nz * h * h, { grip, h, strainRate: o.strainRate, maxStrain: o.maxStrain ?? 0.05 });
+  const exp = pullTest("layup", grid, o.length ?? 24, grid.nx * grid.nz * h * h, { grip, h, strainRate: o.strainRate, maxStrain: o.maxStrain ?? 0.05 });
+  // The coupon snaps: read often enough that the peak is not missed.
+  exp.maxBatch = 25;
+  return exp;
 }
 
 export interface PressOptions {

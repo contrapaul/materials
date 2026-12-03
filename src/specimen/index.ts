@@ -41,7 +41,9 @@ export function createRigView(exp: Experiment): RigView {
   const displayHeight = rigs.displayHeight[exp.kind];
   // The scale keeps one size per voxel (its largest cube is 8 voxels), so a
   // bigger block looks bigger on the pan.
-  const scale = displayHeight / (exp.kind === "scale" ? 8 : maxDim);
+  // Smart rigs keep one size per voxel down to smartMinVoxels, so a small
+  // specimen (the thermoelectric module) is not blown up to fill the view.
+  const scale = displayHeight / (exp.kind === "scale" ? 8 : exp.kind === "smart" ? Math.max(maxDim, rigs.smartMinVoxels) : maxDim);
 
   const group = new THREE.Group();
   group.scale.setScalar(scale);
@@ -142,6 +144,12 @@ export function createRigView(exp: Experiment): RigView {
   else if (multimeterRig) mesh.position.y = 0.86;
 
   if (smartRig) {
+    // Anything a smart rig draws below the specimen's base (the fluid cup,
+    // the hot plate, the press base) would sink into the bench: lift the
+    // rig and the specimen together so the lowest part sits on the top.
+    const below = Math.max(0, -new THREE.Box3().setFromObject(smartRig.group).min.y);
+    smartRig.group.position.y = below;
+    mesh.position.y = below;
     group.add(smartRig.group);
   } else {
     const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig ? scaleRig.group : furnaceRig ? furnaceRig.group : expansionRig ? expansionRig.group : hotplateRig ? hotplateRig.group : multimeterRig ? multimeterRig.group : testbedRig ? testbedRig.group : dropRig ? dropRig.group : containerRig ? containerRig.group : scaleRig!.group;

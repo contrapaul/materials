@@ -53,7 +53,8 @@ describe("layupStatus", () => {
     expect(layupStatus(rising, false)).toBe("pulling");
     const broken = [...rising, { strain: 0.002, stress: 120 }, { strain: 0.003, stress: 50 }];
     expect(layupStatus(broken, false)).toBe("broke");
-    expect(layupStatus(broken, true)).toBe("done");
+    expect(layupStatus(broken, true)).toBe("broke");
+    expect(layupStatus(rising, true)).toBe("done");
   });
 });
 

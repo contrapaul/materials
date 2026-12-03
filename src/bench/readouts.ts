@@ -340,15 +340,14 @@ export function stiffnessToStrain(samples: SampleLike[], strainLimit = 0.004): n
 }
 
 /** Status of a lay-up test: pulling, then broke once the load has fallen
- *  below half the peak, done at the end. */
+ *  below half the peak (and still broke at the end), else done at the end. */
 export function layupStatus(samples: SampleLike[], done: boolean): string {
-  if (done) return "done";
   const peak = peakStress(samples);
   if (peak > 0) {
     const last = samples[samples.length - 1];
     if (last && last.stress < 0.5 * peak) return "broke";
   }
-  return "pulling";
+  return done ? "done" : "pulling";
 }
 
 export function layupReadoutRows(input: ReadoutInput): [string, string][] {

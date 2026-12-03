@@ -13,7 +13,7 @@
     "testbed": 0.2,
     "drop": 0.15,
     "container": 0.12,
-    "layup": 0.15,
+    "layup": 0.22,
     "smart": 0.1
   },
   "hotColour": "#ff5a1f",
@@ -38,5 +38,89 @@
   ],
   "thermalColdColour": "#1630a8",
   "thermalHotColour": "#ff2a1a",
-  "puddleSpread": 1.5
+  "puddleSpread": 1.5,
+  "smart": {
+    "_note": "Smart rigs (P6), in lattice units. Colors for tints here too.",
+    "meter": {
+      "w": 3.5,
+      "h": 2.6,
+      "d": 1.6,
+      "side": 3.5
+    },
+    "lead": {
+      "radius": 0.3
+    },
+    "piezo": {
+      "baseW": 14,
+      "baseH": 0.8,
+      "baseD": 14,
+      "platenW": 12,
+      "platenH": 0.9,
+      "platenD": 12
+    },
+    "beaker": {
+      "width": 34,
+      "depth": 5,
+      "height": 11,
+      "wall": 0.7,
+      "waterLevel": 0.7
+    },
+    "heater": {
+      "width": 30,
+      "depth": 4.4,
+      "height": 0.9
+    },
+    "waterColdColour": "#2f6fd0",
+    "waterWarmColour": "#e8762f",
+    "lamp": {
+      "headW": 4,
+      "headH": 1.6,
+      "headD": 4,
+      "offset": 6
+    },
+    "lampVioletColour": "#8a4fd0",
+    "lampWhiteColour": "#f2f2ee",
+    "lensDarkColour": "#2b2b2b",
+    "cup": {
+      "width": 20,
+      "depth": 5,
+      "height": 12,
+      "wall": 0.5
+    },
+    "spikes": {
+      "max": 12,
+      "hMin": 1.0,
+      "hMax": 2.2,
+      "w": 0.55
+    },
+    "coil": {
+      "turns": 3,
+      "radius": 1.6,
+      "tube": 0.45
+    },
+    "plates": {
+      "w": 0.5,
+      "h": 8,
+      "d": 4
+    },
+    "thermo": {
+      "plate": {
+        "w": 12,
+        "d": 12,
+        "h": 0.9
+      },
+      "ceramic": {
+        "w": 11,
+        "d": 11,
+        "h": 0.5
+      },
+      "fins": {
+        "count": 5,
+        "w": 0.6,
+        "h": 2.2,
+        "d": 10
+      },
+      "gap": 0.5
+    }
+  }
 }

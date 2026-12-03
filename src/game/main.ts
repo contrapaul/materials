@@ -51,7 +51,7 @@ const store = (() => { try { return localStorage; } catch { return null; } })();
 const notebook = new Notebook(store);
 const training = new Training(room, notebook, store, params.get("unlock") === "1");
 const hud = createHud(training);
-const notebookView = createNotebookView(training);
+const notebookView = createNotebookView(training, (ev) => handle(ev));
 function handle(ev: TrainingEvent[]) {
   for (const e of ev) if (e.type === "doorOpen") facility.openDoor(e.id);
   hud.events(ev);
@@ -63,7 +63,7 @@ const loop = startLoop({
     input.poll();
     facility.update(dt);
     ui.update(benches.active !== null);
-    if (benches.active || ui.paused) return;
+    if (benches.active || ui.paused || notebookView.open) return;
     const look = input.takeLook(dt);
     player.yaw -= look.yaw;
     player.pitch = THREE.MathUtils.clamp(player.pitch + look.pitch, -1.5, 1.5);
@@ -73,7 +73,7 @@ const loop = startLoop({
     const near = benches.active ? null : benches.nearest(player.eye(1, feet));
     const locked = near ? training.benchLocked(near.id) : [];
     if (input.wasPressed("notebook")) { notebookView.toggle(); if (notebookView.open) document.exitPointerLock(); }
-    if (input.wasPressed("use")) {
+    if (input.wasPressed("use") && !notebookView.open) {
       if (benches.active) { benches.exit(); hud.bench(null); }
       else if (near && !locked.length) {
         benches.enter(near, camera);
@@ -82,7 +82,7 @@ const loop = startLoop({
         handle(training.enterBench(near.id));
       }
     }
-    if (!benches.active) player.update(dt, input);
+    if (!benches.active && !notebookView.open) player.update(dt, input);
     world.step();
     input.endStep();
     prompt.hidden = !near;

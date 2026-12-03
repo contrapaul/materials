@@ -35,7 +35,9 @@ function benchKindOf(id: string): string {
   return currentRoom?.benches.find((b) => b.id === id)?.kind ?? "Bench";
 }
 
-export function createHud(training: Training): Hud {
+/** onEvents: hand what a station card's answer or ranking returns back to
+ *  the game, which opens doors and passes them on to events(). */
+export function createHud(training: Training, onEvents?: (ev: TrainingEvent[]) => void): Hud {
   currentRoom = training.room;
   const root = document.createElement("div");
   root.className = "hud-ui";
@@ -136,7 +138,7 @@ export function createHud(training: Training): Hud {
       if (!input.value || Number.isNaN(v)) { reasons.textContent = "Enter a number"; return; }
       const outcome = training.answer(station.id, v);
       if (outcome.pass) {
-        events(outcome.events);
+        (onEvents ?? events)(outcome.events);
         renderCard();
       } else {
         reasons.textContent = outcome.reasons.join("; ");
@@ -188,7 +190,7 @@ export function createHud(training: Training): Hud {
     check.addEventListener("click", () => {
       const outcome = training.rank(station.id, [...order]);
       if (outcome.pass) {
-        events(outcome.events);
+        (onEvents ?? events)(outcome.events);
         renderCard();
       } else {
         reasons.textContent = outcome.reasons.join("; ");

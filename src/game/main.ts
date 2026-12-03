@@ -50,7 +50,7 @@ const ui = createUi(input, canvas);
 const store = (() => { try { return localStorage; } catch { return null; } })();
 const notebook = new Notebook(store);
 const training = new Training(room, notebook, store, params.get("unlock") === "1");
-const hud = createHud(training);
+const hud = createHud(training, (ev) => handle(ev));
 const notebookView = createNotebookView(training, (ev) => handle(ev));
 function handle(ev: TrainingEvent[]) {
   for (const e of ev) if (e.type === "doorOpen") facility.openDoor(e.id);

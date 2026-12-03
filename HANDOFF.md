@@ -2,6 +2,46 @@
 
 Newest entry first.
 
+## 2026-12-03: P6 smart materials and composites
+
+**Asked:** start P6.
+
+**Lead (7fbafaf, a099c0a):**
+- **Materials:** epoxy, carbon fibre, glass fibre, nitinol, PZT, photochromic glass and bismuth telluride. They carry an `only` field, so the general benches and their calibration use `BENCH_MATERIALS` and are unchanged.
+- **Lay-up bench:** an epoxy coupon with every other line of voxels in each ply made of fibre, at 0, 90 or 0/90, pulled in the tensile machine.
+- **Smart bench:** six solverless rigs in `src/sim/smart.ts` with numbers in `data/smart.json`: piezo, shape memory, photochromic, MR fluid, ER fluid and thermoelectric. Each has its smart material and an ordinary one that shows no effect, plus one extra select. `Experiment.units` lets the graph axes change per behaviour.
+- **Room:** layup-1 on the north wall, smart-1 on an island behind the start.
+- Plan in `docs/plan/P6.md`.
+
+**Swarm:** specimen (Spark, 27 min) did the lay-up view and the six smart rig views. Bench (V100, 14 min) did the selects and readouts. Both merged with no requests. Neither could see screenshots, so I checked every rig myself.
+
+**Results (CPU tests; WebGPU checked in the game for the lay-up):**
+- Carbon fibre at 0 peaks at 1160 MPa (WebGPU 1100 to 1130), 0/90 at 390 (370), 90 at 48 (48). Glass at 0 peaks at 700 (701). Plain epoxy reaches 75.
+- Stiffness at 0: carbon 83 GPa (WebGPU 84), glass 28.
+- Piezo: 100 N gives 50 V, in proportion to the force; glass gives none.
+- Shape memory: nitinol goes straight in 90 C water, half way at 60, not at 40; steel stays bent.
+- Photochromic: the UV lamp takes the lens to 26% light through and it fades back to 83%; sunlight darkens it less; a desk lamp and plain glass do nothing.
+- MR fluid at 0.5 T: 20 N on the blade, thousands of times more than with no field. ER fluid at 3 kV/mm: about 15 times weaker.
+- Thermoelectric: 0.051 V per K, 4 V at 80 K; copper gives none.
+- 288 tests green.
+
+**Decided on the way:**
+- No +45/-45 lay-up. In this lattice the diagonal fibres scissor and leave the epoxy pulled in tension, so it came out no stronger than 90. A real one is 2 to 3 times stronger, because the epoxy carries it in shear.
+- Epoxy is slightly ductile (4% elongation, as real epoxy). As brittle, its cracks ran into the glass fibres and halved glass's strength.
+- The smart rigs are rules, like the P5 container, not lattice physics.
+
+**Fixed after looking in the browser:**
+- The fluid cup, hot plate and press base were drawn sunk into the bench.
+- The MR coil was hidden inside the fluid.
+- The thermoelectric module and the lens filled the view.
+- A snapped coupon read "done" instead of "broke", and WebGPU missed the 90 degree peak between readings.
+
+**Not verified or open:**
+- Stiffness along the fibres reads about a third below the rule of mixtures. The bonds between fibre and epoxy take the epoxy's stiffness.
+- The pane was hidden while I checked, so the game ran at about 2 frames a second. I fast-forwarded the smart rigs from script and did not judge their real-time pace.
+- The piezo voltage does not leak while the squeeze is held. The reverse effects (piezo moving under a voltage, a thermoelectric module cooling) are not shown. The nitinol wire is one-way.
+- Panel explanations are still [Paul].
+
 ## 2026-12-03: P5 scale models and chemistry
 
 **Asked:** start P4, then go on to P5 (this entry is the P5 half).

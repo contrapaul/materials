@@ -301,6 +301,7 @@ wording [Paul].
 | P5 Scale models and chemistry (done 2026-12-03, see docs/plan/P5.md) | Scale-model test bed, foundations, granular soil, drop tower; containers, corrosion, pouring | a model block sinks in sand, cracks concrete, holds on bedrock; acid eats a steel can and the contents pour out |
 | P6 Smart and composites (done 2026-12-03, see docs/plan/P6.md) | Smart bench, lay-up bench | one rig per smart behaviour |
 | P7 Training and jobs (done 2026-12-03, see docs/plan/P7.md) | Intern checklist, locked doors, stations, notebook, client jobs, Paul's voice lines | full basic training playable |
+| P8 More materials and data panel (done 2026-12-03, see docs/plan/P8.md) | 16 more materials from section 4's list; selection data (cost, embodied carbon, recyclable, biodegradable, food contact, toxicity) in a data panel; client jobs can ask for it | every new material passes the all-material calibration tests; a job passes or fails on data |
 
 Each phase can be split into task cards for an Inkling swarm (see
 `~/Documents/INKLING.md`): the lead keeps the solver core, the contracts and
@@ -354,6 +355,7 @@ owned folders. P0 is lead work only.
 | 2026-12-02 | Big tests are scale models. No real liquids: contents are rules, pouring is voxel cubes or granules (DART barrel stream). Composites workshop possibly later. |
 | 2026-12-02 | Notebook saved for the player only. Audience DP, approachable for grades 9 and 10. No student builds in v1. |
 | 2026-12-02 | Paul writes and voices the facility. Intern checklist with locked doors: material properties, then chemical, then mechanical. |
+| 2026-12-03 | P8 chosen by Paul: more materials and a data panel. The panel shows only what the lab does not simulate, never measured properties. Water, gravel and CFRP/GFRP rows left out (no liquids; sand covers gravel; the lay-up bench builds composites). |
 | 2026-12-03 | P7: checklist order comes from bench locks (benches list the items they need) as well as doors, so the room did not need re-laying into wings. Stations check the player's own notebook runs, not table values. ?unlock=1 opens everything for testing. |
 | 2026-12-03 | Hardness bench gets a scratch test: a rule (w = sqrt(8F/(pi H)) from the indenter's HV), not solver contact. Cut and loose voxels become capped sand-like dust. |
 | 2026-12-02 | P0 spike done: spring lattice with plastic and breaking bonds, WebGPU and CPU, calibrated (section 13). |

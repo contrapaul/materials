@@ -2,6 +2,22 @@
 
 Newest entry first.
 
+## 2026-12-03: P8 more materials and a data panel
+
+**Asked:** start P8. PLAN.md had no P8; Paul chose more materials plus a data panel.
+
+**Lead (158d5fd):**
+- 16 materials (ids 21 to 36): stainless steel, tool steel, brass, titanium, lead, borosilicate glass, alumina ceramic, brick, pine, MDF, plywood, PP, HDPE, nylon, polycarbonate, polystyrene foam. 29 bench materials, grouped by family in the material select. Hardness measured by the indenter. All pass the all-material calibration tests.
+- Selection data on every row: family, cost ($/kg), embodied CO2 (kg/kg), recyclable, biodegradable, food contact, toxicity. Rough typical values, said so in the table note. `src/training/selection.ts`.
+- Job needs can be selection data (`DataNeed`), read from the table with no evidence. Second example job "lunchbox" ([Paul] text): food contact yes, recyclable yes, impact at least 10 J.
+- Fixed two P7 measure bugs: stiffness read far low for metals that yield early (stainless 38 GPa, lead 0.6), now fitted up to the knee; compressive strength read 0 for brittle blocks (it took the stress after crushing), now the peak up to 2%. The bench's stiffness readout uses the same fit.
+
+**Swarm:** notebook. Spark refused connections, so it ran on the V100 (4 min): a Data tab (sortable, family filter, sticky name column on a phone) and tick/cross marks for data needs on the job board.
+
+**Checked in the browser:** Data tab at 375 px with no sideways page scroll, sorted by cost and by food contact, filtered to plastic; lunchbox marks for PP (all met) and acrylic (food contact and recyclable not met); stainless steel on the tensile bench reads 240 GPa on WebGPU (the lattice reads mild steel 20% high too). 398 tests green.
+
+**Open, for Paul:** hardened tool steel absorbs the most impact energy (649 J), though real tool steel is brittle; asked whether to change its row. Check the selection numbers you know better. Lattice limits as before: strengths read about 25% high for steels and brass; alumina reads 970 HV (handbook about 1500), tool steel 1160 (about 750).
+
 ## 2026-12-03: P7 training and jobs
 
 **Asked:** start P7. Done when the full basic training is playable.

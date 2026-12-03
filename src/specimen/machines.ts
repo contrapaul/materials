@@ -119,6 +119,8 @@ export function createHardnessMachine(opts: {
   group: THREE.Group;
   indenter: THREE.Mesh;
   indenterH: number;
+  /** Top of the clamp plate, where dust lands beside the block. */
+  plateTop: number;
   dispose(): void;
 } {
   const { size, height } = opts;
@@ -141,7 +143,7 @@ export function createHardnessMachine(opts: {
   group.add(indenter);
   pieces.push(indenter as THREE.Mesh);
   return {
-    group, indenter, indenterH,
+    group, indenter, indenterH, plateTop: 0.24,
     dispose() { pieces.forEach((p) => p.geometry.dispose()); },
   };
 }

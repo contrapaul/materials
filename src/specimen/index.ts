@@ -19,6 +19,8 @@ import { createSmartRig, type SmartRig } from "./smart";
 import type { SmartExperiment } from "../sim/smart";
 import type { ContainerExperiment } from "../sim/experiments";
 import tuning from "../../data/tuning.json";
+import { Dust } from "./dust";
+import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -210,7 +212,33 @@ export function createRigView(exp: Experiment): RigView {
     startingMass += container.lost;
   }
 
+  // Hardness bench: voxels the scratch stylus cuts or the indenter knocks
+  // loose (no bonds left) turn to dust grains that fall and heap up.
+  const scratch = "scratch" in exp ? (exp as ScratchExperiment).scratch : null;
+  const dust = hardness ? new Dust(rigs.dust) : null;
+  const dusted = new Uint8Array(dust ? L.n : 0);
+  const colTop = new Float32Array(dust ? maxX * maxZ : 0);
+  let dustMesh: THREE.InstancedMesh | null = null;
+  let dustMat: THREE.MeshStandardMaterial | null = null;
+  let dustLast = performance.now();
+  if (dust) {
+    dustMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+    const g = rigs.dust.size;
+    dustMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(g, g, g), dustMat, rigs.dust.max);
+    dustMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    dustMesh.frustumCulled = false;
+    dustMesh.count = 0;
+    group.add(dustMesh);
+  }
+  const plateTop = hardness?.plateTop ?? 0;
+  const ground = (x: number, z: number) => {
+    const cx = Math.round(x), cz = Math.round(z);
+    if (cx < 0 || cz < 0 || cx >= maxX || cz >= maxZ) return plateTop;
+    return colTop[cx + maxX * cz]!;
+  };
+
   function update(exaggeration: number) {
+    if (dust) colTop.fill(plateTop);
     // Heat rigs: hottest node drives the glow / thermal range.
     let maxTemp = -Infinity;
     if (isHeat || (isSmart && sm?.behaviour === "thermoelectric")) {
@@ -251,7 +279,24 @@ export function createRigView(exp: Experiment): RigView {
       const mat2 = materialById(L.nodeU[i * 4]!);
       const _melted = isHeat && puddleCentre && mat2.melt !== null && L.state[b + 9]! >= mat2.melt;
       _p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-      const gone = container !== null && L.state[b + 10] === 1;
+      let gone = container !== null && L.state[b + 10] === 1;
+      if (dust) {
+        // Cut away, or knocked fully loose (a held node stays: it is the rig).
+        // Damage is 1 when every bond has broken; both solvers write it,
+        // while the bond list is only current on the CPU.
+        const crumbled = L.state[b + 10] === 1 || (L.state[b + 3]! >= 0.999 && L.nodeU[i * 4 + 2]! > 0 && L.nodeU[i * 4 + 1] === 0);
+        if (crumbled && !dusted[i]) {
+          dusted[i] = 1;
+          const base = hexToRgb(materialById(L.nodeU[i * 4]!).color);
+          const k = 1 - rigs.dust.darken;
+          dust.spawn(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!, [base[0] * k, base[1] * k, base[2] * k]);
+        }
+        gone = crumbled;
+        if (!crumbled) {
+          const c = L.cell[i * 3]! + maxX * L.cell[i * 3 + 2]!;
+          colTop[c] = Math.max(colTop[c]!, pos[i * 3 + 1]! + 0.5);
+        }
+      }
       if (gone) _s.set(0, 0, 0);
       else if (_melted) _s.set(sx, 0.4, sz); else _s.set(sx, sy, sz);
       _m.compose(_p, _q, _s);
@@ -290,6 +335,21 @@ export function createRigView(exp: Experiment): RigView {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 
+    if (dust && dustMesh) {
+      const now = performance.now();
+      dust.step(Math.min(0.05, (now - dustLast) / 1000), ground);
+      dustLast = now;
+      _q.identity();
+      dust.grains.forEach((g, n) => {
+        _m.compose(_p.set(g.x, g.y, g.z), _q, _s.set(1, 1, 1));
+        dustMesh!.setMatrixAt(n, _m);
+        dustMesh!.setColorAt(n, _col.setRGB(g.rgb[0], g.rgb[1], g.rgb[2]));
+      });
+      dustMesh.count = dust.grains.length;
+      dustMesh.instanceMatrix.needsUpdate = true;
+      if (dustMesh.instanceColor) dustMesh.instanceColor.needsUpdate = true;
+    }
+
     // furnace: inner walls glow with the block's surface temperature
     if (furnaceRig) {
       const glow = temperatureColourRgb([0.05, 0.05, 0.05], maxTemp === -Infinity ? 0 : maxTemp, rigs.heatStops);
@@ -319,6 +379,13 @@ export function createRigView(exp: Experiment): RigView {
     } else if (impact) {
       const edgeY = topCount ? meanTopY / topCount + 0.5 : height;
       impact.striker.position.y = edgeY + lift;
+    } else if (hardness && scratch) {
+      // The stylus rides at the groove's depth below the top, sliding along x.
+      const vox = SCRATCH.h * 1000;
+      const top = maxY - 0.5;
+      hardness.indenter.position.x = SCRATCH.start + scratch.x / vox - 0.5;
+      hardness.indenter.position.y = Math.max(0.5, top - (scratch.x > 0 ? scratch.depth / vox : 0)) + hardness.indenterH / 2;
+      hardness.indenter.position.z = (maxZ - 1) / 2;
     } else if (hardness) {
       const tipY = topCount ? meanTopY / topCount + 0.5 : height;
       hardness.indenter.position.y = tipY + hardness.indenterH / 2;
@@ -412,6 +479,7 @@ export function createRigView(exp: Experiment): RigView {
       testbedRig?.dispose(); dropRig?.dispose(); containerRig?.dispose(); smartRig?.dispose();
       contentsMesh?.geometry.dispose(); contentsMat?.dispose();
       streamMesh?.geometry.dispose(); streamMat?.dispose();
+      dustMesh?.geometry.dispose(); dustMat?.dispose();
     },
   };
 }

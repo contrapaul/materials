@@ -8,8 +8,9 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { ENTER_SECONDS, interpolatePose, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { SIZES, DEFAULT_FURNACE_T, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice } from "./options";
+import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice } from "./options";
 import type { Layup } from "../sim/experiments";
+import { scratchTest } from "../sim/scratch";
 import type { Behaviour } from "../sim/smart";
 import type { StepParams } from "../sim/params";
 import { materialById } from "../sim/materials";
@@ -48,6 +49,8 @@ export interface ActiveBench extends BenchSession {
   /** Layup rig: fibre id (0 for plain epoxy) and lay-up id ("0", "90", "0/90"). */
   fibreId: number;
   layup: Layup;
+  /** Hardness bench: index into HARDNESS_TESTS (0 indents, the rest scratch). */
+  hardnessTest: number;
   /** Smart rig: behaviour, its material and the choice index. */
   behaviour: Behaviour;
   smartMaterial: string;
@@ -116,6 +119,7 @@ export class Benches {
         },
         onSmartMaterial: (material) => { this.active && (this.active.smartMaterial = material); this.rebuild(); },
         onSmartChoice: (choice) => { this.active && (this.active.smartChoice = choice); this.rebuild(); },
+        onHardnessTest: (i) => { this.active && (this.active.hardnessTest = i); this.rebuild(); },
         onSize: (i) => { this.active && (this.active.sizeIndex = i); this.rebuild(); },
         onSteps: (n) => { this.active && (this.active.stepsPerFrame = n); },
         onFurnaceT: (v) => { this.active && (this.active.furnaceT = v); this.rebuild(); },
@@ -155,6 +159,7 @@ export class Benches {
       sizeIndex: 0,
       fibreId: DEFAULT_LAYUP_FIBRE,
       layup: DEFAULT_LAYUP,
+      hardnessTest: DEFAULT_HARDNESS_TEST,
       behaviour: DEFAULT_SMART_BEHAVIOUR,
       smartMaterial: smartMaterials(DEFAULT_SMART_BEHAVIOUR)[0]!,
       smartChoice: smartDefaultChoice(DEFAULT_SMART_BEHAVIOUR),
@@ -310,6 +315,8 @@ export class Benches {
       return impactTest({ materialId, size: [...pick[1]] as [number, number, number] });
     }
     if (def.kind === "hardness") {
+      const load = HARDNESS_TESTS[opts?.hardnessTest ?? DEFAULT_HARDNESS_TEST]?.load ?? null;
+      if (load !== null) return scratchTest({ materialId, load });
       const pick = SIZES.hardness[sizeIndex] ?? SIZES.hardness[0];
       return hardnessTest({ materialId, size: [...pick[1]] as [number, number, number] });
     }
@@ -369,7 +376,7 @@ export function finishedRun(a: ActiveBench): FinishedRun {
   for (const label of a.panel.element.querySelectorAll("label")) {
     const select = label.querySelector("select");
     const name = label.firstChild?.textContent?.trim();
-    if (!select || !name || name === "Movement exaggeration") continue;
+    if (!select || !name || label.hidden || name === "Movement exaggeration") continue;
     options[name] = select.selectedOptions[0]?.text ?? select.value;
   }
   return {

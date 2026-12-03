@@ -27,7 +27,10 @@ export const MEASURES: Record<BenchKind, MeasureDef[]> = {
   ],
   press: [{ id: "compressive", label: "Stress at 2% squash", unit: "MPa" }],
   impact: [{ id: "toughness", label: "Energy absorbed", unit: "J" }],
-  hardness: [{ id: "hardness", label: "Hardness", unit: "HV" }],
+  hardness: [
+    { id: "hardness", label: "Hardness", unit: "HV" },
+    { id: "groove", label: "Groove width", unit: "mm" },
+  ],
   scale: [
     { id: "density", label: "Density", unit: "kg/m3" },
     { id: "mass", label: "Mass", unit: "g" },
@@ -128,7 +131,11 @@ export function measuresOf(exp: Experiment, samples: readonly Sample[]): Record<
     }
     case "press": put("compressive", stressAt(samples, 0.02) ?? peak(samples)); break;
     case "impact": put("toughness", impactEnergy(samples)); break;
-    case "hardness": put("hardness", toVickers(hardnessPressure(samples))); break;
+    case "hardness":
+      // The scratch test (scratch.ts) measures a groove, not a pressure.
+      if ("scratch" in exp) put("groove", peak(samples));
+      else put("hardness", toVickers(hardnessPressure(samples)));
+      break;
     case "scale": {
       const r = scaleReading(exp, samples);
       put("density", r?.density);

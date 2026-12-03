@@ -31,6 +31,9 @@ export interface Material {
   melt: number | null;
   /** ohm metres */
   resistivity: number;
+  /** HV as the lattice indenter measures it (bench materials only), for
+   *  the scratch test's rule (scratch.ts). */
+  hardness?: number;
   /** Set for materials used on one bench only (P6): "layup" for the
    *  epoxy and fibres, "smart" for the smart bench's specimens. */
   only?: "layup" | "smart";

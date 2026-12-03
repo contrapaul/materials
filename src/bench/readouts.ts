@@ -1,5 +1,6 @@
 // Pure helpers for the bench panel's numeric readouts.
 import type { BenchKind } from "../core/types";
+import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
 import { impactEnergy, impactToughness, hardnessPressure, scaleReading, stressAt, toVickers } from "../sim/results";
 import type { Experiment, Sample } from "../sim/experiments";
 import type { SmartExperiment } from "../sim/smart";
@@ -108,6 +109,16 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
     rows.push(["Energy absorbed", `${fmt(impactEnergy(samples))} J`]);
     rows.push(["Toughness", `${fmt(impactToughness(exp, samples))} kJ/m2`]);
     status("running");
+    return rows;
+  }
+  if (kind === "hardness" && "scratch" in exp) {
+    const s = (exp as ScratchExperiment).scratch;
+    const cut = s.removed * SCRATCH.h ** 3 * 1e9;
+    rows.push(["Load", `${fmt(s.load)} N`]);
+    rows.push(["Slid", `${fmt(s.x)} mm`]);
+    rows.push(["Groove width", last ? `${fmt(last.stress)} mm` : "-"]);
+    rows.push(["Cut away", `${fmt(cut)} mm3`]);
+    rows.push(["Status", s.status === "done" ? (s.removed ? "done" : "done, no groove") : "scratching"]);
     return rows;
   }
   if (kind === "hardness") {

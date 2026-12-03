@@ -2,6 +2,19 @@
 
 Newest entry first.
 
+## 2026-12-03: scratch test and dust on the hardness bench
+
+**Asked:** scrape into surfaces on the hardness bench, removing voxels that act like dust or sand when the load is strong enough. Paul chose a scratch mode plus dust, with a rule-based cut.
+
+**Built:**
+- `src/sim/scratch.ts`, `data/scratch.json`: a solverless scratch rig. A 90 degree diamond stylus at 1, 10 or 100 N slides along a 40 x 10 x 15 block of 0.1 mm voxels. Groove width w = sqrt(8F / (pi H)). Too light a load on a hard material cuts nothing.
+- `hardness` in `data/materials.json`: HV as the lattice indenter measures it. A test keeps it within 20% of the indenter.
+- `src/specimen/dust.ts`: capped, seeded grains that fall, land and roll into heaps with steps of at most one grain (about 45 degrees). Cut voxels, and voxels the indenter knocks fully loose (damage 1, so it works on WebGPU too), become grains. Tuning is in `rigs.json` under `dust`.
+- Bench: a "Test" select (indent, scratch at each load). The size and steps rows hide for scratch. Readouts: load, slid, groove width, cut away, status. Notebook measure: `groove`, in mm.
+- 328 tests green. Checked in the browser: copper at 100 N gives a 0.7 mm groove with dust over the top and the plate. Glass indented on WebGPU leaves a crater and 130 grains.
+
+**Limits, for Paul:** it is a rule, not stress. Rubber is cut too easily, because real rubber springs back. Clay is gouged right through at 1 N. The stylus mesh is small at the scratch scale. The default hardness camera is too far to see a groove. Existing bug, not fixed: the broken-voxel shrink reads the bond list, which only updates on CPU.
+
 ## 2026-12-03: P6 smart materials and composites
 
 **Asked:** start P6.

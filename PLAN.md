@@ -354,6 +354,7 @@ owned folders. P0 is lead work only.
 | 2026-12-02 | Big tests are scale models. No real liquids: contents are rules, pouring is voxel cubes or granules (DART barrel stream). Composites workshop possibly later. |
 | 2026-12-02 | Notebook saved for the player only. Audience DP, approachable for grades 9 and 10. No student builds in v1. |
 | 2026-12-02 | Paul writes and voices the facility. Intern checklist with locked doors: material properties, then chemical, then mechanical. |
+| 2026-12-03 | Hardness bench gets a scratch test: a rule (w = sqrt(8F/(pi H)) from the indenter's HV), not solver contact. Cut and loose voxels become capped sand-like dust. |
 | 2026-12-02 | P0 spike done: spring lattice with plastic and breaking bonds, WebGPU and CPU, calibrated (section 13). |
 
 ---

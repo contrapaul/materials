@@ -27,6 +27,7 @@
   margin: 6px 0;
   color: var(--ink-dim);
 }
+.bench-panel label[hidden] { display: none; }
 .bench-panel label > *:first-child { flex: 0 0 130px; }
 .bench-panel select, .bench-panel input[type=range] { flex: 1; }
 .bench-panel output { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }

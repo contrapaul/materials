@@ -1,7 +1,7 @@
 import { BENCH_MATERIALS, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
-import { SIZES, EXAGERATIONS, FURNACE_TEMPS, DEFAULT_FURNACE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice } from "./options";
+import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice } from "./options";
 import type { Behaviour } from "../sim/smart";
 import type { Layup } from "../sim/experiments";
 import type { BenchKind } from "../core/types";
@@ -26,6 +26,7 @@ export interface PanelCallbacks {
   onBehaviour?(behaviour: Behaviour): void;
   onSmartMaterial?(material: string): void;
   onSmartChoice?(choice: number): void;
+  onHardnessTest?(index: number): void;
   onStart(): void;
   onReset(): void;
 }
@@ -129,6 +130,16 @@ export class BenchPanel {
       el.append(cLabel);
     }
 
+    let testSelect: HTMLSelectElement | null = null;
+    if (kind === "hardness") {
+      const tLabel = label("Test");
+      testSelect = selectbox();
+      HARDNESS_TESTS.forEach((t, i) => testSelect!.add(option(t.label, String(i))));
+      testSelect.value = String(DEFAULT_HARDNESS_TEST);
+      tLabel.append(testSelect);
+      el.append(tLabel);
+    }
+
     if (kind === "layup") this.buildLayupControls(el, cb);
     if (kind === "smart") this.buildSmartControls(el, cb);
 
@@ -140,6 +151,13 @@ export class BenchPanel {
     size.addEventListener("change", () => cb.onSize(Number(size.value)));
     sizeLabel.append(size);
     if (kind !== "smart") el.append(sizeLabel);
+    // The scratch block has one size; the size select is the indenter's.
+    testSelect?.addEventListener("change", () => {
+      const scratch = HARDNESS_TESTS[Number(testSelect!.value)]!.load !== null;
+      sizeLabel.hidden = scratch;
+      stepsLabel.hidden = scratch; // the scratch is a rule, one frame a step
+      cb.onHardnessTest?.(Number(testSelect!.value));
+    });
 
     if (kind === "furnace" && cb.onFurnaceT) {
       const tempLabel = label("Furnace temperature");

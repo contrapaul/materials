@@ -33,6 +33,15 @@ import { CONTENTS } from "../sim/container";
 import { FOUNDATIONS, LAYUPS, type Layup } from "../sim/experiments";
 import { materialByName } from "../sim/materials";
 import { SMART, type Behaviour } from "../sim/smart";
+import { SCRATCH } from "../sim/scratch";
+
+// Hardness bench test select: the indenter, or the scratch stylus at a load
+// (load null: indent).
+export const HARDNESS_TESTS: { label: string; load: number | null }[] = [
+  { label: "indent", load: null },
+  ...SCRATCH.choices.map((c) => ({ label: `scratch, ${c.label}`, load: c.load })),
+];
+export const DEFAULT_HARDNESS_TEST = 0;
 
 export const TESTBED_FOUNDATIONS: { id: string; label: string }[] = [
   { id: "sand", label: "sand" },

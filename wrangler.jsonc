@@ -1,0 +1,7 @@
+// Cloudflare Workers static assets: the built Vite pages in dist/, no
+// Worker code. The name must match the Worker on the dashboard.
+{
+  "name": "materials",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}

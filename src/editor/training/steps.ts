@@ -115,7 +115,7 @@ function orderedRow(host: HTMLElement, label: string, ids: string[], onChange: (
 
 function usedByRow(host: HTMLElement, text: string[]) {
   if (!text.length) host.append(emptyNote("Used by nothing."));
-  else host.append(emptyNote(text.map((t) => `usedBy ${t}`).join(", ")));
+  else host.append(emptyNote(`Used by: ${text.join(", ")}`));
 }
 
 export function itemFields(host: HTMLElement, e: ChecklistItem, editor: Editor) {
@@ -126,7 +126,7 @@ export function itemFields(host: HTMLElement, e: ChecklistItem, editor: Editor) 
   // Stations: ordered list + add picker of stations not in any item.
   const stRow = document.createElement("div");
   row(host, "stations", stRow);
-  const addWrap = orderedRow(stRow, "add station (not in any item):", e.stations, (ids) => editor.doc.change(ref, { stations: ids }));
+  const addWrap = orderedRow(stRow, "stations", e.stations, (ids) => editor.doc.change(ref, { stations: ids }));
   const usage = stationsWithUsage(f);
   const free = usage.filter((u) => !u.inItem);
   const taken = usage.filter((u) => u.inItem && u.inItem !== e.id);
@@ -135,11 +135,11 @@ export function itemFields(host: HTMLElement, e: ChecklistItem, editor: Editor) 
   const none = document.createElement("option"); none.value = ""; none.textContent = "(pick a station)";
   add.append(none);
   for (const u of free) { const o = document.createElement("option"); o.value = u.id; o.textContent = u.id; add.append(o); }
+  for (const u of taken) { const o = document.createElement("option"); o.value = ""; o.disabled = true; o.textContent = `${u.id} (in ${u.inItem})`; add.append(o); }
   add.addEventListener("change", () => {
     if (add.value) editor.doc.change(ref, { stations: [...e.stations, add.value] });
   });
   addWrap.append(add);
-  for (const u of taken) addWrap.append(emptyNote(`${u.id} is already in ${u.inItem}`));
 
   // Requires: never itself or a loop.
   const allowed = allowedRequires(f, e.id);

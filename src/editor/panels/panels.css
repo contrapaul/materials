@@ -27,3 +27,20 @@
 #bar input.ed-name:hover, #bar input.ed-name:focus { border-color: var(--ed-line); outline: none; }
 
 .ed-add-model { text-align: left; padding: 2px 8px 6px; opacity: .8; font-size: 11px; }
+
+/* P10 training panels: ordered lists, needs, checkbox words. */
+.ed-inspector button { background: var(--ed-panel); color: var(--ed-ink); border: 1px solid var(--ed-line); border-radius: 4px; padding: 2px 6px; cursor: pointer; font-size: 11px; }
+.ed-inspector button:disabled { opacity: .4; cursor: default; }
+.ed-inspector textarea { background: var(--ed-bg); color: var(--ed-ink); border: 1px solid var(--ed-line); border-radius: 4px; padding: 3px 4px; width: 100%; box-sizing: border-box; font: 12px/1.4 inherit; min-height: 48px; resize: vertical; }
+.ed-ordered-add, .ed-ordered-list, .ed-list { display: flex; flex-direction: column; gap: 4px; }
+.ed-ordered-row, .ed-list-row { display: flex; align-items: center; gap: 3px; }
+.ed-row-buttons { display: flex; gap: 3px; }
+.ed-inspector .ed-requires-chip { background: var(--ed-accent); color: #fff; border: none; }
+.ed-ordered-name, .ed-list-row > span:first-child { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ed-ink); font-size: 12px; }
+.ed-ordered-add > .ed-hint { display: none; }
+.ed-need { flex-direction: column; align-items: stretch; border: 1px solid var(--ed-line); border-radius: 4px; padding: 4px; }
+.ed-need-fields { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.ed-need-fields > select, .ed-need-fields > input:not([type="checkbox"]) { flex: 1 1 80px; width: auto; }
+.ed-need .ed-need-text { padding: 2px 0; }
+.ed-word { display: inline-flex; align-items: center; gap: 3px; color: var(--ed-ink); font-size: 12px; }
+.ed-word input { width: auto; }

@@ -111,7 +111,7 @@ export function createFlowView(editor: Editor, parent: HTMLElement): FlowView {
   panel.className = "ed-flow";
   panel.hidden = true;
   Object.assign(panel.style, {
-    position: "fixed", inset: "48px 25% 24px 25%", overflow: "auto", background: "#1d2229",
+    position: "fixed", inset: "48px max(8px, calc(50% - 320px)) 24px", overflow: "auto", background: "#1d2229",
     color: INK, padding: "12px 16px", zIndex: "20", borderRadius: "8px", boxShadow: "0 8px 40px rgba(0,0,0,0.5)",
   });
   parent.append(panel);

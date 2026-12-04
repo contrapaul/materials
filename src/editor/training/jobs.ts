@@ -212,13 +212,15 @@ function needRow(need: JobNeed, i: number, needs: JobNeed[], change: (p: Partial
         const cb = document.createElement("input");
         cb.type = "checkbox";
         cb.checked = chosen.includes(w);
-        cb.title = w;
         cb.addEventListener("change", () => {
           const next = cb.checked ? [...chosen.filter((x) => x !== w), w] : chosen.filter((x) => x !== w);
           const kept = def.values!.filter((x) => next.includes(x));
           set({ data: d.data, op: "is", value: kept.length === 1 ? kept[0]! : kept });
         });
-        fields.append(cb);
+        const word = document.createElement("label");
+        word.className = "ed-word";
+        word.append(cb, w);
+        fields.append(word);
       }
     } else {
       const opSel = selectInput([">=", "<="], d.op === "is" ? "<=" : d.op, (v) => set({ data: d.data, op: v as ">=" | "<=", value: typeof d.value === "number" ? d.value : 0 }));

@@ -2,6 +2,22 @@
 
 Newest entry first.
 
+## 2026-12-04: P10 training editor panels, and the bench cursor
+
+**Asked:** start P10, and fix the cursor vanishing at the first test UI when changing options.
+
+**Cursor (01df800):** a click on the canvas while a bench panel or the notebook was open asked for pointer lock again, which hides the cursor. `Input.lockAllowed` now gates that click, and the game says no while a bench or the notebook is open. Test in `tests/core/input-lock.test.ts` fails without the fix. I could not reproduce the original in the browser pane (it refuses pointer lock), so this is the likely cause, not a confirmed one.
+
+**Lead (724a2da, 5c8364a):** editor kinds item, station, job, line and training; `doc.rename` follows every reference in one undo step; removing an entry drops its references (`src/editor/training/refs.ts`); outliner groups Checklist, Stations, Jobs, Lines, Induction; id rename row; `?at=<item>` starts the game with everything that item needs done; the editor's Play saves first.
+
+**Builders, one per server:** steps on V100 gpu0 (item and station panels, loop-free requires, pass condition with its goal sentence), jobs on V100 gpu1 (job needs with their sentences, voice line Play that says "no file", induction order), flow on the Spark (Sequence view in play order, what each item opens, warnings, Play from here). Merged in that order, preflight green after each.
+
+**Lead fixes after merge:** inspector styling for the new lists (rows on one line, buttons that match the editor, blue requires chips), the job word choices now show their words beside the checkboxes (they were bare boxes), the item's station picker lists stations already in another item as greyed options instead of a paragraph each, "Used by:" reads as one line, and Sequence fills a phone screen.
+
+**Checked (headless Chromium, the pane's WebGL had stopped):** the pull station, mechanical item, lunchbox job and induction panels and the Sequence view at 1280 and 375 px, no page errors.
+
+**Not verified:** Play from here opening the game at that item (unit tested through `startAt`), rename following references in the browser (unit tested), the line audio Play button with a real file.
+
 ## 2026-12-04: P9 buildings from CAD (core, builders, browser check)
 
 **Asked:** start P9 (Paul will model the building in Fusion and lay out doors, lights and benches on it), using the Spark and both V100s.

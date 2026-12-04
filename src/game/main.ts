@@ -53,6 +53,9 @@ input.lockAllowed = () => !benches.active && !notebookView.open;
 const store = (() => { try { return localStorage; } catch { return null; } })();
 const notebook = new Notebook(store);
 const training = new Training(room, notebook, store, params.get("unlock") === "1");
+// Play-in-editor from one checklist item: earlier items count as done.
+const at = params.get("at");
+if (at) training.startAt(at);
 const hud = createHud(training, (ev) => handle(ev));
 const notebookView = createNotebookView(training, (ev) => handle(ev));
 function handle(ev: TrainingEvent[]) {

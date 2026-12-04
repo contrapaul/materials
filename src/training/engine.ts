@@ -241,6 +241,22 @@ export class Training {
     return { pass, reasons, events };
   }
 
+  /** P10 play-in-editor: start fresh with every item that `itemId` needs
+   *  (its requires, and theirs) already done and the induction heard, so
+   *  Paul can try one part of the sequence without playing the rest. */
+  startAt(itemId: string) {
+    const items = new Map((this.room.checklist ?? []).map((i) => [i.id, i]));
+    const done = new Set<string>();
+    const visit = (id: string) => {
+      for (const r of items.get(id)?.requires ?? []) if (!done.has(r)) { done.add(r); visit(r); }
+    };
+    visit(itemId);
+    this.progress = emptyProgress();
+    this.progress.inductionDone = true;
+    for (const id of done) for (const s of items.get(id)?.stations ?? []) this.progress.passed.push(s);
+    this.save();
+  }
+
   /** Forget all progress (the notebook is kept). */
   reset() {
     this.progress = emptyProgress();

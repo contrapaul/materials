@@ -194,3 +194,21 @@ describe("training", () => {
     expect(validateTraining(bad).length).toBe(3);
   });
 });
+
+describe("startAt (play from a checklist item, P10)", () => {
+  test("the items it needs are done, it is open, and it is not done itself", () => {
+    const { t } = setup();
+    t.startAt("mechanical");
+    expect(t.itemDone("material-properties")).toBe(true);
+    expect(t.itemDone("chemical")).toBe(true);
+    expect(t.itemDone("mechanical")).toBe(false);
+    expect(t.progress.inductionDone).toBe(true);
+    expect(t.benchLocked("tensile-1")).toEqual([]);
+  });
+
+  test("the first item needs nothing, so nothing is done", () => {
+    const { t } = setup();
+    t.startAt("material-properties");
+    expect(t.progress.passed).toEqual([]);
+  });
+});

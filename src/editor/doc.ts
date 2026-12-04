@@ -1,5 +1,6 @@
 import type { Facility } from "../core/types";
 import type { EntryKind, EntryRef } from "./types";
+import { isTrainingKind, removeRefs, renameRefs } from "./training/refs";
 
 // The room being edited, with undo and redo. Rooms are small (a few hundred
 // entries), so every edit stores a JSON snapshot of the room before it
@@ -8,7 +9,7 @@ import type { EntryKind, EntryRef } from "./types";
 const MAX_UNDO = 200;
 
 /** Which Facility list holds each listed kind. */
-const LISTS = { shell: "shell", prim: "prims", light: "lights", bench: "benches", door: "doors", model: "models" } as const;
+const LISTS = { shell: "shell", prim: "prims", light: "lights", bench: "benches", door: "doors", model: "models", item: "checklist", station: "stations", job: "jobs", line: "lines" } as const;
 type ListKind = keyof typeof LISTS;
 const isList = (k: EntryKind): k is ListKind => k in LISTS;
 
@@ -63,6 +64,9 @@ export class FacilityDoc {
     if (ref.kind === "start") return f.playerStart;
     if (ref.kind === "voxels") return f.voxels;
     if (ref.kind === "lighting") return f.lighting;
+    // P10: the induction list lives on the room itself; change(training,
+    // { induction }) sets it.
+    if (ref.kind === "training") return f;
     return f.meta;
   }
 
@@ -107,8 +111,24 @@ export class FacilityDoc {
         const key = LISTS[r.kind];
         const list = (f as unknown as Record<string, Entry[] | undefined>)[key];
         if (list) (f as unknown as Record<string, Entry[]>)[key] = list.filter((e) => e.id !== r.id);
+        // Training entries and benches are named by other entries: drop those.
+        if (isTrainingKind(r.kind) || r.kind === "bench") removeRefs(f, r.kind, r.id);
       }
     });
+  }
+
+  /** Renames a listed entry and every reference to it. False if the new id
+   *  is empty or taken. */
+  rename(ref: EntryRef, to: string): boolean {
+    to = to.trim();
+    if (!to || to === ref.id || !isList(ref.kind) || this.allIds().includes(to)) return false;
+    this.edit((f) => {
+      const e = this.get(ref) as Entry | undefined;
+      if (!e) return;
+      e.id = to;
+      if (isTrainingKind(ref.kind) || ref.kind === "bench") renameRefs(f, ref.kind, ref.id, to);
+    });
+    return true;
   }
 
   /** Copies listed entries with new ids, offset by `offset` metres on x.

@@ -5,9 +5,10 @@ import type * as THREE from "three";
 import type { Facility } from "../core/types";
 import type { FacilityDoc } from "./doc";
 
-/** What can be selected. Single things (start, voxels, lighting, meta) use
- *  their kind as their id. */
-export type EntryKind = "shell" | "prim" | "light" | "bench" | "door" | "model" | "start" | "voxels" | "lighting" | "meta";
+/** What can be selected. Single things (start, voxels, lighting, meta,
+ *  training) use their kind as their id. P10: item (checklist), station, job
+ *  and line are the training lists; training is the room's induction. */
+export type EntryKind = "shell" | "prim" | "light" | "bench" | "door" | "model" | "item" | "station" | "job" | "line" | "training" | "start" | "voxels" | "lighting" | "meta";
 
 export interface EntryRef {
   kind: EntryKind;

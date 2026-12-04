@@ -8,13 +8,17 @@ import { problemsFor, problemsLabel } from "./problems";
 import { isFolded, toggleFolded } from "./fold";
 import { degToRad, radToDeg, round3 } from "./fields";
 import { UNITS, unitsScale, unitsValue } from "./model";
+import { TRAINING_KINDS, isTrainingKind, newTrainingEntry } from "../training/refs";
+import { itemFields, stationFields } from "../training/steps";
+import { inductionFields, jobFields, lineFields } from "../training/jobs";
+import { createFlowView } from "../training/flow";
 import { modelError, modelReady, modelReport, MODEL_FORMATS, registerModel } from "../../model/index";
 
 export interface PanelRoots { bar: HTMLElement; left: HTMLElement; right: HTMLElement }
 
 const SURFACE_NAMES = Object.keys((surfacesData as { surfaces: Record<string, unknown> }).surfaces);
 const MATERIAL_NAMES = (voxelData as { materials: { name: string }[] }).materials.map((m) => m.name);
-const LIST_KINDS = new Set<EntryKind>(["shell", "prim", "bench", "door", "light", "model"]);
+const LIST_KINDS = new Set<EntryKind>(["shell", "prim", "bench", "door", "light", "model", ...TRAINING_KINDS]);
 
 export function createPanels(editor: Editor, roots: PanelRoots) {
   const bar = roots.bar, left = roots.left, right = roots.right;
@@ -33,6 +37,10 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
   const problemCount = button("Problems", () => {});
   problemCount.className = "ed-problems-count";
   bar.prepend(undo, redo, nameInput, problemCount);
+  // P10: the whole training sequence at a glance (src/editor/training/flow.ts).
+  const flow = createFlowView(editor, document.body);
+  const flowButton = button("Sequence", () => flow.toggle());
+  bar.insertBefore(flowButton, problemCount.nextSibling);
 
   // Left: palette + outliner.
   const palette = document.createElement("div");
@@ -87,6 +95,17 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
         add.addEventListener("click", () => pickModelFile());
         outliner.append(add);
       }
+      const kind = group.kind;
+      if (kind && isTrainingKind(kind)) {
+        const add = document.createElement("button");
+        add.className = "ed-row ed-add-model";
+        add.textContent = `+ Add ${group.title === "Checklist" ? "item" : kind}`;
+        add.addEventListener("click", () => {
+          const ref = editor.doc.add(kind, newTrainingEntry(kind, editor.doc.nextId(kind), editor.facility) as never);
+          editor.select([ref]);
+        });
+        outliner.append(add);
+      }
       if (isFolded(group.title)) continue;
       for (const ref of group.rows) {
         const row = document.createElement("button");
@@ -107,11 +126,19 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
     const sel = editor.selection[0];
     if (!sel) { inspector.append(emptyNote("Nothing selected.")); return; }
     const f = editor.facility;
+    const itemIds = (f.checklist ?? []).map((i) => i.id);
+    // P10: every listed entry can be renamed; references follow.
+    if (LIST_KINDS.has(sel.kind)) row(inspector, "id", textInput(sel.id, (v) => { if (editor.doc.rename(sel, v)) editor.select([{ kind: sel.kind, id: v.trim() }]); }));
     switch (sel.kind) {
       case "shell": { const e = f.shell.find((b) => b.id === sel.id); if (e) shellFields(inspector, e, (p) => editor.doc.change(sel, p)); break; }
       case "prim": { const e = (f.prims ?? []).find((p) => p.id === sel.id); if (e) primFields(inspector, e, (p) => editor.doc.change(sel, p)); break; }
-      case "bench": { const e = f.benches.find((b) => b.id === sel.id); if (e) benchFields(inspector, e, (p) => editor.doc.change(sel, p)); break; }
-      case "door": { const e = (f.doors ?? []).find((d) => d.id === sel.id); if (e) doorFields(inspector, e, (p) => editor.doc.change(sel, p)); break; }
+      case "bench": { const e = f.benches.find((b) => b.id === sel.id); if (e) benchFields(inspector, e, (p) => editor.doc.change(sel, p), itemIds); break; }
+      case "door": { const e = (f.doors ?? []).find((d) => d.id === sel.id); if (e) doorFields(inspector, e, (p) => editor.doc.change(sel, p), itemIds); break; }
+      case "item": { const e = (f.checklist ?? []).find((x) => x.id === sel.id); if (e) itemFields(inspector, e, editor); break; }
+      case "station": { const e = (f.stations ?? []).find((x) => x.id === sel.id); if (e) stationFields(inspector, e, editor); break; }
+      case "job": { const e = (f.jobs ?? []).find((x) => x.id === sel.id); if (e) jobFields(inspector, e, editor); break; }
+      case "line": { const e = (f.lines ?? []).find((x) => x.id === sel.id); if (e) lineFields(inspector, e, editor); break; }
+      case "training": inductionFields(inspector, editor); break;
       case "light": { const e = (f.lights ?? []).find((l) => l.id === sel.id); if (e) lightFields(inspector, e, (p) => editor.doc.change(sel, p)); break; }
       case "start": startFields(inspector, f, (p) => editor.doc.change(sel, p)); break;
       case "lighting": lightingFields(inspector, f, (p) => editor.doc.change(sel, p)); break;
@@ -195,21 +222,21 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
   draw();
 }
 
-function button(label: string, fn: () => void) {
+export function button(label: string, fn: () => void) {
   const b = document.createElement("button");
   b.textContent = label;
   b.addEventListener("click", fn);
   return b;
 }
 
-function emptyNote(text: string) {
+export function emptyNote(text: string) {
   const d = document.createElement("div");
   d.className = "ed-empty";
   d.textContent = text;
   return d;
 }
 
-function row(host: HTMLElement, label: string, control: HTMLElement) {
+export function row(host: HTMLElement, label: string, control: HTMLElement) {
   const r = document.createElement("label");
   r.className = "ed-field";
   const l = document.createElement("span");
@@ -219,7 +246,7 @@ function row(host: HTMLElement, label: string, control: HTMLElement) {
   host.append(r);
 }
 
-function numInput(value: number, step: number, onCommit: (n: number) => void) {
+export function numInput(value: number, step: number, onCommit: (n: number) => void) {
   const input = document.createElement("input");
   input.type = "number";
   input.step = String(step);
@@ -246,7 +273,7 @@ function vec3Input(value: Vec3, step: number, onCommit: (v: Vec3) => void) {
   return host;
 }
 
-function selectInput(options: readonly string[], current: string, onChange: (v: string) => void) {
+export function selectInput(options: readonly string[], current: string, onChange: (v: string) => void) {
   const select = document.createElement("select");
   for (const option of options) {
     const el = document.createElement("option");
@@ -267,7 +294,7 @@ function colorInput(value: string, onChange: (v: string) => void) {
   return input;
 }
 
-function textInput(value: string, onCommit: (v: string) => void) {
+export function textInput(value: string, onCommit: (v: string) => void) {
   const input = document.createElement("input");
   input.type = "text";
   input.value = value;
@@ -275,7 +302,7 @@ function textInput(value: string, onCommit: (v: string) => void) {
   return input;
 }
 
-function checkbox(value: boolean, onChange: (v: boolean) => void) {
+export function checkbox(value: boolean, onChange: (v: boolean) => void) {
   const input = document.createElement("input");
   input.type = "checkbox";
   input.checked = value;
@@ -301,7 +328,8 @@ function primFields(host: HTMLElement, e: { shape: string; pos: Vec3; size: Vec3
   row(host, "surface", selectInput(["(none)", ...SURFACE_NAMES], e.surface ?? "(none)", (v) => change({ surface: v === "(none)" ? undefined : v })));
 }
 
-function benchFields(host: HTMLElement, e: { kind: string; pos: Vec3; facing: number; reach?: number; camera?: { pos: Vec3; target: Vec3; fov?: number } }, change: (p: object) => void) {
+function benchFields(host: HTMLElement, e: { kind: string; pos: Vec3; facing: number; reach?: number; requires?: string[]; camera?: { pos: Vec3; target: Vec3; fov?: number } }, change: (p: object) => void, items: string[] = []) {
+  row(host, "requires", requiresEditor(e.requires ?? [], (ids) => change({ requires: ids.length ? ids : undefined }), items));
   row(host, "kind", selectInput([...BENCH_KINDS], e.kind, (v) => change({ kind: v })));
   row(host, "pos", vec3Input(e.pos, 0.1, (v) => change({ pos: v })));
   row(host, "facing (deg)", numInput(round3(radToDeg(e.facing)), 1, (n) => change({ facing: degToRad(n) })));
@@ -315,13 +343,14 @@ function benchFields(host: HTMLElement, e: { kind: string; pos: Vec3; facing: nu
   }
 }
 
-function doorFields(host: HTMLElement, e: { pos: Vec3; size: Vec3; requires: string[] }, change: (p: object) => void) {
+function doorFields(host: HTMLElement, e: { pos: Vec3; size: Vec3; requires: string[] }, change: (p: object) => void, items: string[] = []) {
   row(host, "pos", vec3Input(e.pos, 0.1, (v) => change({ pos: v })));
   row(host, "size", vec3Input(e.size, 0.1, (v) => change({ size: v })));
-  row(host, "requires", requiresEditor(e.requires, (ids) => change({ requires: ids })));
+  row(host, "requires", requiresEditor(e.requires, (ids) => change({ requires: ids }), items));
 }
 
-function requiresEditor(requires: string[], onChange: (ids: string[]) => void) {
+/** P10: `options` (checklist item ids) fill a pick list under the field. */
+export function requiresEditor(requires: string[], onChange: (ids: string[]) => void, options: string[] = []) {
   const host = document.createElement("div");
   host.className = "ed-requires";
   const list = document.createElement("div");
@@ -338,6 +367,13 @@ function requiresEditor(requires: string[], onChange: (ids: string[]) => void) {
   const input = document.createElement("input");
   input.type = "text";
   input.placeholder = "Add id...";
+  if (options.length) {
+    const dl = document.createElement("datalist");
+    dl.id = `ed-req-${Math.random().toString(36).slice(2)}`;
+    for (const o of options) if (!requires.includes(o)) dl.append(new Option(o));
+    input.setAttribute("list", dl.id);
+    host.append(dl);
+  }
   input.addEventListener("change", () => {
     const v = input.value.trim();
     if (v && !requires.includes(v)) onChange([...requires, v]);

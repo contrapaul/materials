@@ -10,6 +10,7 @@ import { VolumeMesh } from "../voxel/volume-mesh";
 import { surfaceMaterial } from "../render/surfaces";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { modelReady, modelTriangles, placeModel } from "../model/index";
+import { createDoorView, type DoorView } from "../doors/index";
 
 // Builds a Facility into meshes and colliders. Pure level data plus
 // three.js and Rapier; nothing here touches the DOM.
@@ -145,42 +146,43 @@ export function buildFacility(
     scene.background = new THREE.Color(f.lighting.background);
   }
 
-  // Doors: a closed box with a collider when it requires items; otherwise
-  // nothing.
-  const doorMeshes: THREE.Mesh[] = [];
-  const doors = new Map<string, { mesh: THREE.Mesh; collider: unknown }>();
+  // Doors: drawn by src/doors/ (createDoorView), with a collider when it
+  // requires items; otherwise nothing.
+  const doors = new Map<string, { view: DoorView; collider: unknown }>();
+  const opening = new Set<DoorView>();
+  const doorViews: DoorView[] = [];
   for (const d of f.doors ?? []) {
     if (!d.requires || d.requires.length === 0) continue;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...d.size), surfaceMaterial(undefined, 0x2a2f38));
-    mesh.userData.entry = { kind: "door", id: d.id };
-    mesh.position.set(...d.pos);
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
-    doorMeshes.push(mesh);
+    const view = createDoorView(d);
+    doorViews.push(view);
+    view.object.traverse((o) => { o.userData.entry = { kind: "door", id: d.id }; });
+    group.add(view.object);
     const collider = world.createCollider(
       rapier.ColliderDesc.cuboid(d.size[0] / 2, d.size[1] / 2, d.size[2] / 2).setTranslation(...d.pos),
       body,
     );
-    doors.set(d.id, { mesh, collider });
+    doors.set(d.id, { view, collider });
   }
 
   scene.add(group);
 
   return {
     group,
-    update() {
+    update(dt) {
       if (voxelMesh) voxelMesh.update();
+      for (const v of opening) if (!v.update(dt)) opening.delete(v);
     },
     openDoor(id) {
       const d = doors.get(id);
       if (!d) return;
       doors.delete(id);
-      group.remove(d.mesh);
-      d.mesh.geometry.dispose();
+      d.view.open();
+      opening.add(d.view);
       world.removeCollider(d.collider as Parameters<typeof world.removeCollider>[0], true);
     },
     dispose() {
       scene.remove(group);
+      for (const v of doorViews) v.dispose();
       if (voxelMesh) {
         voxelMesh.dispose();
         world.removeRigidBody(voxelMesh.body);

@@ -27,6 +27,9 @@ export interface PickHit {
   shift: boolean;
   /** The camera's world position when the pick was made, if the view knows it. */
   eye?: THREE.Vector3;
+  /** P9: cast a ray against the room (not markers or previews); distance to
+   *  the first surface within max, or null. */
+  cast?(origin: THREE.Vector3, dir: THREE.Vector3, max: number): number | null;
 }
 
 /** A palette tool. The view calls it on clicks and hovers while it is armed.

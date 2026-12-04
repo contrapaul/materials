@@ -234,6 +234,14 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
     });
   }
 
+  const castRaycaster = new THREE.Raycaster();
+  function cast(origin: THREE.Vector3, dir: THREE.Vector3, max: number): number | null {
+    if (!built) return null;
+    castRaycaster.set(origin, dir.clone().normalize());
+    castRaycaster.far = max;
+    return castRaycaster.intersectObjects([built.group], true)[0]?.distance ?? null;
+  }
+
   function pick(x: number, y: number): PickHit | null {
     scene.updateMatrixWorld();
     raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
@@ -245,7 +253,7 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
       while (node && node.parent !== markers) node = node.parent;
       const entry = (node?.userData.entry as EntryRef | undefined) ?? null;
       const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-      return { point: hit.point, normal, entry, button: 0, shift: false, eye: camera.position.clone() };
+      return { point: hit.point, normal, entry, button: 0, shift: false, eye: camera.position.clone(), cast };
     }
     if (!built) return null;
     const hits = raycaster.intersectObjects([built.group], true);
@@ -255,7 +263,7 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
     while (o && !o.userData.entry) o = o.parent;
     const entry = (o?.userData.entry as EntryRef | undefined) ?? null;
     const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-    return { point: hit.point, normal, entry, button: 0, shift: false, eye: camera.position.clone() };
+    return { point: hit.point, normal, entry, button: 0, shift: false, eye: camera.position.clone(), cast };
   }
 
   const nav = new EditorCamera(camera, renderer.domElement, (x, y) => pick(x, y)?.point ?? null);

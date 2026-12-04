@@ -302,6 +302,7 @@ wording [Paul].
 | P6 Smart and composites (done 2026-12-03, see docs/plan/P6.md) | Smart bench, lay-up bench | one rig per smart behaviour |
 | P7 Training and jobs (done 2026-12-03, see docs/plan/P7.md) | Intern checklist, locked doors, stations, notebook, client jobs, Paul's voice lines | full basic training playable |
 | P8 More materials and data panel (done 2026-12-03, see docs/plan/P8.md) | 16 more materials from section 4's list; selection data (cost, embodied carbon, recyclable, biodegradable, food contact, toxicity) in a data panel; client jobs can ask for it | every new material passes the all-material calibration tests; a job passes or fails on data |
+| P9 Buildings from CAD (started 2026-12-04, see docs/plan/P9.md) | A building modelled in Fusion and exported to a mesh file is placed in a room, solid from its own triangles; editor: add model, units, up axis; fit doors to its doorways; doors that slide open | Paul's building walks with doors, lights and benches placed on it |
 
 Each phase can be split into task cards for an Inkling swarm (see
 `~/Documents/INKLING.md`): the lead keeps the solver core, the contracts and

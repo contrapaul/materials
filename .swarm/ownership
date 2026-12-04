@@ -7,3 +7,7 @@ hud:       src/hud/, tests/hud/, docs/requests/hud.md
 notebook:  src/notebook/, tests/notebook/, docs/requests/notebook.md
 # P8
 # notebook keeps its P7 paths
+# P9
+model:     src/model/, tests/model/, docs/requests/model.md
+editor:    src/editor/panels/, src/editor/files/, src/editor/view/, tests/editor/panels/, tests/editor/files/, tests/editor/view/, docs/requests/editor.md
+doors:     src/doors/, src/editor/tools/, tests/doors/, tests/editor/tools/, docs/requests/doors.md

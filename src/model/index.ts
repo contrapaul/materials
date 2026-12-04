@@ -43,6 +43,12 @@ export async function parseModel(file: string, data: ArrayBuffer): Promise<THREE
 
 const cache = new Map<string, THREE.Object3D>();
 const pending = new Map<string, Promise<THREE.Object3D>>();
+const failed = new Map<string, string>();
+
+/** Why a file failed to load, or null (loaded, loading, or never asked). */
+export function modelError(file: string): string | null {
+  return failed.get(file) ?? null;
+}
 
 /** A loaded model, or null while it loads or if it failed. */
 export function modelReady(file: string): THREE.Object3D | null {
@@ -54,6 +60,7 @@ export function modelReady(file: string): THREE.Object3D | null {
 export async function registerModel(file: string, data: ArrayBuffer): Promise<THREE.Object3D> {
   const obj = await parseModel(file, data);
   cache.set(file, obj);
+  failed.delete(file);
   return obj;
 }
 
@@ -69,6 +76,7 @@ export function loadModel(file: string): Promise<THREE.Object3D> {
         return r.arrayBuffer();
       })
       .then((buf) => registerModel(file, buf))
+      .catch((e: Error) => { failed.set(file, e.message); throw e; })
       .finally(() => pending.delete(file));
     pending.set(file, p);
   }
@@ -126,4 +134,17 @@ export function modelTriangles(obj: THREE.Object3D): { vertices: Float32Array; i
   const indices = new Uint32Array(verts.length / 3);
   for (let i = 0; i < indices.length; i++) indices[i] = i;
   return { vertices: new Float32Array(verts), indices };
+}
+
+/** What the editor shows about a placed model. */
+export interface ModelReport {
+  triangles: number;
+  /** Placed size, metres (x, y, z). */
+  size: [number, number, number];
+}
+
+export function modelReport(src: THREE.Object3D, m: FacilityModel): ModelReport {
+  const placed = placeModel(src, m);
+  const size = new THREE.Box3().setFromObject(placed).getSize(new THREE.Vector3());
+  return { triangles: modelTriangles(placed).indices.length / 3, size: [size.x, size.y, size.z] };
 }

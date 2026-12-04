@@ -86,3 +86,16 @@ describe("fitOpening", () => {
     expect(r).toBeNull();
   });
 });
+
+describe("fitOpening from a click beyond the doorway", () => {
+  test("a click 0.8 m inside the room still finds the wall line", () => {
+    // Side walls of a room, far apart, so the old search saw no doorway.
+    const boxes: Box[] = [...xWallBoxes(), { min: [-4.2, 0, -5], max: [-4, 3, 5] }, { min: [4, 0, -5], max: [4.2, 3, 5] }];
+    const r = fitOpening([0.2, 1, 0.8], makeCast(boxes));
+    expect(r).not.toBeNull();
+    expect(r!.size[0]).toBeCloseTo(1.0);
+    expect(r!.size[2]).toBeCloseTo(0.2);
+    expect(r!.pos[0]).toBeCloseTo(0);
+    expect(r!.pos[2]).toBeCloseTo(0);
+  });
+});

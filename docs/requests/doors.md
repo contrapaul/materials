@@ -26,3 +26,5 @@ ideally using the models' bounding boxes or a fixed open distance.
 
 This blocks the P9 doors card's "Look at it" step in the editor (fit a door
 to the south doorway and the partition doorway on building-test).
+
+**Done 2026-12-04 (lead):** the editor camera falls back to a 20 m square around the start when the room has no shell.

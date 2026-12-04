@@ -419,7 +419,7 @@ function modelFields(host: HTMLElement, e: { id: string; file: string; pos: [num
   } else {
     host.append(emptyNote("Loading..."));
   }
-  host.append(emptyNote("To load next time, copy the file into public/models/. [Paul]"));
+  host.append(emptyNote("To load next time, copy the file into public/models/."));
 }
 
 function voxelFields(host: HTMLElement, f: Facility) {

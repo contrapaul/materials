@@ -34,17 +34,19 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
   // but not past the room's edge, so a small room still opens in frame.
   const start = editor.facility.playerStart;
   const shell = editor.facility.shell;
-  const minX = Math.min(...shell.map((b) => b.pos[0] - b.size[0] / 2)) + 0.4;
-  const maxX = Math.max(...shell.map((b) => b.pos[0] + b.size[0] / 2)) - 0.4;
-  const minZ = Math.min(...shell.map((b) => b.pos[2] - b.size[2] / 2)) + 0.4;
-  const maxZ = Math.max(...shell.map((b) => b.pos[2] + b.size[2] / 2)) - 0.4;
+  // A room made only of models (P9) has no shell yet when the view opens
+  // (models load later): use a 20 m square around the start instead.
+  const span = (lo: (b: (typeof shell)[number]) => number, hi: (b: (typeof shell)[number]) => number, at: number): [number, number] =>
+    shell.length ? [Math.min(...shell.map(lo)) + 0.4, Math.max(...shell.map(hi)) - 0.4] : [at - 10, at + 10];
+  const [minX, maxX] = span((b) => b.pos[0] - b.size[0] / 2, (b) => b.pos[0] + b.size[0] / 2, start.pos[0]);
+  const [minZ, maxZ] = span((b) => b.pos[2] - b.size[2] / 2, (b) => b.pos[2] + b.size[2] / 2, start.pos[2]);
   const dir = new THREE.Vector3(Math.sin(start.yaw), 0, Math.cos(start.yaw));
   let backLimit = CAM.openBack;
   if (dir.x > 0.01) backLimit = Math.min(backLimit, (maxX - start.pos[0]) / dir.x);
   else if (dir.x < -0.01) backLimit = Math.min(backLimit, (minX - start.pos[0]) / dir.x);
   if (dir.z > 0.01) backLimit = Math.min(backLimit, (maxZ - start.pos[2]) / dir.z);
   else if (dir.z < -0.01) backLimit = Math.min(backLimit, (minZ - start.pos[2]) / dir.z);
-  const ceilingY = Math.max(...shell.map((b) => b.pos[1] + b.size[1] / 2)) - 0.6; // below the ceiling
+  const ceilingY = shell.length ? Math.max(...shell.map((b) => b.pos[1] + b.size[1] / 2)) - 0.6 : Infinity; // below the ceiling
   const back = Math.max(0.5, backLimit);
   const camY = Math.min(start.pos[1] + CAM.openUp, ceilingY);
   const center = new THREE.Vector3((minX + maxX) / 2, 0.6, (minZ + maxZ) / 2);

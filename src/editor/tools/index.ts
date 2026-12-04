@@ -193,7 +193,16 @@ function placeFitDoor(): Tool {
     if (!hit.cast) return null;
     const cast = (origin: [number, number, number], dir: [number, number, number], max: number) =>
       hit.cast!(new THREE.Vector3(...origin), new THREE.Vector3(...dir), max);
-    return fitOpening([hit.point.x, hit.point.y, hit.point.z], cast);
+    // The search starts 1 m above the floor: up from a floor click, or from
+    // the floor under a click on a wall or jamb.
+    const p = hit.point.clone();
+    if (hit.normal.y < 0.7) {
+      p.addScaledVector(hit.normal, 0.05);
+      const down = hit.cast(p, new THREE.Vector3(0, -1, 0), 5);
+      if (down === null) return null;
+      p.y -= down;
+    }
+    return fitOpening([p.x, p.y + 1, p.z], cast);
   };
   return {
     id: "place-fit-door",

@@ -2,6 +2,20 @@
 
 Newest entry first.
 
+## 2026-12-04: P9 buildings from CAD (core, builders, browser check)
+
+**Asked:** start P9 (Paul will model the building in Fusion and lay out doors, lights and benches on it), using the Spark and both V100s.
+
+**Lead (4da6112, 7cf4d13):** `Facility.models` (file under `public/models/`, pos, rotY, scale in metres per file unit, upAxis, collide); `src/model/` loads OBJ, STL, glTF, FBX, 3MF, USDZ with three.js loaders; one Rapier trimesh collider per solid model; a room may be models with no shell. Sample building `public/models/sample-building.obj` (mm, Z up; `tools/make-sample-building.mjs`) and room `building-test`. Door drawing moved to `src/doors/` (`createDoorView`); `PickHit.cast` for tools that measure.
+
+**Builders, one per server:** model on the Spark (materials kept and lit, meshes merged by material, 500 000 triangle limit, `suggestScale`), editor on V100 gpu0 (Add model, model inspector with units, up axis and solid, problems, move and turn), doors on V100 gpu1 (Fit door tool, door with frame, handle and lock light that slides or swings open). Merged in that order, preflight green after each.
+
+**Lead fixes after merge:** the editor camera opens a room with no shell (it had NaN bounds); Fit door scans across the wall line, so a click that lands on the floor beyond a doorway still fits (new test); the tool starts its search 1 m above the floor under the click; `window.lab.facility` for testing; Vitest and the dev watcher skip `.swarm/` (swarm now keeps worktrees in `.swarm/worktrees/`); `wrangler.jsonc` so Workers Builds stops generating its own config (the deploy failed on the Worker name).
+
+**Checked in the browser:** the sample building draws and is solid (walking into the south wall stops at z 4.43, the doorway lets you through); the editor opens it, the inspector reads 120 triangles, 16 x 3.4 x 10 m, millimetres, Z up; Fit door on the south doorway gives pos (0, 1.1, 4.9), size 1.2 x 2.2 x 0.2, exactly the opening; a locked training-room door shows panel, frame and handle and swings open on `openDoor`.
+
+**Not verified:** FBX, 3MF and USDZ loading (no sample files); Add model through the file picker (needs a real click on a file dialog); Fit door on a Z wall in the browser (unit tested only); every door thinner than 0.3 m swings rather than slides, which is all of them at 0.2 m. P9 is done when Paul's own export walks with doors, lights and benches.
+
 ## 2026-12-04: tool steel row is now annealed tool steel
 
 **Asked:** Paul said to change the tool steel row, since hardened tool steel absorbed the most impact energy (649 J) though it is brittle in real life.

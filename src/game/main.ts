@@ -105,4 +105,4 @@ status.textContent = "Click to look around. WASD to walk, E at a bench, N for th
 handle(training.start());
 
 // Test hook, as in the spike page.
-(window as unknown as { lab: unknown }).lab = { player, benches, loop, room, input, training, notebook, hud, notebookView };
+(window as unknown as { lab: unknown }).lab = { player, benches, loop, room, input, training, notebook, hud, notebookView, facility };

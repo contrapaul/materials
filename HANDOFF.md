@@ -2,6 +2,14 @@
 
 Newest entry first.
 
+## 2026-12-04: tool steel row is now annealed tool steel
+
+**Asked:** Paul said to change the tool steel row, since hardened tool steel absorbed the most impact energy (649 J) though it is brittle in real life.
+
+**Done:** id 22 is now "annealed tool steel": yield 380 MPa, tensile 650 MPa, elongation 15%, compressive 380 MPa (was 1500, 1800, 2%, 1500). Hardness re-measured by the indenter: 235 HV (annealed tool steel is about 200 to 250). Impact now 380 J, beside mild steel (371) and titanium (360); stainless leads at 388. The id is unchanged, so saved notebooks still match.
+
+**Not done:** no hardened tool steel row. At 2% elongation the lattice still gave it 649 J, so a hard, brittle steel needs a change to the impact model, not just a table row.
+
 ## 2026-12-03: P8 more materials and a data panel
 
 **Asked:** start P8. PLAN.md had no P8; Paul chose more materials plus a data panel.
@@ -16,7 +24,7 @@ Newest entry first.
 
 **Checked in the browser:** Data tab at 375 px with no sideways page scroll, sorted by cost and by food contact, filtered to plastic; lunchbox marks for PP (all met) and acrylic (food contact and recyclable not met); stainless steel on the tensile bench reads 240 GPa on WebGPU (the lattice reads mild steel 20% high too). 398 tests green.
 
-**Open, for Paul:** hardened tool steel absorbs the most impact energy (649 J), though real tool steel is brittle; asked whether to change its row. Check the selection numbers you know better. Lattice limits as before: strengths read about 25% high for steels and brass; alumina reads 970 HV (handbook about 1500), tool steel 1160 (about 750).
+**Open, for Paul:** tool steel row changed (see 2026-12-04). Check the selection numbers you know better. Lattice limits as before: strengths read about 25% high for steels and brass; alumina reads 970 HV (handbook about 1500).
 
 ## 2026-12-03: P7 training and jobs
 

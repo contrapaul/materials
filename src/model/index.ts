@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+import { MTLLoader } from "three/examples/jsm/loaders/MTLLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
 import { USDLoader } from "three/examples/jsm/loaders/USDLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Facility, FacilityModel } from "../core/types";
 
 // Models made in CAD (P9): a building exported from Fusion, placed in a
@@ -14,31 +16,153 @@ import type { Facility, FacilityModel } from "../core/types";
 /** File extensions the loader reads. */
 export const MODEL_FORMATS = ["obj", "stl", "glb", "gltf", "fbx", "3mf", "usdz"] as const;
 
+/** Largest file we will load; bigger files fail with a plain reason. */
+export const MODEL_MAX_TRIANGLES = 500000;
+
 export function modelFormat(file: string): (typeof MODEL_FORMATS)[number] | null {
   const ext = file.split(".").pop()?.toLowerCase() ?? "";
   return (MODEL_FORMATS as readonly string[]).includes(ext) ? (ext as (typeof MODEL_FORMATS)[number]) : null;
 }
 
+// --- materials -----------------------------------------------------------
+
+const DEFAULT_COLOR = 0xb8b8b8;
+
+function firstMaterial(m: THREE.Material | THREE.Material[] | undefined): THREE.Material | null {
+  if (!m) return null;
+  return Array.isArray(m) ? m[0] ?? null : m;
+}
+
+/** MeshStandardMaterial that keeps the source colour, opacity and map. */
+export function standardMaterial(m: THREE.Material | THREE.Material[] | undefined): THREE.MeshStandardMaterial {
+  const src = firstMaterial(m) as THREE.MeshStandardMaterial & { map?: THREE.Texture | null; opacity?: number } | null;
+  const opacity = src?.opacity ?? 1;
+  const mat = new THREE.MeshStandardMaterial({
+    color: src?.color ? src.color.clone() : DEFAULT_COLOR,
+    map: src?.map ?? null,
+    opacity,
+    transparent: opacity < 1,
+    side: src?.side ?? THREE.FrontSide,
+    roughness: 0.85,
+    metalness: 0.05,
+  });
+  return mat;
+}
+
+function materialKey(mat: THREE.MeshStandardMaterial): string {
+  return [
+    mat.color.getHexString(),
+    mat.map?.uuid ?? "",
+    mat.opacity.toFixed(3),
+    mat.side,
+  ].join("|");
+}
+
+// --- geometry merging ----------------------------------------------------
+
+const KEEP_ATTRS = new Set(["position", "normal", "uv"]);
+
+function normalizeGeometry(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  let g = geo.index ? geo.toNonIndexed() : geo.clone();
+  for (const name of Object.keys(g.attributes)) {
+    if (!KEEP_ATTRS.has(name)) g.deleteAttribute(name);
+  }
+  if (!g.attributes.normal) g.computeVertexNormals();
+  return g;
+}
+
+function mergeMeshes(meshes: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }[]): THREE.Object3D {
+  // Match the attribute sets so mergeGeometries can combine them, then
+  // build one mesh per material (a building with 500 parts draws in a few calls).
+  const attributeSets = meshes.map(({ geo }) => Object.keys(geo.attributes).sort().join(","));
+  const common = attributeSets.reduce((a, b) => {
+    const sa = new Set(a.split(","));
+    return b.split(",").filter((x) => sa.has(x)).sort().join(",");
+  });
+  const wanted = new Set(common ? common.split(",") : ["position"]);
+  const byKey = new Map<string, { mat: THREE.MeshStandardMaterial; geos: THREE.BufferGeometry[] }>();
+  for (const { geo, mat } of meshes) {
+    for (const name of Object.keys(geo.attributes)) {
+      if (!wanted.has(name)) geo.deleteAttribute(name);
+    }
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    const key = materialKey(mat);
+    const group = byKey.get(key) ?? { mat, geos: [] };
+    group.geos.push(geo);
+    byKey.set(key, group);
+  }
+  const root = new THREE.Group();
+  for (const { mat, geos } of byKey.values()) {
+    const merged = mergeGeometries(geos, false);
+    if (merged) {
+      root.add(new THREE.Mesh(merged, mat));
+    } else {
+      for (const g of geos) root.add(new THREE.Mesh(g, mat));
+    }
+  }
+  return root;
+}
+
+/** How many triangles an object has (headless, world frame). */
+export function triangleCount(obj: THREE.Object3D): number {
+  let n = 0;
+  obj.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh) n += mesh.geometry.getAttribute("position").count / 3;
+  });
+  return n;
+}
+
+/** Throw a plain reason when an object is over the triangle limit. */
+export function assertTriangleLimit(triangles: number, file: string): void {
+  if (triangles > MODEL_MAX_TRIANGLES) {
+    throw new Error(`${file}: ${triangles} triangles (limit ${MODEL_MAX_TRIANGLES})`);
+  }
+}
+
+// --- parsing ---------------------------------------------------------------
+
 /** Parse a model file's bytes into a three.js object, in the file's own
- *  units and axes. */
-export async function parseModel(file: string, data: ArrayBuffer): Promise<THREE.Object3D> {
+ *  units and axes. mtlText is the companion .mtl file, when there is one. */
+export async function parseModel(file: string, data: ArrayBuffer, mtlText?: string): Promise<THREE.Object3D> {
   const fmt = modelFormat(file);
+  let root: THREE.Object3D;
   switch (fmt) {
-    case "obj": return new OBJLoader().parse(new TextDecoder().decode(data));
+    case "obj": {
+      const loader = new OBJLoader();
+      if (mtlText) loader.setMaterials(new MTLLoader().parse(mtlText, ""));
+      root = loader.parse(new TextDecoder().decode(data));
+      break;
+    }
     case "stl": {
       const geo = new STLLoader().parse(data);
-      return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xb8b8b8 }));
+      root = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: DEFAULT_COLOR }));
+      break;
     }
     case "glb":
     case "gltf": {
       const gltf = await new GLTFLoader().parseAsync(data, "");
-      return gltf.scene;
+      root = gltf.scene;
+      break;
     }
-    case "fbx": return new FBXLoader().parse(data, "");
-    case "3mf": return new ThreeMFLoader().parse(data);
-    case "usdz": return new USDLoader().parse(data);
+    case "fbx": root = new FBXLoader().parse(data, ""); break;
+    case "3mf": root = new ThreeMFLoader().parse(data); break;
+    case "usdz": root = new USDLoader().parse(data); break;
     default: throw new Error(`${file}: not a model file (${MODEL_FORMATS.join(", ")})`);
   }
+  root.updateMatrixWorld(true);
+  const meshes: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }[] = [];
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mat = standardMaterial(mesh.material);
+    const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+    meshes.push({ geo: normalizeGeometry(geo), mat });
+  });
+  if (meshes.length === 0) throw new Error(`${file}: no meshes found`);
+  const merged = mergeMeshes(meshes);
+  assertTriangleLimit(triangleCount(merged), file);
+  return merged;
 }
 
 const cache = new Map<string, THREE.Object3D>();
@@ -57,8 +181,8 @@ export function modelReady(file: string): THREE.Object3D | null {
 
 /** Use these bytes for a file (the editor's file picker, before the file
  *  is copied into public/models/). */
-export async function registerModel(file: string, data: ArrayBuffer): Promise<THREE.Object3D> {
-  const obj = await parseModel(file, data);
+export async function registerModel(file: string, data: ArrayBuffer, mtlText?: string): Promise<THREE.Object3D> {
+  const obj = await parseModel(file, data, mtlText);
   cache.set(file, obj);
   failed.delete(file);
   return obj;
@@ -71,11 +195,16 @@ export function loadModel(file: string): Promise<THREE.Object3D> {
   let p = pending.get(file);
   if (!p) {
     p = fetch(import.meta.env.BASE_URL + file)
-      .then((r) => {
+      .then(async (r) => {
         if (!r.ok) throw new Error(`${file}: ${r.status} (copy it into public/${file})`);
-        return r.arrayBuffer();
+        const buf = await r.arrayBuffer();
+        let mtlText: string | undefined;
+        if (modelFormat(file) === "obj") {
+          const r2 = await fetch(import.meta.env.BASE_URL + file.replace(/\.obj$/i, ".mtl"));
+          if (r2.ok) mtlText = await r2.text();
+        }
+        return registerModel(file, buf, mtlText);
       })
-      .then((buf) => registerModel(file, buf))
       .catch((e: Error) => { failed.set(file, e.message); throw e; })
       .finally(() => pending.delete(file));
     pending.set(file, p);
@@ -147,4 +276,22 @@ export function modelReport(src: THREE.Object3D, m: FacilityModel): ModelReport 
   const placed = placeModel(src, m);
   const size = new THREE.Box3().setFromObject(placed).getSize(new THREE.Vector3());
   return { triangles: modelTriangles(placed).indices.length / 3, size: [size.x, size.y, size.z] };
+}
+
+/** A units hint for a model placed at its current scale: when the placed
+ *  model is over 200 m across it is probably millimetres or centimetres,
+ *  and the hint picks the one that makes the largest side 2 to 200 m.
+ *  Null when the model already fits. */
+export function suggestScale(src: THREE.Object3D, m: FacilityModel): number | null {
+  const placed = placeModel(src, { ...m, scale: 1 });
+  const size = new THREE.Box3().setFromObject(placed).getSize(new THREE.Vector3());
+  const largest = Math.max(size.x, size.y, size.z);
+  if (largest >= 2 && largest <= 200) return null;
+  if (largest > 200) {
+    for (const candidate of [0.001, 0.01]) {
+      const next = largest * candidate;
+      if (next >= 2 && next <= 200) return candidate;
+    }
+  }
+  return null;
 }

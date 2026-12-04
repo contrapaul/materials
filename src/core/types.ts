@@ -21,6 +21,10 @@ export interface Facility {
   /** Painted voxel blocks (a later editor paints these). Filled into one
    *  VoxelVolume and drawn with DART's VolumeMesh. Size is the voxel edge. */
   voxels?: VoxelLayer;
+  /** P9: buildings and other models made in CAD (Fusion) and exported to
+   *  a mesh file under public/models/. Drawn as they are and solid where
+   *  collide is not false. A room may have models and no shell boxes. */
+  models?: FacilityModel[];
   lights?: FacilityLight[];
   lighting?: FacilityLighting;
   playerStart: { pos: Vec3; yaw: number };
@@ -62,6 +66,26 @@ export interface Prim extends Box {
   behaviour: "solid" | "decor";
   /** A surface name from the look role's data/surfaces.json, if any. */
   surface?: string;
+}
+
+/** A mesh file placed in the room (P9). Loaded by src/model/. */
+export interface FacilityModel {
+  id: string;
+  /** Path under public/, e.g. "models/lab.obj". The extension picks the
+   *  loader: MODEL_FORMATS in src/model/index.ts. */
+  file: string;
+  /** Where the model's origin goes, metres. */
+  pos: Vec3;
+  /** Degrees about Y, applied after upAxis. */
+  rotY?: number;
+  /** Metres per model unit: 0.001 for a file in millimetres, 0.01 for
+   *  centimetres, 1 for metres. Default 1. */
+  scale?: number;
+  /** Which way is up in the file. CAD files are often Z up; the game is
+   *  Y up. Default "y". */
+  upAxis?: "y" | "z";
+  /** false: drawn only, nothing collides with it. Default true. */
+  collide?: boolean;
 }
 
 export interface VoxelLayer {

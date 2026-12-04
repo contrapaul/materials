@@ -5,6 +5,7 @@ import { Input } from "../core/input";
 import { startLoop } from "../core/loop";
 import { PlayerController } from "../player/controller";
 import { buildFacility } from "../level/build";
+import { preloadModels } from "../model/index";
 import { Benches } from "../bench/index";
 import type { Facility } from "../core/types";
 import { createUi } from "../ui/index";
@@ -35,6 +36,7 @@ if (params.get("from") === "editor") {
 
 const { renderer, scene, camera } = createRenderer(canvas, { fog: [30, 80] });
 const { rapier, world } = await createPhysics();
+for (const e of await preloadModels(room)) console.warn(`[model] ${e}`);
 const facility = buildFacility(room, scene, rapier, world);
 const input = new Input(canvas);
 const start = new THREE.Vector3(...room.playerStart.pos);

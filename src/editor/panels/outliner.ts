@@ -4,9 +4,10 @@ import type { EntryKind, EntryRef } from "../types";
 
 export interface OutlinerGroup { title: string; rows: EntryRef[] }
 
-const LIST_KEY: Record<string, string> = { shell: "shell", prim: "prims", bench: "benches", door: "doors", light: "lights" };
+const LIST_KEY: Record<string, string> = { shell: "shell", prim: "prims", bench: "benches", door: "doors", light: "lights", model: "models" };
 
 const TITLES: [string, EntryKind][] = [
+  ["Models", "model"],
   ["Shell", "shell"],
   ["Prims", "prim"],
   ["Benches", "bench"],

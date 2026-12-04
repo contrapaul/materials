@@ -7,7 +7,7 @@ import type { FacilityDoc } from "./doc";
 
 /** What can be selected. Single things (start, voxels, lighting, meta) use
  *  their kind as their id. */
-export type EntryKind = "shell" | "prim" | "light" | "bench" | "door" | "start" | "voxels" | "lighting" | "meta";
+export type EntryKind = "shell" | "prim" | "light" | "bench" | "door" | "model" | "start" | "voxels" | "lighting" | "meta";
 
 export interface EntryRef {
   kind: EntryKind;

@@ -34,7 +34,8 @@ export function readRoomFile(text: string): ImportResult {
     if (typeof f.meta.id !== "string" || !f.meta.id) errors.push("meta.id is missing");
     if (typeof f.meta.name !== "string") errors.push("meta.name is missing");
   }
-  if (!Array.isArray(f.shell) || f.shell.length === 0) errors.push("missing shell boxes");
+  if (!Array.isArray(f.shell)) errors.push("missing shell boxes");
+  else if (f.shell.length === 0 && !(f.models?.length)) errors.push("missing shell boxes or models");
   if (!f.playerStart || typeof f.playerStart !== "object") errors.push("missing playerStart");
   else if (!Array.isArray(f.playerStart.pos) || f.playerStart.pos.length !== 3) errors.push("playerStart.pos is missing");
   if (!Array.isArray(f.benches)) errors.push("missing benches");

@@ -2,6 +2,7 @@ import { materialId } from "../voxel/materials";
 import type { Facility } from "../core/types";
 import { selectionDef } from "../training/selection";
 import { MEASURES } from "../training/measures";
+import { MODEL_FORMATS, modelFormat } from "../model/index";
 
 // Pure validator: no three.js, no physics. Returns plain problems.
 // Bounds and solid-prim checks treat boxes as axis aligned (prims keep rot
@@ -30,6 +31,11 @@ export function validateFacility(f: Facility): string[] {
   for (const l of f.lights ?? []) checkId(l.id, "light");
   for (const b of f.benches) checkId(b.id, "bench");
   for (const d of f.doors ?? []) checkId(d.id, "door");
+  for (const m of f.models ?? []) {
+    checkId(m.id, "model");
+    if (!modelFormat(m.file)) problems.push(`model ${m.id}: ${m.file} is not one of ${MODEL_FORMATS.join(", ")}`);
+    if (m.scale !== undefined && !(m.scale > 0)) problems.push(`model ${m.id}: scale must be positive`);
+  }
 
   for (const b of f.shell) {
     try { materialId(b.material); } catch { problems.push(`shell ${b.id}: unknown voxel material ${b.material}`); }
@@ -51,7 +57,8 @@ export function validateFacility(f: Facility): string[] {
       max[i] = Math.max(max[i], b.pos[i] + b.size[i] / 2);
     }
   }
-  const within = (p: Vec3) =>
+  // A room built from models alone has no shell to check against.
+  const within = (p: Vec3) => f.shell.length === 0 ||
     p[0] >= min[0] && p[0] <= max[0] && p[1] >= min[1] && p[1] <= max[1] && p[2] >= min[2] && p[2] <= max[2];
 
   for (const b of f.benches) {

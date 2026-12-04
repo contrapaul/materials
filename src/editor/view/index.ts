@@ -6,6 +6,7 @@ import { TransformControls } from "three/examples/jsm/controls/TransformControls
 import type RAPIER from "@dimforge/rapier3d-compat";
 import type { Rapier } from "../../physics/world";
 import { buildFacility } from "../../level/build";
+import { modelReady, preloadModels } from "../../model/index";
 import { MesherPool } from "../../voxel/mesher-pool";
 import type { BuiltFacility } from "../../core/types";
 import type { Editor, EntryRef, PickHit } from "../types";
@@ -90,6 +91,14 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
     markerData = new Map();
     const f = editor.facility;
     built = buildFacility(f, scene, rapier, world, mesher);
+    // Models still loading: build again once they arrive.
+    const waiting = (f.models ?? []).filter((m) => !modelReady(m.file)).map((m) => m.file);
+    if (waiting.length) {
+      void preloadModels(f).then((errors) => {
+        for (const e of errors) console.warn(`[model] ${e}`);
+        if (waiting.some((file) => modelReady(file))) rebuild();
+      });
+    }
     for (const b of f.benches ?? []) addMarker("bench", b.id, markerFor("bench", b));
     for (const l of f.lights ?? []) addMarker("light", l.id, markerFor("light", l));
     for (const d of f.doors ?? []) if (!d.requires || d.requires.length === 0) addMarker("door", d.id, markerFor("door", d));

@@ -1,0 +1,15 @@
+{
+  "meta": { "id": "building-test", "name": "Building test (P9)" },
+  "shell": [],
+  "models": [
+    { "id": "building", "file": "models/sample-building.obj", "pos": [0, 0, 0], "scale": 0.001, "upAxis": "z" }
+  ],
+  "lighting": { "ambient": "#dfe6ee", "ambientIntensity": 0.6, "background": "#dfe5ec" },
+  "lights": [
+    { "id": "sun", "kind": "point", "pos": [-3, 6, 0], "colour": "#ffffff", "intensity": 40, "range": 30, "castShadow": true }
+  ],
+  "playerStart": { "pos": [-3, 0, 3], "yaw": 0 },
+  "benches": [
+    { "id": "tensile-1", "kind": "tensile", "pos": [-3, 0.92, -3.8], "facing": 0, "reach": 1.8 }
+  ]
+}

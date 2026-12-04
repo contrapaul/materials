@@ -9,6 +9,7 @@ import { VoxelVolume } from "../voxel/chunk";
 import { VolumeMesh } from "../voxel/volume-mesh";
 import { surfaceMaterial } from "../render/surfaces";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
+import { modelReady, modelTriangles, placeModel } from "../model/index";
 
 // Builds a Facility into meshes and colliders. Pure level data plus
 // three.js and Rapier; nothing here touches the DOM.
@@ -80,6 +81,24 @@ export function buildFacility(
           body,
         );
       }
+    }
+  }
+
+  // Models (P9): drawn only once loaded (preloadModels in src/model/);
+  // solid ones get a trimesh collider from their own triangles.
+  for (const m of f.models ?? []) {
+    const src = modelReady(m.file);
+    if (!src) continue;
+    const obj = placeModel(src, m);
+    obj.traverse((o) => {
+      o.userData.entry = { kind: "model", id: m.id };
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = true;
+    });
+    group.add(obj);
+    if (m.collide !== false) {
+      const { vertices, indices } = modelTriangles(obj);
+      if (indices.length >= 3) world.createCollider(rapier.ColliderDesc.trimesh(vertices, indices), body);
     }
   }
 

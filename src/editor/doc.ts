@@ -8,7 +8,7 @@ import type { EntryKind, EntryRef } from "./types";
 const MAX_UNDO = 200;
 
 /** Which Facility list holds each listed kind. */
-const LISTS = { shell: "shell", prim: "prims", light: "lights", bench: "benches", door: "doors" } as const;
+const LISTS = { shell: "shell", prim: "prims", light: "lights", bench: "benches", door: "doors", model: "models" } as const;
 type ListKind = keyof typeof LISTS;
 const isList = (k: EntryKind): k is ListKind => k in LISTS;
 

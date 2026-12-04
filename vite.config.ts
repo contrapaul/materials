@@ -1,5 +1,7 @@
+/// <reference types="vitest/config" />
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
+import { configDefaults } from "vitest/config";
 
 // Rapier setup copied from DART (OPS-02): "@dimforge/rapier3d-compat" imports
 // resolve to a shim over the non-compat build, so the WebAssembly ships as its
@@ -18,6 +20,10 @@ export default defineConfig({
     ],
   },
   optimizeDeps: { exclude: ["@dimforge/rapier3d"] },
+  // Swarm builders work in git worktrees under .swarm/worktrees/: their
+  // tests and file changes are not this checkout's.
+  test: { exclude: [...configDefaults.exclude, ".swarm/**"] },
+  server: { watch: { ignored: ["**/.swarm/**"] } },
   build: {
     rollupOptions: {
       input: {

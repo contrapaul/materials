@@ -43,6 +43,10 @@ export class Input {
    *  cursor while no frame loop reads the mouse yet, so the camera does not
    *  turn and the player has lost the pointer for nothing. */
   ready = false;
+  /** Whether a click on the view may take the mouse now. The game says no
+   *  while a bench panel or the notebook is open: a stray click there (for
+   *  one, a select's dropdown closing over the view) hid the cursor. */
+  lockAllowed: () => boolean = () => true;
   /** Move to use in place of the computed one (the range page auto-strafe
    *  feeds a sideways vector here). Null until set. */
   moveOverride: { x: number; y: number } | null = null;
@@ -75,7 +79,7 @@ export class Input {
 
   constructor(private canvas: HTMLCanvasElement) {
     canvas.addEventListener("click", () => {
-      if (this.ready && !this.locked) this.requestLock();
+      if (this.ready && !this.locked && this.lockAllowed()) this.requestLock();
     });
     document.addEventListener("pointerlockerror", () => {
       // Firefox reports a refused request only here, never as a rejected

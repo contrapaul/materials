@@ -47,6 +47,7 @@ const eye = new THREE.Vector3();
 const feet = new THREE.Vector3();
 
 const ui = createUi(input, canvas);
+input.lockAllowed = () => !benches.active && !notebookView.open;
 
 // P7: the notebook and the intern checklist. ?unlock=1 opens everything.
 const store = (() => { try { return localStorage; } catch { return null; } })();

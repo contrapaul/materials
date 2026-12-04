@@ -25,3 +25,5 @@
 .ed-problems-count { background: none; border: 1px solid var(--ed-line); border-radius: 5px; color: var(--ed-ink-dim); padding: 4px 8px; cursor: pointer; font-size: 11px; }
 #bar input.ed-name { background: transparent; color: var(--ed-ink); border: 1px solid transparent; border-radius: 5px; padding: 4px 6px; flex: 1; min-width: 80px; font-size: 13px; }
 #bar input.ed-name:hover, #bar input.ed-name:focus { border-color: var(--ed-line); outline: none; }
+
+.ed-add-model { text-align: left; padding: 2px 8px 6px; opacity: .8; font-size: 11px; }

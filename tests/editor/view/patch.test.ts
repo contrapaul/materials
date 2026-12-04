@@ -33,3 +33,10 @@ describe("patchFor", () => {
     expect(out).toEqual({ pos: [3, 0, 4], yaw: Math.PI });
   });
 });
+
+describe("patchFor model", () => {
+  it("turns about Y only and writes pos and rotY", () => {
+    const out = patchFor("model", { pos: [1, 2, 3] }, d([4, 0.5, 6], [0, 45, 0], [1, 1, 1]));
+    expect(out).toEqual({ pos: [4, 0.5, 6], rotY: 45 });
+  });
+});

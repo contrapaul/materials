@@ -6,7 +6,7 @@ import { TransformControls } from "three/examples/jsm/controls/TransformControls
 import type RAPIER from "@dimforge/rapier3d-compat";
 import type { Rapier } from "../../physics/world";
 import { buildFacility } from "../../level/build";
-import { modelReady, preloadModels } from "../../model/index";
+import { modelReady, modelMatrix, preloadModels } from "../../model/index";
 import { MesherPool } from "../../voxel/mesher-pool";
 import type { BuiltFacility } from "../../core/types";
 import type { Editor, EntryRef, PickHit } from "../types";
@@ -18,7 +18,7 @@ export interface EditorView { dispose(): void; }
 
 const GRID = 0.1;
 const ROTATE_STEP = 15;
-const HANDLE_KINDS = new Set(["prim", "light", "door", "bench", "start"]);
+const HANDLE_KINDS = new Set(["prim", "light", "door", "bench", "start", "model"]);
 
 export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, world: RAPIER.World): EditorView {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -175,6 +175,11 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
       proxy.position.set(d.pos[0], d.pos[1], d.pos[2]);
       proxy.rotation.set(0, 0, 0);
       proxy.scale.set(d.size[0], d.size[1], d.size[2]);
+    } else if (ref.kind === "model") {
+      const m = entry as { pos: [number, number, number]; rotY?: number };
+      proxy.position.set(m.pos[0], m.pos[1], m.pos[2]);
+      proxy.rotation.set(0, (m.rotY ?? 0) * Math.PI / 180, 0);
+      proxy.scale.set(1, 1, 1);
     } else if (ref.kind === "light") {
       const l = entry as { pos: [number, number, number]; rot?: [number, number, number] };
       proxy.position.set(l.pos[0], l.pos[1], l.pos[2]);
@@ -198,10 +203,20 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
     if (!ref) return;
     const obj = objectFor(ref);
     if (!obj) return;
-    obj.position.copy(proxy.position);
-    obj.scale.copy(proxy.scale);
-    obj.rotation.copy(proxy.rotation);
-    if (ref.kind === "start") obj.position.y = proxy.position.y + 0.08;
+    if (ref.kind === "model") {
+      const f = editor.facility;
+      const m = (f.models ?? []).find((mm) => mm.id === ref.id);
+      if (m) {
+        obj.matrixAutoUpdate = false;
+        obj.matrix.copy(modelMatrix({ ...m, pos: [proxy.position.x, proxy.position.y, proxy.position.z], rotY: proxy.rotation.y * 180 / Math.PI }));
+        obj.updateMatrixWorld(true);
+      }
+    } else {
+      obj.position.copy(proxy.position);
+      obj.scale.copy(proxy.scale);
+      obj.rotation.copy(proxy.rotation);
+      if (ref.kind === "start") obj.position.y = proxy.position.y + 0.08;
+    }
   });
 
   controls.addEventListener("dragging-changed", (e) => {

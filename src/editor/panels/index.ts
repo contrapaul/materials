@@ -7,12 +7,14 @@ import { groupOutliner } from "./outliner";
 import { problemsFor, problemsLabel } from "./problems";
 import { isFolded, toggleFolded } from "./fold";
 import { degToRad, radToDeg, round3 } from "./fields";
+import { UNITS, unitsScale, unitsValue } from "./model";
+import { modelError, modelReady, modelReport, MODEL_FORMATS, registerModel } from "../../model/index";
 
 export interface PanelRoots { bar: HTMLElement; left: HTMLElement; right: HTMLElement }
 
 const SURFACE_NAMES = Object.keys((surfacesData as { surfaces: Record<string, unknown> }).surfaces);
 const MATERIAL_NAMES = (voxelData as { materials: { name: string }[] }).materials.map((m) => m.name);
-const LIST_KINDS = new Set<EntryKind>(["shell", "prim", "bench", "door", "light"]);
+const LIST_KINDS = new Set<EntryKind>(["shell", "prim", "bench", "door", "light", "model"]);
 
 export function createPanels(editor: Editor, roots: PanelRoots) {
   const bar = roots.bar, left = roots.left, right = roots.right;
@@ -78,6 +80,13 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
       head.textContent = `${isFolded(group.title) ? "\u25b8" : "\u25be"} ${group.title}`;
       head.addEventListener("click", () => { toggleFolded(group.title); renderOutliner(); });
       outliner.append(head);
+      if (group.title === "Models") {
+        const add = document.createElement("button");
+        add.className = "ed-row ed-add-model";
+        add.textContent = "+ Add model";
+        add.addEventListener("click", () => pickModelFile());
+        outliner.append(add);
+      }
       if (isFolded(group.title)) continue;
       for (const ref of group.rows) {
         const row = document.createElement("button");
@@ -108,6 +117,7 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
       case "lighting": lightingFields(inspector, f, (p) => editor.doc.change(sel, p)); break;
       case "meta": metaFields(inspector, f, (p) => editor.doc.change(sel, p)); break;
       case "voxels": voxelFields(inspector, f); break;
+      case "model": { const e = (f.models ?? []).find((m) => m.id === sel.id); if (e) modelFields(inspector, e, (p) => editor.doc.change(sel, p)); break; }
     }
   }
 
@@ -123,6 +133,32 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
       row.addEventListener("click", () => { if (p.ref) editor.select([p.ref as EntryRef]); });
       problems.append(row);
     }
+  }
+
+  async function pickModelFile() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = MODEL_FORMATS.map((e) => `.${e}`).join(",");
+    input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const bytes = await file.arrayBuffer();
+      const path = `models/${file.name}`;
+      try {
+        await registerModel(path, bytes);
+      } catch (e) {
+        window.alert(`Could not read ${file.name}: ${(e as Error).message}`);
+        return;
+      }
+      const f = editor.facility;
+      const m = { id: "", file: path, pos: [0, 0, 0] as [number, number, number], scale: 1, upAxis: "y" as const, collide: true };
+      // The model role's suggestScale is not on main yet; 1 = metres until then.
+      m.id = editor.doc.nextId("model");
+      const ref = editor.doc.add("model", m);
+      editor.select([ref]);
+      void f;
+    });
+    input.click();
   }
 
   function deleteSelection() {
@@ -356,6 +392,34 @@ function lightingFields(host: HTMLElement, f: Facility, change: (p: object) => v
 
 function metaFields(host: HTMLElement, f: Facility, change: (p: object) => void) {
   row(host, "name", textInput(f.meta.name, (v) => v && change({ name: v })));
+}
+
+function modelFields(host: HTMLElement, e: { id: string; file: string; pos: [number, number, number]; rotY?: number; scale?: number; upAxis?: "y" | "z"; collide?: boolean }, change: (p: object) => void) {
+  row(host, "file", textInput(e.file, (v) => v && change({ file: v })));
+  row(host, "pos", vec3Input(e.pos, 0.1, (v) => change({ pos: v })));
+  row(host, "turn (deg)", numInput(round3(e.rotY ?? 0), 1, (n) => change({ rotY: n })));
+  const currentScale = e.scale ?? 1;
+  const unitSel = selectInput([...UNITS.map((u) => u.label), "custom"], unitsValue(currentScale), (v) => {
+    const s = unitsScale(v);
+    if (s !== null) change({ scale: s });
+  });
+  row(host, "units", unitSel);
+  if (unitsValue(currentScale) === "custom") {
+    row(host, "scale (m/unit)", numInput(currentScale, 0.001, (n) => change({ scale: n })));
+  }
+  row(host, "up axis", selectInput(["y", "z"], e.upAxis ?? "y", (v) => change({ upAxis: v as "y" | "z" })));
+  row(host, "solid", checkbox(e.collide !== false, (v) => change({ collide: v })));
+  const src = modelReady(e.file);
+  const error = modelError(e.file);
+  if (error) {
+    host.append(emptyNote(`Failed to load: ${error}`));
+  } else if (src) {
+    const r = modelReport(src, e);
+    host.append(emptyNote(`${r.triangles} triangles, size ${round3(r.size[0])} x ${round3(r.size[1])} x ${round3(r.size[2])} m`));
+  } else {
+    host.append(emptyNote("Loading..."));
+  }
+  host.append(emptyNote("To load next time, copy the file into public/models/. [Paul]"));
 }
 
 function voxelFields(host: HTMLElement, f: Facility) {

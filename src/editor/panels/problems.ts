@@ -3,6 +3,8 @@
 // problems.ts).
 import { validateFacility } from "../../level/validate";
 import type { Facility } from "../../core/types";
+import { modelError, modelReady, modelReport } from "../../model/index";
+import { modelProblem } from "./model";
 
 export interface Problem { text: string; severity: "error" | "warning"; id: string | null; ref: { kind: string; id: string } | null }
 
@@ -37,7 +39,7 @@ export function problemsFor(f: Facility): Problem[] {
     }
     return null;
   };
-  return validateFacility(f).map((text) => {
+  const out: Problem[] = validateFacility(f).map((text) => {
     let id: string | null = null;
     let ref: Problem["ref"] = null;
     if (/^player start/.test(text)) {
@@ -48,6 +50,14 @@ export function problemsFor(f: Facility): Problem[] {
     }
     return { text, severity: "error", id, ref };
   });
+  for (const m of f.models ?? []) {
+    const error = modelError(m.file);
+    const src = modelReady(m.file);
+    const size = src ? modelReport(src, m).size : null;
+    const p = modelProblem({ id: m.id, error, size });
+    if (p) out.push({ text: p.text, severity: p.severity, id: m.id, ref: { kind: "model", id: m.id } });
+  }
+  return out;
 }
 
 export function problemsLabel(problems: Problem[]): string {

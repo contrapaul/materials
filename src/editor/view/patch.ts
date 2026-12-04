@@ -10,7 +10,7 @@ export interface DragResult {
 export const toDeg = (r: number) => (r * 180) / Math.PI;
 
 /** The patch to write to the entry after one transform-drag. */
-export function patchFor(kind: "prim" | "light" | "door" | "bench" | "start", cur: object & { pos?: Vec3; size?: Vec3; rot?: Vec3; shape?: string }, d: DragResult): object {
+export function patchFor(kind: "prim" | "light" | "door" | "bench" | "start" | "model", cur: object & { pos?: Vec3; size?: Vec3; rot?: Vec3; shape?: string }, d: DragResult): object {
   switch (kind) {
     case "prim": {
       const size: Vec3 = [Math.max(0.05, d.scale[0]), Math.max(0.05, d.scale[1]), Math.max(0.05, d.scale[2])];
@@ -25,5 +25,7 @@ export function patchFor(kind: "prim" | "light" | "door" | "bench" | "start", cu
       return { pos: d.pos, facing: (d.rotDeg[1] * Math.PI) / 180 };
     case "start":
       return { pos: [d.pos[0], (cur as { pos?: Vec3 }).pos?.[1] ?? 0, d.pos[2]], yaw: (d.rotDeg[1] * Math.PI) / 180 };
+    case "model":
+      return { pos: d.pos, rotY: d.rotDeg[1] };
   }
 }

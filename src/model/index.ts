@@ -155,7 +155,9 @@ export async function parseModel(file: string, data: ArrayBuffer, mtlText?: stri
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
-    const mat = standardMaterial(mesh.material);
+    // An OBJ with no MTL has no file colour: force the light grey default,
+    // whatever the loader's white default material says.
+    const mat = fmt === "obj" && mtlText === undefined ? standardMaterial(undefined) : standardMaterial(mesh.material);
     const geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
     meshes.push({ geo: normalizeGeometry(geo), mat });
   });
@@ -283,13 +285,15 @@ export function modelReport(src: THREE.Object3D, m: FacilityModel): ModelReport 
  *  and the hint picks the one that makes the largest side 2 to 200 m.
  *  Null when the model already fits. */
 export function suggestScale(src: THREE.Object3D, m: FacilityModel): number | null {
-  const placed = placeModel(src, { ...m, scale: 1 });
+  const placed = placeModel(src, m);
   const size = new THREE.Box3().setFromObject(placed).getSize(new THREE.Vector3());
   const largest = Math.max(size.x, size.y, size.z);
   if (largest >= 2 && largest <= 200) return null;
   if (largest > 200) {
+    const s = m.scale ?? 1;
+    const fileSize = largest / s;
     for (const candidate of [0.001, 0.01]) {
-      const next = largest * candidate;
+      const next = fileSize * candidate;
       if (next >= 2 && next <= 200) return candidate;
     }
   }

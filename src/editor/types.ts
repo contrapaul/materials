@@ -68,4 +68,7 @@ export interface Editor {
   on(event: EditorEvent, fn: () => void): void;
   /** The current room (same object as doc.facility). */
   readonly facility: Facility;
+  /** P10: save the room and open it in the game, from checklist item `at`
+   *  if given. Set by the files module (src/editor/files/). */
+  play?(at?: string): Promise<void>;
 }

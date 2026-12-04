@@ -11,3 +11,7 @@ notebook:  src/notebook/, tests/notebook/, docs/requests/notebook.md
 model:     src/model/, tests/model/, docs/requests/model.md
 editor:    src/editor/panels/, src/editor/files/, src/editor/view/, tests/editor/panels/, tests/editor/files/, tests/editor/view/, docs/requests/editor.md
 doors:     src/doors/, src/editor/tools/, tests/doors/, tests/editor/tools/, docs/requests/doors.md
+# P10
+steps:     src/editor/training/steps.ts, tests/editor/training/steps.test.ts, docs/requests/steps.md
+jobs:      src/editor/training/jobs.ts, tests/editor/training/jobs.test.ts, docs/requests/jobs.md
+flow:      src/editor/training/flow.ts, tests/editor/training/flow.test.ts, docs/requests/flow.md

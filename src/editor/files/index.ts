@@ -35,11 +35,13 @@ export function createFiles(editor: Editor, bar: HTMLElement) {
   const exportBtn = button("Export", () => exportRoom(editor.facility));
   const importBtn = button("Import", () => pickImportFile());
   const helpBtn = button("Help", () => openDialog("Help", renderHelp));
-  const play = button("Play", async () => {
+  editor.play = async (at?: string) => {
     window.clearTimeout(saveTimer);
     await save();
-    location.href = `index.html?room=local:${encodeURIComponent(editor.roomId)}&from=editor`;
-  });
+    const from = at ? `&at=${encodeURIComponent(at)}` : "";
+    location.href = `index.html?room=local:${encodeURIComponent(editor.roomId)}&from=editor${from}`;
+  };
+  const play = button("Play", () => void editor.play!());
   bar.append(status, openBtn, exportBtn, importBtn, helpBtn, play);
 
   // ---- dialogs ---------------------------------------------------------

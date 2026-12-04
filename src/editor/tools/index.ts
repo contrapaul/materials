@@ -8,6 +8,7 @@ import {
   sitOnSurface,
   snap,
 } from "./place";
+import { fitOpening } from "./fit";
 
 // Place tools: prims (box, cylinder), benches, lights, doors, start.
 // Every placement is one undo step and selects the new entry.
@@ -186,6 +187,37 @@ function placeDoor(): Tool {
   };
 }
 
+function placeFitDoor(): Tool {
+  const preview = ghost([0.2, 2.1, 1.0], "#c9e7ff");
+  const make = (hit: PickHit) => {
+    if (!hit.cast) return null;
+    const cast = (origin: [number, number, number], dir: [number, number, number], max: number) =>
+      hit.cast!(new THREE.Vector3(...origin), new THREE.Vector3(...dir), max);
+    return fitOpening([hit.point.x, hit.point.y, hit.point.z], cast);
+  };
+  return {
+    id: "place-fit-door",
+    label: "Fit door",
+    hint: "Click inside a doorway to fit a door to it.",
+    preview,
+    onPick(hit, editor) {
+      const r = make(hit);
+      if (!r) return;
+      const ref = editor.doc.add("door", { id: editor.doc.nextId("door"), pos: r.pos, size: r.size, requires: [] } as never);
+      editor.select([ref]);
+    },
+    onHover(hit, _editor) {
+      if (!hit || !hit.cast) return moveGhost(preview, false);
+      const r = make(hit);
+      if (!r) return moveGhost(preview, false);
+      preview.geometry.dispose();
+      preview.geometry = new THREE.BoxGeometry(r.size[0], r.size[1], r.size[2]);
+      preview.position.set(...r.pos);
+      moveGhost(preview, true);
+    },
+  };
+}
+
 function placeStart(): Tool {
   const preview = ghost([0.3, 0.05, 0.3], "#c9f0d0");
   return {
@@ -217,6 +249,7 @@ export function placeTools(): Tool[] {
     placeLight("spot"),
     placeLight("rect"),
     placeDoor(),
+    placeFitDoor(),
     placeStart(),
   ];
 }

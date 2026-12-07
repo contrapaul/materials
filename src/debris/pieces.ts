@@ -146,10 +146,18 @@ export interface Frame {
   angvel: Vec3;
 }
 
-export function pieceFrame(piece: DebrisPiece, q: Quat, origin: Vec3, scale: number): Frame {
+export function pieceFrame(piece: DebrisPiece, q: Quat, origin: Vec3, scale: number, launchCap: number, spinCap: number): Frame {
   return {
     translation: worldPoint(pieceCentre(piece), q, origin, scale),
-    linvel: rotateVec([piece.velocity[0] * scale, piece.velocity[1] * scale, piece.velocity[2] * scale], q),
-    angvel: rotateVec(piece.spin, q),
+    linvel: cap(rotateVec([piece.velocity[0] * scale, piece.velocity[1] * scale, piece.velocity[2] * scale], q), launchCap),
+    angvel: cap(rotateVec(piece.spin, q), spinCap),
   };
+}
+
+/** A vector with its length kept at or under a limit. */
+export function cap(v: Vec3, limit: number): Vec3 {
+  const len = Math.hypot(v[0], v[1], v[2]);
+  if (!(len > limit)) return v; // NaN stays NaN-free: (NaN > limit) is false
+  const k = limit / len;
+  return [v[0] * k, v[1] * k, v[2] * k];
 }

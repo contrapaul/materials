@@ -172,7 +172,7 @@ export function createDebris(
 
       for (const piece of plan.solids) {
         const parts = pieceParts(piece, scale, DEBRIS.compoundMaxVoxels);
-        const f = pieceFrame(piece, turn, origin, scale);
+        const f = pieceFrame(piece, turn, origin, scale, DEBRIS.launchCap, DEBRIS.spinCap);
         const speed = Math.hypot(f.linvel[0], f.linvel[1], f.linvel[2]);
         const desc = rapier.RigidBodyDesc.dynamic()
           .setTranslation(f.translation[0], f.translation[1], f.translation[2])

@@ -9,6 +9,7 @@ import {
   pieceParts,
   planRelease,
   rotateVec,
+  cap,
   worldPoint,
   type DebrisPiece,
 } from "../../src/debris/pieces";
@@ -99,6 +100,15 @@ describe("pieceDensity", () => {
   });
 });
 
+describe("cap", () => {
+  it("leaves a short vector alone and shortens a long one", () => {
+    expect(cap([1, 2, 2], 10)).toEqual([1, 2, 2]);
+    expect(cap([3, 0, 4], 5)).toEqual([3, 0, 4]);
+    const c = cap([3, 0, 4], 2.5);
+    expect(Math.hypot(c[0], c[1], c[2])).toBeCloseTo(2.5, 9);
+  });
+});
+
 describe("grainColour", () => {
   it("darkens the solid's colour", () => {
     expect(grainColour([1, 0.5, 0.25], 0.3)).toEqual([0.7, 0.35, 0.175]);
@@ -129,7 +139,7 @@ describe("worldPoint and pieceFrame", () => {
   });
 
   it("starts a body at its cells' centre with the piece's speed and spin", () => {
-    const f = pieceFrame(piece([[0, 0, 0], [1, 0, 0], [2, 0, 0]], 0.02, [10, -2, 0], [0, 3, 0]), qYaw90, [0.2, 0.92, -0.1], 0.004);
+    const f = pieceFrame(piece([[0, 0, 0], [1, 0, 0], [2, 0, 0]], 0.02, [10, -2, 0], [0, 3, 0]), qYaw90, [0.2, 0.92, -0.1], 0.004, 100, 100);
     expect(f.translation[0]).toBeCloseTo(0.2, 9);
     expect(f.translation[1]).toBeCloseTo(0.92, 9);
     expect(f.translation[2]).toBeCloseTo(-0.104, 9);
@@ -137,6 +147,16 @@ describe("worldPoint and pieceFrame", () => {
     expect(f.linvel[1]).toBeCloseTo(-2 * 0.004, 9);
     expect(f.linvel[2]).toBeCloseTo(-10 * 0.004, 9);
     expect(f.angvel).toEqual([0, 3, 0]);
+  });
+
+  it("keeps a piece thrown faster than the cap to the cap, in the same direction", () => {
+    // 2000 lattice units per s at 0.004 m each would be 8 m/s: too fast to
+    // see against the room's gravity, so it comes back at 2.5 m/s along x.
+    const f = pieceFrame(piece([[0, 0, 0]], 0.02, [2000, 0, 0], [0, 0, 200]), qYaw90, [0, 0, 0], 0.004, 2.5, 15);
+    expect(Math.hypot(...f.linvel)).toBeCloseTo(2.5, 6);
+    expect(f.linvel[0]).toBeCloseTo(0, 6);
+    expect(f.linvel[2]).toBeCloseTo(-2.5, 6); // the turned direction is kept
+    expect(Math.hypot(...f.angvel)).toBeCloseTo(15, 6);
   });
 });
 

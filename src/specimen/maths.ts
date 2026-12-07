@@ -195,3 +195,87 @@ export function spikeLayout(
   }
   return spikes;
 }
+
+// P11 voxel turn: best-fit rotation of a node's live bonds from rest to now.
+
+/** Newton (Higham) iterations to pull the correlation matrix onto SO(3).
+ *  Four is enough for the small strains a lattice sees (decides: measured by
+ *  the 30-degree tests below; a stretch of 1.5 converges in three). */
+const TURN_ITERS = 4;
+const TURN_EPS = 1e-12;
+const TURN_TOL = 1e-10;
+
+/** Best-fit rotation (orthogonal Procrustes / shape matching) of a node's
+ *  live bonds, as a unit quaternion [x, y, z, w]. `now` and `rest` are the 18
+ *  bond vectors in lattice SLOTS order (3 floats each); a broken or missing
+ *  bond is the zero vector in `now`. The rotation R best matches R*rest_i to
+ *  now_i is the rotation part of M = sum now_i * rest_i^T. With fewer than 3
+ *  live bonds the fit is under-determined, so `prev` is kept. Writes into
+ *  `out` and returns it (no allocation, safe to call from the draw loop). */
+export function fitTurn(
+  now: ArrayLike<number>,
+  rest: ArrayLike<number>,
+  prev: readonly [number, number, number, number],
+  out: [number, number, number, number],
+): [number, number, number, number] {
+  // Accumulate M and count live bonds in one pass over the slots.
+  let m00 = 0, m01 = 0, m02 = 0, m10 = 0, m11 = 0, m12 = 0, m20 = 0, m21 = 0, m22 = 0;
+  let live = 0;
+  for (let s = 0; s < 54; s += 3) {
+    const nx = now[s]!, ny = now[s + 1]!, nz = now[s + 2]!;
+    if (nx * nx + ny * ny + nz * nz <= TURN_EPS) continue;
+    live++;
+    const rx = rest[s]!, ry = rest[s + 1]!, rz = rest[s + 2]!;
+    m00 += nx * rx; m01 += nx * ry; m02 += nx * rz;
+    m10 += ny * rx; m11 += ny * ry; m12 += ny * rz;
+    m20 += nz * rx; m21 += nz * ry; m22 += nz * rz;
+  }
+  if (live < 3) {
+    out[0] = prev[0]; out[1] = prev[1]; out[2] = prev[2]; out[3] = prev[3];
+    return out;
+  }
+  // Scale so the mean column length is ~1, which makes Newton converge fast.
+  const frob = Math.hypot(m00, m01, m02, m10, m11, m12, m20, m21, m22);
+  if (frob < TURN_EPS) {
+    out[0] = prev[0]; out[1] = prev[1]; out[2] = prev[2]; out[3] = prev[3];
+    return out;
+  }
+  const k = Math.sqrt(3) / frob;
+  let a = m00 * k, b = m01 * k, c = m02 * k;
+  let d = m10 * k, e = m11 * k, f = m12 * k;
+  let g = m20 * k, h = m21 * k, i = m22 * k;
+  // X <- 0.5 (X + X^-T); X^-T = cof(X)/det. Converges to the rotation factor.
+  // Stop early once the update is tiny: most frames the material is near-rigid
+  // and it is already at the rotation after the first step.
+  for (let n = 0; n < TURN_ITERS; n++) {
+    const c00 = e * i - f * h, c01 = f * g - d * i, c02 = d * h - e * g;
+    const c10 = c * h - b * i, c11 = a * i - c * g, c12 = b * g - a * h;
+    const c20 = b * f - c * e, c21 = c * d - a * f, c22 = a * e - b * d;
+    const det = a * c00 + b * c01 + c * c02;
+    if (!(Math.abs(det) > TURN_EPS)) break;
+    const id = 1 / det;
+    const na = 0.5 * (a + c00 * id), nb = 0.5 * (b + c01 * id), nc = 0.5 * (c + c02 * id);
+    const nd = 0.5 * (d + c10 * id), ne = 0.5 * (e + c11 * id), nf = 0.5 * (f + c12 * id);
+    const ng = 0.5 * (g + c20 * id), nh = 0.5 * (h + c21 * id), ni = 0.5 * (i + c22 * id);
+    const da = na - a, db = nb - b, dc = nc - c, dd = nd - d, de = ne - e, df = nf - f,
+      dg = ng - g, dh = nh - h, di = ni - i;
+    a = na; b = nb; c = nc; d = nd; e = ne; f = nf; g = ng; h = nh; i = ni;
+    if (da * da + db * db + dc * dc + dd * dd + de * de + df * df + dg * dg + dh * dh + di * di < TURN_TOL) break;
+  }
+  // Rotation matrix [a b c; d e f; g h i] -> unit quaternion.
+  const tr = a + e + i;
+  let x: number, y: number, z: number, w: number;
+  if (tr > 0) {
+    const s = 0.5 / Math.sqrt(tr + 1.0);
+    w = 0.25 / s; x = (h - f) * s; y = (c - g) * s; z = (d - b) * s;
+  } else if (a > e && a > i) {
+    const s = 2.0 * Math.sqrt(1.0 + a - e - i); w = (h - f) / s; x = 0.25 * s; y = (b + d) / s; z = (c + g) / s;
+  } else if (e > i) {
+    const s = 2.0 * Math.sqrt(1.0 + e - a - i); w = (c - g) / s; x = (b + d) / s; y = 0.25 * s; z = (f + h) / s;
+  } else {
+    const s = 2.0 * Math.sqrt(1.0 + i - a - e); w = (d - b) / s; x = (c + g) / s; y = (f + h) / s; z = 0.25 * s;
+  }
+  const n = Math.hypot(x, y, z, w) || 1;
+  out[0] = x / n; out[1] = y / n; out[2] = z / n; out[3] = w / n;
+  return out;
+}

@@ -142,23 +142,6 @@ export class BenchPanel {
       el.append(cLabel);
     }
 
-    if (kind === "projectile") {
-      const bLabel = label("Ball");
-      const b = selectbox();
-      PROJECTILE_BALLS.forEach((o, i) => b.add(option(o.label, String(i))));
-      b.value = String(DEFAULT_PROJECTILE_BALL);
-      b.addEventListener("change", () => cb.onBall?.(Number(b.value)));
-      bLabel.append(b);
-      el.append(bLabel);
-      const sLabel = label("Speed");
-      const sp = selectbox();
-      for (const v of PROJECTILE_SPEEDS) sp.add(option(`${v} m/s`, String(v)));
-      sp.value = String(DEFAULT_PROJECTILE_SPEED);
-      sp.addEventListener("change", () => cb.onSpeed?.(Number(sp.value)));
-      sLabel.append(sp);
-      el.append(sLabel);
-    }
-
     let testSelect: HTMLSelectElement | null = null;
     if (kind === "hardness") {
       const tLabel = label("Test");
@@ -180,6 +163,23 @@ export class BenchPanel {
     size.addEventListener("change", () => cb.onSize(Number(size.value)));
     sizeLabel.append(size);
     if (kind !== "smart") el.append(sizeLabel);
+
+    if (kind === "projectile") {
+      const bLabel = label("Ball");
+      const b = selectbox();
+      PROJECTILE_BALLS.forEach((o, i) => b.add(option(o.label, String(i))));
+      b.value = String(DEFAULT_PROJECTILE_BALL);
+      b.addEventListener("change", () => cb.onBall?.(Number(b.value)));
+      bLabel.append(b);
+      el.append(bLabel);
+      const sLabel = label("Speed");
+      const sp = selectbox();
+      for (const v of PROJECTILE_SPEEDS) sp.add(option(`${v} m/s`, String(v)));
+      sp.value = String(DEFAULT_PROJECTILE_SPEED);
+      sp.addEventListener("change", () => cb.onSpeed?.(Number(sp.value)));
+      sLabel.append(sp);
+      el.append(sLabel);
+    }
     // The scratch block has one size; the size select is the indenter's.
     testSelect?.addEventListener("change", () => {
       const scratch = HARDNESS_TESTS[Number(testSelect!.value)]!.load !== null;

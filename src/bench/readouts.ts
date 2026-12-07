@@ -122,6 +122,7 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
   }
   if (kind === "testbed") return testbedReadoutRows(input, exp);
   if (kind === "drop") return dropReadoutRows(input, exp);
+  if (kind === "projectile") return projectileReadoutRows(input, exp);
   if (kind === "container") return containerReadoutRows(input, exp);
   if (kind === "layup") return layupReadoutRows(input);
   if (kind === "smart") return smartReadoutRows(input, exp);
@@ -258,7 +259,7 @@ export function heatReadoutRows(input: HeatReadoutInput, exp: Experiment): [stri
 // P5 readouts (testbed, drop, container).
 import { TESTBED_FOUNDATIONS } from "./options";
 import { contentsVolume } from "../sim/container";
-import type { TestbedExperiment, DropExperiment, ContainerExperiment } from "../sim/experiments";
+import type { TestbedExperiment, DropExperiment, ContainerExperiment, ProjectileExperiment } from "../sim/experiments";
 
 /** Days to a readable time: "N days", or "N years" once past a year. */
 export function formatDays(days: number): string {
@@ -305,6 +306,18 @@ export function dropReadoutRows(input: ReadoutInput, exp: Experiment): [string, 
   const dent = d.result === "held" && last ? last.strain : null;
   rows.push(["Dent", dent === null ? "-" : `${fmt(dent, 2)} mm`]);
   rows.push(["Status", d.result]);
+  return rows;
+}
+
+export function projectileReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const p = (exp as ProjectileExperiment).projectile;
+  const rows: [string, string][] = [["Solver", input.solver]];
+  const absorbed = Math.max(0, p.energy - p.energyLeft);
+  rows.push(["Energy absorbed", `${fmt(absorbed)} J`]);
+  rows.push(["Dent depth", p.result === "flying" ? "-" : `${fmt(p.dent)} mm`]);
+  rows.push(["Went through", p.result === "through" ? "yes" : "no"]);
+  rows.push(["Exit speed", p.result === "through" ? `${fmt(p.exitSpeed)} m/s` : "-"]);
+  rows.push(["Status", p.result]);
   return rows;
 }
 

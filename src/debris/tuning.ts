@@ -1,6 +1,7 @@
-// Every tuning number for debris in one place (the project rule: numbers in
-// data files, not scattered in code). data/ is lead-owned, so the numbers
-// live here until the lead asks for them in data/*.json (docs/requests).
+import data from "../../data/debris.json";
+
+// Every tuning number for debris, from data/debris.json (the project rule:
+// numbers in data files). This file says what each one means.
 
 export interface DebrisTuning {
   /** Most debris voxels alive at once (one instance each). */
@@ -43,21 +44,4 @@ export interface DebrisTuning {
   grainGravity: number;
 }
 
-export const DEBRIS: DebrisTuning = {
-  maxVoxels: 4000,
-  maxPieces: 64,
-  compoundMaxVoxels: 64,
-  settleMs: 2000,
-  friction: 0.6,
-  restitution: 0.05,
-  linearDamping: 2.5,
-  angularDamping: 5,
-  ccdSpeed: 3,
-  launchCap: 2.5,
-  spinCap: 15,
-  grainSize: 0.45,
-  grainDarken: 0.3,
-  grainsPerVoxel: 1,
-  maxGrains: 1500,
-  grainGravity: 9.81,
-};
+export const DEBRIS: DebrisTuning = data;

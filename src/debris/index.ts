@@ -160,7 +160,13 @@ export function createDebris(
 
   return {
     release(pieces, toWorld) {
-      const plan = planRelease(pieces, DEBRIS.maxVoxels, DEBRIS.maxPieces);
+      // The caps count every piece still alive: the projectile releases
+      // every 100 ms, so a per-call cap let hundreds of bodies pile up.
+      const plan = planRelease(
+        pieces,
+        Math.max(0, DEBRIS.maxVoxels - mesh.count),
+        Math.max(0, DEBRIS.maxPieces - chunks.length),
+      );
       toWorld.decompose(_p, _q, _s);
       const newScale = _s.x; // uniform: the rig view scales all three axes alike
       if (newScale !== scale) {

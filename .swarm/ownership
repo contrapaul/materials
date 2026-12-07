@@ -16,6 +16,6 @@ steps:     src/editor/training/steps.ts, tests/editor/training/steps.test.ts, do
 jobs:      src/editor/training/jobs.ts, tests/editor/training/jobs.test.ts, docs/requests/jobs.md
 flow:      src/editor/training/flow.ts, tests/editor/training/flow.test.ts, docs/requests/flow.md
 # P11
-turn:       src/specimen/index.ts, src/specimen/maths.ts, tests/specimen/, docs/requests/turn.md
+turn:       src/specimen/index.ts, src/specimen/maths.ts, tests/turn/, docs/requests/turn.md
 debris:     src/debris/, tests/debris/, docs/requests/debris.md
-projectile: src/specimen/launcher.ts, src/bench/panel.ts, src/bench/options.ts, src/bench/readouts.ts, tests/bench/, docs/requests/projectile.md
+projectile: src/specimen/launcher.ts, src/bench/panel.ts, src/bench/options.ts, src/bench/readouts.ts, tests/projectile/, docs/requests/projectile.md

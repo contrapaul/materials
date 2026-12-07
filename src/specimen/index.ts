@@ -273,8 +273,20 @@ export function createRigView(exp: Experiment): RigView {
         if (t > maxTemp) maxTemp = t;
       }
     }
+    // Hot plate (P11): the bar sinks into its puddle as its bottom layers
+    // melt, so the unmelted part is drawn this many layers lower.
+    let sink = 0;
+    if (exp.kind === "hotplate") {
+      sink = Infinity;
+      for (let i = 0; i < L.n; i++) {
+        const m = materialById(L.nodeU[i * 4]!).melt;
+        if (m === null || L.state[i * STATE_STRIDE + 9]! < m) sink = Math.min(sink, L.cell[i * 3 + 1]!);
+      }
+      if (sink === Infinity) sink = 0;
+    }
     for (let i = 0; i < L.n; i++) {
       nodePos(i, tmpPos, exaggeration);
+      tmpPos[1] -= sink;
       const b = i * STATE_STRIDE;
       const temp = L.state[b + 9]!;
       const mid = L.nodeU[i * 4]!;

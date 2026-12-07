@@ -31,6 +31,7 @@ export class GpuSolver {
   private reading = false;
   private buffers: GPUBuffer[] = [];
   private nbr: GPUBuffer;
+  private nodeU: GPUBuffer;
 
   constructor(private device: GPUDevice, readonly lattice: Lattice) {
     const L = lattice;
@@ -47,6 +48,7 @@ export class GpuSolver {
     this.nbr = nbr;
     const plastic = upload(L.plastic, storage);
     const nodeU = upload(L.nodeU, storage);
+    this.nodeU = nodeU;
     const nodeF = upload(L.nodeF, storage);
     this.out = upload(L.out, storage);
     const mats = upload(L.mats, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
@@ -125,6 +127,12 @@ export class GpuSolver {
     this.readState.unmap();
     this.readOut.unmap();
     this.reading = false;
+  }
+
+  /** Uploads lattice.nodeU again (P11: the hot plate moves its heat tag up
+   *  the bar as the bottom melts). Queued behind any batch in flight. */
+  writeNodeU() {
+    this.device.queue.writeBuffer(this.nodeU, 0, this.lattice.nodeU);
   }
 
   /** Copies the bond list back into the lattice (P11: finding the pieces

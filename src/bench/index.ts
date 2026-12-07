@@ -3,9 +3,10 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type RAPIER from "@dimforge/rapier3d-compat";
 import { createDebris, type Debris, type DebrisPiece } from "../debris/index";
 import { findIslands } from "../sim/islands";
+import { benchTopFor } from "./top";
 import { STATE_STRIDE } from "../sim/lattice";
 import { hexToRgb } from "../specimen/maths";
-import type { BenchDef, BenchSession } from "../core/types";
+import type { BenchDef, BenchSession, Prim } from "../core/types";
 import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, projectileTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
 import { smartTest } from "../sim/smart";
@@ -99,7 +100,7 @@ export class Benches {
   constructor(
     readonly defs: BenchDef[],
     private scene: THREE.Scene,
-    private physics: { world: RAPIER.World; rapier: typeof RAPIER },
+    private physics: { world: RAPIER.World; rapier: typeof RAPIER; prims: readonly Prim[] },
   ) {
     scene.add(this.group);
     window.addEventListener("keydown", (e) => {
@@ -213,11 +214,7 @@ export class Benches {
       dropHeight: DEFAULT_DROP_HEIGHT,
       dropMass: DEFAULT_DROP_MASS,
       contents: DEFAULT_CONTAINER_CONTENTS,
-      debris: createDebris(this.physics.world, this.physics.rapier, this.scene, {
-        centre: [def.pos[0], def.pos[1] - 0.01, def.pos[2]],
-        size: [1, 0.02, 1],
-        rotY: def.facing,
-      }),
+      debris: createDebris(this.physics.world, this.physics.rapier, this.scene, benchTopFor(def, this.physics.prims)),
     };
     document.body.classList.add("in-bench");
     document.body.append(panel.element);
@@ -420,6 +417,7 @@ export class Benches {
       await a.gpu!.run(batch);
       if (this.active !== a) return;
       a.samples.push(a.exp.read(a.exp.lattice.out));
+      if (a.exp.nodeUChanged) { a.gpu!.writeNodeU(); a.exp.nodeUChanged = false; }
     } catch {
       // Fall through: keep running on whatever the last readback gave us.
     } finally {

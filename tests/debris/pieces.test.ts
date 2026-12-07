@@ -51,6 +51,12 @@ describe("planRelease", () => {
     expect(plan.dust).toHaveLength(36);
   });
 
+  it("turns everything to dust once the budget is used up", () => {
+    const plan = planRelease([piece(cells(4)), piece(cells(2, 9))], 4000, 0);
+    expect(plan.solids).toHaveLength(0);
+    expect(plan.dust).toHaveLength(2);
+  });
+
   it("drops empty and weightless pieces", () => {
     const plan = planRelease([piece([]), piece(cells(3), 0), piece(cells(4))], 4000, 64);
     expect(plan.solids).toHaveLength(1);

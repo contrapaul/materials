@@ -146,11 +146,12 @@ describe("multimeter", () => {
 });
 
 describe("hot plate melting (P11)", () => {
-  test("aluminium on a 1000 C plate melts: the run ends and gives no conductivity", () => {
+  test("aluminium on a 1000 C plate melts down layer by layer to the cooled cap, and gives no conductivity", () => {
     const exp = hotplateTest({ materialId: id("aluminium"), length: 10, plateT: 1000 });
     run(exp, 50);
     expect(exp.done).toBe(true);
-    expect(meltedFraction(exp.lattice)).toBeGreaterThan(0);
+    // Every layer but the water-cooled cap (1 of 10).
+    expect(meltedFraction(exp.lattice)).toBeCloseTo(0.9, 5);
     expect(measuredConductivity(exp)).toBeNull();
   });
   test("copper on a 400 C plate does not melt and still reads its conductivity", () => {

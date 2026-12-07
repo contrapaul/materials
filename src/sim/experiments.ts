@@ -92,6 +92,9 @@ export interface Experiment {
   /** P11: the bench has handed these nodes to debris; the rig ignores
    *  them from now on (loose shards under the ball are not the sheet). */
   detach?(nodes: readonly number[]): void;
+  /** P11: read() changed lattice.nodeU (heat tags); the GPU solver must
+   *  upload it again. The bench clears it after the upload. */
+  nodeUChanged?: boolean;
   next(): StepParams;
   read(out: Float32Array): Sample;
   done: boolean;
@@ -726,6 +729,13 @@ export function hotplateTest(o: HotplateOptions): Experiment {
   const maxTime = o.maxTime ?? 48 * 3600;
   const probe = Math.round((3 * (ny - 1)) / 4);
   let step = 0, time = 0;
+  /** The lowest layer not yet melted: the one on the plate. */
+  let onPlate = 0;
+  const layerMelted = (y: number, melt: number) => {
+    for (let i = 0; i < lattice.n; i++)
+      if (lattice.cell[i * 3 + 1] === y && lattice.state[i * STATE_STRIDE + 9]! < melt) return false;
+    return true;
+  };
   const exp: Experiment = {
     kind: "hotplate",
     lattice,
@@ -738,10 +748,22 @@ export function hotplateTest(o: HotplateOptions): Experiment {
       return params;
     },
     read() {
-      // P11: a bar that melts on the plate ends the run; it has no
-      // conductivity reading (see measuredConductivity).
-      if (meltedFraction(lattice) > 0) exp.done = true;
-      else if (step >= tuning.rampSteps) {
+      // P11: a bar on a plate past its melting point melts down. A melted
+      // bond carries no heat, so once the bottom layer has melted the bar
+      // sinks into the puddle and the next layer sits on the plate (it
+      // takes the plate's heat tag). It ends when the layer under the
+      // water-cooled cap has gone, and gives no conductivity.
+      if (meltedFraction(lattice) > 0) {
+        const melt = lattice.mats[o.materialId * MAT_STRIDE + 9]!;
+        while (onPlate < ny - 1 && layerMelted(onPlate, melt)) onPlate++;
+        if (onPlate >= ny - 1) exp.done = true;
+        else {
+          let changed = false;
+          for (let i = 0; i < lattice.n; i++)
+            if (lattice.cell[i * 3 + 1] === onPlate && lattice.nodeU[i * 4 + 3] !== 1) { lattice.nodeU[i * 4 + 3] = 1; changed = true; }
+          if (changed) exp.nodeUChanged = true;
+        }
+      } else if (step >= tuning.rampSteps) {
         const qIn = heatFlow(lattice, 1), qOut = -heatFlow(lattice, 2);
         if (qIn > 0 && Math.abs(qIn - qOut) < 0.01 * qIn) exp.done = true;
       }

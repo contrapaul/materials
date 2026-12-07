@@ -1,0 +1,19 @@
+{
+  "_note": "P11 debris (src/debris/): pieces cut free of a specimen. Field meanings are in src/debris/tuning.ts (DebrisTuning).",
+  "maxVoxels": 4000,
+  "maxPieces": 64,
+  "compoundMaxVoxels": 64,
+  "settleMs": 2000,
+  "friction": 0.6,
+  "restitution": 0.05,
+  "linearDamping": 2.5,
+  "angularDamping": 5,
+  "ccdSpeed": 3,
+  "launchCap": 2.5,
+  "spinCap": 15,
+  "grainSize": 0.45,
+  "grainDarken": 0.3,
+  "grainsPerVoxel": 1,
+  "maxGrains": 1500,
+  "grainGravity": 9.81
+}

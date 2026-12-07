@@ -2,6 +2,25 @@
 
 Newest entry first.
 
+## 2026-12-07: P11 builders merged, lead fixes
+
+**Asked:** run the P11 builders on the loaded Qwen 3.8 Flash Next model (Inkling was down), up to three at once.
+
+**Builders (merged in order turn ff2d80b, debris 003bb3c, projectile 91e74ae):**
+- turn: each voxel drawn with the best-fit turn of its live bonds (`fitTurn` in `src/specimen/maths.ts`). It costs 7.7 ms on the 32k-voxel press, so turns are worked out every other frame. Tests in `tests/turn/`.
+- debris: each released piece is a Rapier body (one collider per voxel, a box past `compoundMaxVoxels`), one instanced mesh for all of them, dust grains over the caps, frozen after 2 s asleep. Tests in `tests/debris/`.
+- projectile: launcher rig (frame, barrel, ball flying in over about 0.3 s), Ball and Speed selects, readouts. Tests in `tests/projectile/`.
+
+**Lead, after the merges:**
+- Debris tuning moved to `data/debris.json`.
+- `benchTopFor` (`src/bench/top.ts`): debris lands on the room's own bench top prim when one is under the bench, else a 1 m plate. Tested.
+- Hot plate melts layer by layer: once a layer melts, the heat moves up to the next layer (the rig's node temperatures are written back to the GPU), and the run ends when the bar has melted down. The bar sinks into its puddle as it goes.
+- Debris cap counted only one release at a time. The projectile releases every 100 ms, so 194 bodies piled up and frames took about 50 ms. The caps (64 pieces, 4,000 voxels) now count what is alive; the rest becomes dust. Test added.
+
+**Checked in the browser pane (WebGPU, pane hidden so frame rates are throttled):** 12 mm ball at 100 m/s into 2 mm glass goes through at 99.7 m/s, 259 voxels handed to debris, 64 bodies; the bench update takes 1.3 ms and the physics step 0.07 ms once the shards settle. Copper on a 1400 C plate melts down in about 2 s. A steel impact bar bends with turned voxels; glass impact halves fly and land on the bench. Preflight green, 536 tests.
+
+**Not verified:** frame rate with the pane on screen; Paul's eye on how the shards, the turned voxels and the melting look.
+
 ## 2026-12-07: P11 lead core (builders not started)
 
 **Asked:** start P11 (docs/plan/P11.md): voxels that turn, pieces that fly, hot plate melting, a projectile bench.

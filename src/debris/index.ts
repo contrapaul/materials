@@ -1,24 +1,11 @@
 import * as THREE from "three";
 import type RAPIER from "@dimforge/rapier3d-compat";
+import type { DebrisPiece } from "./pieces";
 
 // P11: pieces cut free of a specimen become solid chunks in the room's
 // physics, thrown with the motion they had (see src/sim/islands.ts).
-//
-// STUB (lead): draws each piece where it was released and never moves it.
-// The debris role replaces the inside; keep the exported names and shapes.
 
-export interface DebrisPiece {
-  /** Each voxel's position when released, lattice units (one voxel = 1). */
-  positions: [number, number, number][];
-  /** Each voxel's colour, 0..1. */
-  colours: [number, number, number][];
-  /** True mass, kg. */
-  mass: number;
-  /** Speed at release, lattice units per second (already rescaled to the
-   *  true mass), and spin, rad/s, both in the lattice's own axes. */
-  velocity: [number, number, number];
-  spin: [number, number, number];
-}
+export type { DebrisPiece } from "./pieces";
 
 /** A box in world metres: centre, full size, and turn about y. */
 export interface WorldBox {

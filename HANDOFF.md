@@ -2,6 +2,22 @@
 
 Newest entry first.
 
+## 2026-12-07: P11 lead core (builders not started)
+
+**Asked:** start P11 (docs/plan/P11.md): voxels that turn, pieces that fly, hot plate melting, a projectile bench.
+
+**Lead (3ad3f87, 4d10d87):**
+- Ball contact in both solvers: `StepParams.sphere` ([x, y, z, radius], lattice units); params block 128 to 144 bytes; each free node reports its push on the ball in `out[2]`. Tests: `tests/sim/sphere.test.ts`.
+- `src/sim/islands.ts`: `findIslands` (pieces joined by live bonds, with true mass, centre, pinned, and motion rescaled from the inertial to the true mass). `GpuSolver.readBonds()` copies the bond list back for it.
+- `Experiment.release` ("end" for impact, "free" for projectile), `Experiment.throw` (how a piece leaves, since the lattice only creeps), `Experiment.detach` (the rig stops counting pieces handed to debris). The bench hands pieces to `src/debris/` (stub: draws them where they were) and hides them in the rig view (`RigView.hidden`, `RigView.voxels`).
+- Hot plate: `HOTPLATE_TEMPS` select (100 to 1400 C); a bar that melts ends the run with status "melted" and no conductivity.
+- `projectileTest`: a 4 cm sheet clamped on four edges, steel balls of 6, 12 and 20 mm at 5 to 100 m/s, energy kept as on the drop tower; readings energy absorbed, dent, went through, exit speed. New bench kind `projectile`; `projectile-1` in the training room beside the drop tower (drop-1 moved from x 3.2 to 2.4). Launcher rig is a stub that draws only the ball.
+- Builder briefs `.swarm/briefs/p11-{turn,debris,projectile}.md` and ownership written.
+
+**Checked in the browser (WebGPU in the app's browser pane):** a glass impact bar breaks and every piece goes to debris; 12 mm ball into 1 mm aluminium matches on CPU and GPU (10 m/s held, dent 1.13 mm on both; 100 m/s through, 12.60 and 12.64 J left); 100 m/s into 2 mm glass on the GPU shatters it and goes through at 99.6 m/s with 259 shards released. Preflight green, 488 tests.
+
+**Not done:** the three builders. The Inkling servers were not answering on 2026-12-07 (spark 8092, linuxaimachine 8082 and 8083 refuse connections; both machines are up in Tailscale). Debris does not move yet (stub), voxels do not turn yet, the projectile bench has no frame, launcher, ball or speed selects, or readouts yet.
+
 ## 2026-12-07: free camera at a bench
 
 **Asked:** zoom in and move the camera during bench tests; the fixed view was too far from the specimen.

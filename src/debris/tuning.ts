@@ -32,8 +32,6 @@ export interface DebrisTuning {
   maxGrains: number;
   /** Visual gravity for the dust grains, metres per s2 (world units). */
   grainGravity: number;
-  /** A grain this far under its landing height has landed. */
-  grainSettle: number;
 }
 
 export const DEBRIS: DebrisTuning = {
@@ -51,5 +49,4 @@ export const DEBRIS: DebrisTuning = {
   grainsPerVoxel: 1,
   maxGrains: 1500,
   grainGravity: 9.81,
-  grainSettle: 1e-4,
 };

@@ -2,6 +2,16 @@
 
 Newest entry first.
 
+## 2026-12-07: free camera at a bench
+
+**Asked:** zoom in and move the camera during bench tests; the fixed view was too far from the specimen.
+
+**Done:** once the camera arrives at a bench it hands over to three.js's OrbitControls (already bundled with three, nothing new installed), centred on the bench's view target. Drag turns about the specimen, wheel or pinch zooms, right drag or two fingers moves. Keys: arrows turn and tilt, + and - zoom; they do nothing while a panel field has focus, so the sliders and selects keep their arrow keys. Limits live in `BENCH_VIEW` in `src/bench/camera.ts`: 0.05 to 3 m from the target, tilt a little under level. Leaving the bench drops the controls, and the next visit starts from the bench's own view again. `viewKey` is tested.
+
+**Checked (headless Chromium as a touch device, since it cannot capture the mouse):** on tensile-1 the view starts 0.96 m out; eight wheel ticks bring it to 0.42 m; a drag turns it round the specimen; the keys stop at 0.05 m and 3 m; Escape leaves and removes the controls. No page errors.
+
+**Not verified:** pinch and two-finger move on a real phone or tablet; the start distance itself is unchanged (`defaultCamera`, 0.9 m back), say if it should start closer. No on-screen hint for the controls yet; that wording is Paul's.
+
 ## 2026-12-04: P10 training editor panels, and the bench cursor
 
 **Asked:** start P10, and fix the cursor vanishing at the first test UI when changing options.

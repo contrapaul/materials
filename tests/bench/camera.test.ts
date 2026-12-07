@@ -30,3 +30,22 @@ describe("interpolatePose", () => {
     expect(ENTER_SECONDS).toBeLessThanOrEqual(0.8);
   });
 });
+
+import { BENCH_VIEW, viewKey } from "../../src/bench/camera";
+
+describe("viewKey", () => {
+  it("turns, tilts and zooms from the arrows and + and -", () => {
+    expect(viewKey("ArrowLeft")).toEqual({ turn: BENCH_VIEW.keyTurn, tilt: 0, zoom: 1 });
+    expect(viewKey("ArrowRight")).toEqual({ turn: -BENCH_VIEW.keyTurn, tilt: 0, zoom: 1 });
+    expect(viewKey("ArrowUp")).toEqual({ turn: 0, tilt: -BENCH_VIEW.keyTurn, zoom: 1 });
+    expect(viewKey("ArrowDown")).toEqual({ turn: 0, tilt: BENCH_VIEW.keyTurn, zoom: 1 });
+    expect(viewKey("Equal")!.zoom).toBeLessThan(1);
+    expect(viewKey("NumpadAdd")!.zoom).toBeLessThan(1);
+    expect(viewKey("Minus")!.zoom).toBeGreaterThan(1);
+    expect(viewKey("NumpadSubtract")!.zoom).toBeGreaterThan(1);
+  });
+  it("ignores other keys", () => {
+    expect(viewKey("KeyW")).toBeNull();
+    expect(viewKey("KeyE")).toBeNull();
+  });
+});

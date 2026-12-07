@@ -96,7 +96,7 @@ const loop = startLoop({
   },
   render(_dt, alpha) {
     benches.update();
-    if (benches.active) benches.placeCamera(camera);
+    if (benches.active) benches.placeCamera(camera, canvas);
     else {
       camera.position.copy(player.eye(alpha, eye));
       camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");

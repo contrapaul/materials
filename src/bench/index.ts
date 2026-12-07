@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { BenchDef, BenchSession } from "../core/types";
 import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
@@ -6,7 +7,7 @@ import { smartTest } from "../sim/smart";
 import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu";
 import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
-import { ENTER_SECONDS, interpolatePose, type Pose } from "./camera";
+import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
 import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice } from "./options";
 import type { Layup } from "../sim/experiments";
@@ -74,11 +75,26 @@ export class Benches {
   readonly group = new THREE.Group();
   /** Called once when a run finishes (P7: the notebook and the checklist). */
   onFinish: ((run: FinishedRun) => void) | null = null;
+  /** The free view, made once the camera has arrived at the bench. */
+  private controls: OrbitControls | null = null;
 
   constructor(readonly defs: BenchDef[], scene: THREE.Scene) {
     scene.add(this.group);
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.active) this.exit();
+      else if (this.controls && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement)) {
+        const step = viewKey(e.code);
+        if (!step) return;
+        e.preventDefault();
+        const c = this.controls;
+        const offset = c.object.position.clone().sub(c.target);
+        const sph = new THREE.Spherical().setFromVector3(offset);
+        sph.theta += step.turn;
+        sph.phi += step.tilt;
+        sph.radius *= step.zoom;
+        c.object.position.copy(c.target).add(offset.setFromSpherical(sph));
+        c.update(); // clamps distance and tilt to the limits
+      }
     });
   }
 
@@ -182,6 +198,8 @@ export class Benches {
     if (a.view) { this.group.remove(a.view.group); a.view.dispose(); }
     a.panel.hide();
     document.body.classList.remove("in-bench");
+    this.controls?.dispose();
+    this.controls = null;
     this.active = null;
   }
 
@@ -217,15 +235,24 @@ export class Benches {
     }
   }
 
-  /** Puts the camera on the active bench's locked view, eased from the pose
-   *  captured at enter. */
-  placeCamera(camera: THREE.PerspectiveCamera) {
+  /** Eases the camera from the pose captured at enter to the bench's view,
+   *  then hands it to the free view (drag, wheel, pinch, arrows, + and -)
+   *  on `dom`, which moves it from there until the bench is left. */
+  placeCamera(camera: THREE.PerspectiveCamera, dom: HTMLElement) {
     const a = this.active;
-    if (!a) return;
+    if (!a || this.controls) return;
     const t = (performance.now() - a.enterStart) / 1000 / ENTER_SECONDS;
     const pose = t >= 1 ? a.toPose : interpolatePose(a.fromPose, a.toPose, t);
     camera.position.set(...pose.pos);
     camera.lookAt(...pose.target);
+    if (t < 1) return;
+    const c = new OrbitControls(camera, dom);
+    c.target.set(...pose.target);
+    c.minDistance = BENCH_VIEW.minDistance;
+    c.maxDistance = BENCH_VIEW.maxDistance;
+    c.maxPolarAngle = BENCH_VIEW.maxPolarAngle;
+    c.update();
+    this.controls = c;
   }
 
   private benchPose(def: BenchDef): Pose {

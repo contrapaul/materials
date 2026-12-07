@@ -22,3 +22,34 @@ export function interpolatePose(from: Pose, to: Pose, t: number): Pose {
     target: [lerp(from.target[0], to.target[0]), lerp(from.target[1], to.target[1]), lerp(from.target[2], to.target[2])],
   };
 }
+
+/** Free view at a bench once the camera has arrived: drag to turn about the
+ *  specimen, wheel or pinch to zoom, right drag or two fingers to move. */
+export const BENCH_VIEW = {
+  /** Closest and farthest the camera may be from what it looks at (m). */
+  minDistance: 0.05,
+  maxDistance: 3,
+  /** Lowest the camera may tilt, from straight down (rad); a little under level. */
+  maxPolarAngle: 1.75,
+  /** One arrow key press turns or tilts this much (rad). */
+  keyTurn: 0.08,
+  /** One + press moves this fraction closer; - moves away by the inverse. */
+  keyZoom: 0.85,
+};
+
+export interface ViewStep { turn: number; tilt: number; zoom: number }
+
+/** What a key does to the bench view, or null if nothing. turn and tilt are
+ *  added to the orbit angles; zoom multiplies the distance. */
+export function viewKey(code: string): ViewStep | null {
+  const k = BENCH_VIEW.keyTurn;
+  switch (code) {
+    case "ArrowLeft": return { turn: k, tilt: 0, zoom: 1 };
+    case "ArrowRight": return { turn: -k, tilt: 0, zoom: 1 };
+    case "ArrowUp": return { turn: 0, tilt: -k, zoom: 1 };
+    case "ArrowDown": return { turn: 0, tilt: k, zoom: 1 };
+    case "Equal": case "NumpadAdd": return { turn: 0, tilt: 0, zoom: BENCH_VIEW.keyZoom };
+    case "Minus": case "NumpadSubtract": return { turn: 0, tilt: 0, zoom: 1 / BENCH_VIEW.keyZoom };
+    default: return null;
+  }
+}

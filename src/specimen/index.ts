@@ -1,13 +1,13 @@
 // Rig view: the specimen drawn as a scale model on the bench, inside a
 // machine from three.js primitives. Units of the group are lattice units;
 // group.scale turns them into metres (the "scale model" look).
-import { STATE_STRIDE } from "../sim/lattice";
+import { STATE_STRIDE, SLOTS } from "../sim/lattice";
 import * as THREE from "three";
 import type { RigView } from "../core/types";
 import type { Experiment } from "../sim/experiments";
 import { materialById } from "../sim/materials";
 import rigs from "../../data/rigs.json";
-import { blendColourRgb, hexToRgb, instanceScale, isBroken, temperatureColourRgb, thermalColourRgb, puddlePosition } from "./maths";
+import { blendColourRgb, hexToRgb, instanceScale, isBroken, temperatureColourRgb, thermalColourRgb, puddlePosition, fitTurn } from "./maths";
 import {
   createTensileMachine, createPressMachine, createImpactMachine, createHardnessMachine, createScaleMachine,
   createFurnaceMachine, createExpansionMachine, createHotplateMachine, createMultimeterMachine,
@@ -30,6 +30,16 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _col = new THREE.Color();
 const _hotRgb = hexToRgb(rigs.hotColour);
+// The 18 rest bond vectors, flattened (3 floats per slot, lattice SLOTS order),
+// used by fitTurn to recover each cube's rotation. Built once.
+const REST54 = new Float32Array(54);
+for (let s = 0; s < 18; s++) { REST54[s * 3] = SLOTS[s]![0]; REST54[s * 3 + 1] = SLOTS[s]![1]; REST54[s * 3 + 2] = SLOTS[s]![2]; }
+// Whether every drawn frame recomputes the turns. Measured on the 32,768-voxel
+// press (Node, V8): the turn pass cost 0.4 ms before (count + axis spacing) and
+// 7.7 ms after (fitTurn to convergence). Over the 2 ms budget, so per the card
+// the turns are recomputed every other frame; the fit changes little between
+// adjacent frames. Typical benches (a few hundred voxels) are far cheaper.
+const TURNS_EVERY_FRAME = false;
 // Base colour of each material id, precomputed once.
 const baseRgb = new Map<number, [number, number, number]>();
 
@@ -180,6 +190,14 @@ export function createRigView(exp: Experiment): RigView {
   const hidden = new Uint8Array(L.n);
   const tmpPos: [number, number, number] = [0, 0, 0];
   const sp: [number, number, number] = [1, 1, 1];
+  // Per-node turn (unit quaternion), kept across frames so a node with too
+  // few live bonds to fit holds its last turn. Scratch buffers reused per node.
+  const turns = new Float32Array(L.n * 4);
+  for (let i = 0; i < L.n; i++) turns[i * 4 + 3] = 1;
+  const now = new Float32Array(54);
+  const prevT: [number, number, number, number] = [0, 0, 0, 1];
+  const turnOut: [number, number, number, number] = [0, 0, 0, 1];
+  let turnFrame = 0;
 
   const heatKinds = ["furnace", "expansion", "hotplate", "multimeter"];
   const isHeat = heatKinds.includes(exp.kind);
@@ -272,17 +290,45 @@ export function createRigView(exp: Experiment): RigView {
     }
     let meanTopY = 0, topCount = 0;
     let maxTop = 0;
+    // Cost cap: recompute the best-fit turns every frame, or every other frame
+    // if the pass is too heavy (TURNS_EVERY_FRAME, set from the press measure).
+    turnFrame = (turnFrame + 1) | 0;
+    const computeTurns = TURNS_EVERY_FRAME || (turnFrame & 1) === 0;
     for (let i = 0; i < L.n; i++) {
       const b = i * STATE_STRIDE;
+      const pi0 = pos[i * 3], pi1 = pos[i * 3 + 1], pi2 = pos[i * 3 + 2];
+      // One pass over the bonds: collect each live bond's current vector (for
+      // the best-fit turn) and count the live bonds.
       let live = 0;
-      for (let s = 0; s < 18; s++) if (L.nbr[i * 18 + s] >= 0) live++;
+      for (let s = 0; s < 18; s++) {
+        const j = L.nbr[i * 18 + s];
+        const o = s * 3;
+        if (j < 0) { now[o] = 0; now[o + 1] = 0; now[o + 2] = 0; continue; }
+        live++;
+        now[o] = pos[j * 3] - pi0; now[o + 1] = pos[j * 3 + 1] - pi1; now[o + 2] = pos[j * 3 + 2] - pi2;
+      }
       const broken = isBroken(L.nodeU[i * 4 + 2], live);
-      const spacing = (slot: number, axis: number) => {
-        const j = L.nbr[i * 18 + slot];
-        if (j < 0) return 1;
-        return Math.abs(pos[j * 3 + axis] - pos[i * 3 + axis]);
-      };
-      sp[0] = spacing(plusX, 0); sp[1] = spacing(plusY, 1); sp[2] = spacing(plusZ, 2);
+      // Best-fit turn of this cube's bonds; fitTurn keeps prev when too few are live.
+      const tb = i * 4;
+      if (computeTurns) {
+        prevT[0] = turns[tb]; prevT[1] = turns[tb + 1]; prevT[2] = turns[tb + 2]; prevT[3] = turns[tb + 3];
+        fitTurn(now, REST54, prevT, turnOut);
+        turns[tb] = turnOut[0]; turns[tb + 1] = turnOut[1]; turns[tb + 2] = turnOut[2]; turns[tb + 3] = turnOut[3];
+      } else {
+        turnOut[0] = turns[tb]; turnOut[1] = turns[tb + 1]; turnOut[2] = turns[tb + 2]; turnOut[3] = turns[tb + 3];
+      }
+      const qx = turnOut[0], qy = turnOut[1], qz = turnOut[2], qw = turnOut[3];
+      // The cube's three local axes (the rotation's columns). Stretch is measured
+      // along these turned axes, not the room's.
+      const ax0 = 1 - 2 * (qy * qy + qz * qz), ax1 = 2 * (qx * qy + qz * qw), ax2 = 2 * (qx * qz - qy * qw);
+      const ay0 = 2 * (qx * qy - qz * qw), ay1 = 1 - 2 * (qx * qx + qz * qz), ay2 = 2 * (qy * qz + qx * qw);
+      const az0 = 2 * (qx * qz + qy * qw), az1 = 2 * (qy * qz - qx * qw), az2 = 1 - 2 * (qx * qx + qy * qy);
+      // Stretch along each turned axis, from that face neighbour's bond vector.
+      let s0 = 1, s1 = 1, s2 = 1;
+      if (L.nbr[i * 18 + plusX] >= 0) { const o = plusX * 3; s0 = Math.abs(now[o] * ax0 + now[o + 1] * ax1 + now[o + 2] * ax2); }
+      if (L.nbr[i * 18 + plusY] >= 0) { const o = plusY * 3; s1 = Math.abs(now[o] * ay0 + now[o + 1] * ay1 + now[o + 2] * ay2); }
+      if (L.nbr[i * 18 + plusZ] >= 0) { const o = plusZ * 3; s2 = Math.abs(now[o] * az0 + now[o + 1] * az1 + now[o + 2] * az2); }
+      sp[0] = s0; sp[1] = s1; sp[2] = s2;
       const [sx, sy, sz] = instanceScale(sp, broken, rigs.brokenScale);
       const mat2 = materialById(L.nodeU[i * 4]!);
       const _melted = isHeat && puddleCentre && mat2.melt !== null && L.state[b + 9]! >= mat2.melt;
@@ -307,6 +353,7 @@ export function createRigView(exp: Experiment): RigView {
       }
       if (gone) _s.set(0, 0, 0);
       else if (_melted) _s.set(sx, 0.4, sz); else _s.set(sx, sy, sz);
+      _q.set(qx, qy, qz, qw);
       _m.compose(_p, _q, _s);
       mesh.setMatrixAt(i, _m);
 
@@ -447,6 +494,7 @@ export function createRigView(exp: Experiment): RigView {
         streamCubes = capStream(streamCubes, STREAM_MAX);
       }
       if (streamMesh) {
+        _q.identity();
         let k = 0;
         for (const c of streamCubes) {
           if (!c.landed) {

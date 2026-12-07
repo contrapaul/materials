@@ -5,19 +5,22 @@ import {
   partVolume,
   pieceCentre,
   pieceDensity,
+  pieceFrame,
   pieceParts,
   planRelease,
+  rotateVec,
+  worldPoint,
   type DebrisPiece,
 } from "../../src/debris/pieces";
 import { DEBRIS } from "../../src/debris/tuning";
 
-function piece(cells: [number, number, number][], mass = 0.01): DebrisPiece {
+function piece(cells: [number, number, number][], mass = 0.01, velocity: [number, number, number] = [0, 0, 0], spin: [number, number, number] = [0, 0, 0]): DebrisPiece {
   return {
     positions: cells,
     colours: cells.map(() => [0.5, 0.5, 0.5]),
     mass,
-    velocity: [0, 0, 0],
-    spin: [0, 0, 0],
+    velocity,
+    spin,
   };
 }
 
@@ -99,6 +102,41 @@ describe("pieceDensity", () => {
 describe("grainColour", () => {
   it("darkens the solid's colour", () => {
     expect(grainColour([1, 0.5, 0.25], 0.3)).toEqual([0.7, 0.35, 0.175]);
+  });
+});
+
+const qYaw90 = { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 };
+
+describe("rotateVec", () => {
+  it("turns a vector by the quaternion", () => {
+    const r = rotateVec([1, 0, 0], qYaw90);
+    expect(r[0]).toBeCloseTo(0, 9);
+    expect(r[1]).toBeCloseTo(0, 9);
+    expect(r[2]).toBeCloseTo(-1, 9);
+  });
+
+  it("leaves a vector along the axis alone", () => {
+    expect(rotateVec([0, 2, 0], qYaw90)).toEqual([0, 2, 0]);
+  });
+});
+
+describe("worldPoint and pieceFrame", () => {
+  it("scales and turns a lattice point into the room", () => {
+    const p = worldPoint([1, 0, 0], qYaw90, [0.2, 0.92, -0.1], 0.004);
+    expect(p[0]).toBeCloseTo(0.2, 9);
+    expect(p[1]).toBeCloseTo(0.92, 9);
+    expect(p[2]).toBeCloseTo(-0.104, 9);
+  });
+
+  it("starts a body at its cells' centre with the piece's speed and spin", () => {
+    const f = pieceFrame(piece([[0, 0, 0], [1, 0, 0], [2, 0, 0]], 0.02, [10, -2, 0], [0, 3, 0]), qYaw90, [0.2, 0.92, -0.1], 0.004);
+    expect(f.translation[0]).toBeCloseTo(0.2, 9);
+    expect(f.translation[1]).toBeCloseTo(0.92, 9);
+    expect(f.translation[2]).toBeCloseTo(-0.104, 9);
+    expect(f.linvel[0]).toBeCloseTo(0, 9);
+    expect(f.linvel[1]).toBeCloseTo(-2 * 0.004, 9);
+    expect(f.linvel[2]).toBeCloseTo(-10 * 0.004, 9);
+    expect(f.angvel).toEqual([0, 3, 0]);
   });
 });
 

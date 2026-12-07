@@ -113,3 +113,43 @@ export function grainColour(rgb: [number, number, number], darken: number): [num
   const k = 1 - darken;
   return [rgb[0] * k, rgb[1] * k, rgb[2] * k];
 }
+
+/** A turn (unit quaternion), and where the model's lattice sits in the room. */
+export interface Quat { x: number; y: number; z: number; w: number }
+
+export type Vec3 = [number, number, number];
+
+/** v turned by q: v + 2q.w(q.xyz x v) + 2 q.xyz x (q.xyz x v). */
+export function rotateVec(v: Vec3, q: Quat): Vec3 {
+  const [qx, qy, qz] = [q.x, q.y, q.z];
+  const tx = 2 * (qy * v[2] - qz * v[1]);
+  const ty = 2 * (qz * v[0] - qx * v[2]);
+  const tz = 2 * (qx * v[1] - qy * v[0]);
+  return [
+    v[0] + q.w * tx + (qy * tz - qz * ty),
+    v[1] + q.w * ty + (qz * tx - qx * tz),
+    v[2] + q.w * tz + (qx * ty - qy * tx),
+  ];
+}
+
+/** Where a lattice point is drawn: turned, scaled to metres, moved. */
+export function worldPoint(p: Vec3, q: Quat, origin: Vec3, scale: number): Vec3 {
+  const r = rotateVec([p[0] * scale, p[1] * scale, p[2] * scale], q);
+  return [r[0] + origin[0], r[1] + origin[1], r[2] + origin[2]];
+}
+
+/** How a piece's body starts: at its cells' centre, with the piece's own
+ *  speed and spin, both turned into the room's axes and scaled to metres. */
+export interface Frame {
+  translation: Vec3;
+  linvel: Vec3;
+  angvel: Vec3;
+}
+
+export function pieceFrame(piece: DebrisPiece, q: Quat, origin: Vec3, scale: number): Frame {
+  return {
+    translation: worldPoint(pieceCentre(piece), q, origin, scale),
+    linvel: rotateVec([piece.velocity[0] * scale, piece.velocity[1] * scale, piece.velocity[2] * scale], q),
+    angvel: rotateVec(piece.spin, q),
+  };
+}

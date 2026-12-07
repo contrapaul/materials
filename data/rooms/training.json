@@ -115,7 +115,8 @@
     { "id": "hotplate-1", "kind": "hotplate", "pos": [6.55, 0.92, -2.4], "facing": -1.5708, "reach": 1.8 },
     { "id": "multimeter-1", "kind": "multimeter", "pos": [0, 0.92, -1.4], "facing": 0, "reach": 1.8 },
     { "id": "testbed-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "testbed", "pos": [-3.2, 0.92, 0.6], "facing": 0, "reach": 1.8, "camera": { "pos": [-3.2, 1.75, 1.05], "target": [-3.2, 0.95, 0.6] } },
-    { "id": "drop-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "drop", "pos": [3.2, 0.92, 0.6], "facing": 0, "reach": 1.8 },
+    { "id": "drop-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "drop", "pos": [2.4, 0.92, 0.6], "facing": 0, "reach": 1.8 },
+    { "id": "projectile-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "projectile", "pos": [4.0, 0.92, 0.6], "facing": 0, "reach": 1.8 },
     { "id": "container-1", "requires": ["material-properties"], "kind": "container", "pos": [6.55, 0.92, 3.4], "facing": -1.5708, "reach": 1.8 },
     { "id": "layup-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "layup", "pos": [0, 0.92, -3.8], "facing": 0, "reach": 1.8 },
     { "id": "smart-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "smart", "pos": [0, 0.92, 1.9], "facing": 3.14159, "reach": 1.8, "camera": { "pos": [0, 1.01, 1.72], "target": [0, 0.97, 1.9] } }

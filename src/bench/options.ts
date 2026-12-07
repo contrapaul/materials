@@ -16,6 +16,8 @@ export const SIZES = {
   // P5 stubs (lead): one size each; the bench role fills these in.
   testbed: [["16 cm bed", [16, 8]]],
   drop: [["5 cm plate", [20, 2, 8]]],
+  // Sheet thickness in voxels of 1 mm (P11); the sheet is 4 cm square.
+  projectile: [["1 mm sheet", [1]], ["2 mm sheet", [2]], ["3 mm sheet", [3]], ["4 mm sheet", [4]]],
   container: [["4 cm box", [8, 10, 8]]],
   // P6 stubs (lead): one size each; the bench role fills these in.
   layup: [["8 x 4 mm coupon", [8, 24, 4]]],
@@ -27,6 +29,10 @@ export const EXAGERATIONS = [1, 10, 100] as const;
 // Furnace temperature settings, C.
 export const FURNACE_TEMPS = [300, 500, 800, 1100, 1600] as const;
 export const DEFAULT_FURNACE_T = 800;
+/** Hot plate temperatures, C (P11). At or above a bar's melting point the
+ *  bar melts on the plate and the run gives no conductivity. */
+export const HOTPLATE_TEMPS = [100, 200, 400, 700, 1000, 1400] as const;
+export const DEFAULT_HOTPLATE_T = 100;
 
 // P5 per-kind option lists.
 import { CONTENTS } from "../sim/container";
@@ -58,6 +64,17 @@ export const DROP_HEIGHTS = [0.1, 0.5, 1, 2] as const;
 export const DROP_MASSES = [1, 5] as const;
 export const DEFAULT_DROP_HEIGHT = 0.5;
 export const DEFAULT_DROP_MASS = 1;
+
+/** Projectile bench (P11): balls (radius in 1 mm voxels, mass in kg; steel
+ *  bearings at 7850 kg/m3) and arrival speeds in m/s. */
+export const PROJECTILE_BALLS = [
+  { label: "6 mm steel ball", radius: 3, mass: 0.00089 },
+  { label: "12 mm steel ball", radius: 6, mass: 0.0071 },
+  { label: "20 mm steel ball", radius: 10, mass: 0.0329 },
+] as const;
+export const DEFAULT_PROJECTILE_BALL = 1;
+export const PROJECTILE_SPEEDS = [5, 10, 20, 50, 100] as const;
+export const DEFAULT_PROJECTILE_SPEED = 10;
 
 export const CONTAINER_CONTENTS = CONTENTS.map((c) => ({ id: c.id, label: c.name }));
 export const DEFAULT_CONTAINER_CONTENTS = "acid";

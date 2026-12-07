@@ -1,5 +1,5 @@
 import type { BenchKind } from "../core/types";
-import { meltedFraction, type ContainerExperiment, type DropExperiment, type Experiment, type Sample, type TestbedExperiment } from "../sim/experiments";
+import { meltedFraction, type ContainerExperiment, type DropExperiment, type Experiment, type ProjectileExperiment, type Sample, type TestbedExperiment } from "../sim/experiments";
 import {
   expansionCoefficient, hardnessPressure, impactEnergy, measuredConductivity, meterResistance, peak,
   resistivity, scaleReading, toVickers,
@@ -48,6 +48,12 @@ export const MEASURES: Record<BenchKind, MeasureDef[]> = {
   testbed: [
     { id: "held", label: "Held (1) or sank (0)", unit: "" },
     { id: "settlement", label: "Settlement", unit: "mm" },
+  ],
+  projectile: [
+    { id: "absorbed", label: "Energy absorbed", unit: "J" },
+    { id: "dent", label: "Dent", unit: "mm" },
+    { id: "through", label: "Went through (1) or held (0)", unit: "" },
+    { id: "exitSpeed", label: "Exit speed", unit: "m/s" },
   ],
   drop: [
     { id: "held", label: "Held (1) or broke (0)", unit: "" },
@@ -179,6 +185,14 @@ export function measuresOf(exp: Experiment, samples: readonly Sample[]): Record<
       const d = (exp as DropExperiment).drop;
       put("held", d.result === "held" ? 1 : 0);
       if (d.result === "held") put("dent", last?.strain);
+      break;
+    }
+    case "projectile": {
+      const p = (exp as ProjectileExperiment).projectile;
+      put("absorbed", p.energy - p.energyLeft);
+      put("through", p.result === "through" ? 1 : 0);
+      if (p.result === "held") put("dent", p.dent);
+      if (p.result === "through") put("exitSpeed", p.exitSpeed);
       break;
     }
     case "container": {

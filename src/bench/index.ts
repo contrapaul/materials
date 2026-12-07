@@ -1,7 +1,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import type RAPIER from "@dimforge/rapier3d-compat";
+import { createDebris, type Debris, type DebrisPiece } from "../debris/index";
+import { findIslands } from "../sim/islands";
+import { STATE_STRIDE } from "../sim/lattice";
+import { hexToRgb } from "../specimen/maths";
 import type { BenchDef, BenchSession } from "../core/types";
-import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, type Experiment, type Sample } from "../sim/experiments";
+import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, projectileTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
 import { smartTest } from "../sim/smart";
 import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu";
@@ -9,7 +14,7 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice } from "./options";
+import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice } from "./options";
 import type { Layup } from "../sim/experiments";
 import { scratchTest } from "../sim/scratch";
 import type { Behaviour } from "../sim/smart";
@@ -42,6 +47,11 @@ export interface ActiveBench extends BenchSession {
   materialId: number;
   sizeIndex: number;
   furnaceT: number;
+  /** Hot plate temperature, C (P11). */
+  plateT: number;
+  /** Projectile bench (P11): index into PROJECTILE_BALLS, speed in m/s. */
+  ballIndex: number;
+  ballSpeed: number;
   foundation: string;
   pressure: number;
   dropHeight: number;
@@ -60,7 +70,15 @@ export interface ActiveBench extends BenchSession {
   gpuBusy?: boolean;
   /** This run's finish has been reported to onFinish (P7). */
   reported?: boolean;
+  /** P11: pieces thrown off the specimen, and the release bookkeeping. */
+  debris: Debris;
+  released?: boolean;
+  releasing?: boolean;
+  lastFreeCheck?: number;
 }
+
+/** How often a "free" release looks for loose pieces, ms. */
+const FREE_CHECK_MS = 100;
 
 /** Below this strain, batches are kept small so the elastic part of the
  *  curve (about 0.1% strain for steel) gets enough samples for the
@@ -78,7 +96,11 @@ export class Benches {
   /** The free view, made once the camera has arrived at the bench. */
   private controls: OrbitControls | null = null;
 
-  constructor(readonly defs: BenchDef[], scene: THREE.Scene) {
+  constructor(
+    readonly defs: BenchDef[],
+    private scene: THREE.Scene,
+    private physics: { world: RAPIER.World; rapier: typeof RAPIER },
+  ) {
     scene.add(this.group);
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.active) this.exit();
@@ -139,6 +161,9 @@ export class Benches {
         onSize: (i) => { this.active && (this.active.sizeIndex = i); this.rebuild(); },
         onSteps: (n) => { this.active && (this.active.stepsPerFrame = n); },
         onFurnaceT: (v) => { this.active && (this.active.furnaceT = v); this.rebuild(); },
+        onPlateT: (v) => { this.active && (this.active.plateT = v); this.rebuild(); },
+        onBall: (i) => { this.active && (this.active.ballIndex = i); this.rebuild(); },
+        onSpeed: (v) => { this.active && (this.active.ballSpeed = v); this.rebuild(); },
         onFoundation: (id) => { this.active && (this.active.foundation = id); this.rebuild(); },
         onPressure: (kPa) => { this.active && (this.active.pressure = kPa); this.rebuild(); },
         onHeight: (m) => { this.active && (this.active.dropHeight = m); this.rebuild(); },
@@ -180,11 +205,19 @@ export class Benches {
       smartMaterial: smartMaterials(DEFAULT_SMART_BEHAVIOUR)[0]!,
       smartChoice: smartDefaultChoice(DEFAULT_SMART_BEHAVIOUR),
       furnaceT: DEFAULT_FURNACE_T,
+      plateT: DEFAULT_HOTPLATE_T,
+      ballIndex: DEFAULT_PROJECTILE_BALL,
+      ballSpeed: DEFAULT_PROJECTILE_SPEED,
       foundation: DEFAULT_TESTBED_FOUNDATION,
       pressure: DEFAULT_TESTBED_PRESSURE,
       dropHeight: DEFAULT_DROP_HEIGHT,
       dropMass: DEFAULT_DROP_MASS,
       contents: DEFAULT_CONTAINER_CONTENTS,
+      debris: createDebris(this.physics.world, this.physics.rapier, this.scene, {
+        centre: [def.pos[0], def.pos[1] - 0.01, def.pos[2]],
+        size: [1, 0.02, 1],
+        rotY: def.facing,
+      }),
     };
     document.body.classList.add("in-bench");
     document.body.append(panel.element);
@@ -196,6 +229,7 @@ export class Benches {
     if (!a) return;
     if (a.gpu) a.gpu.destroy();
     if (a.view) { this.group.remove(a.view.group); a.view.dispose(); }
+    a.debris.dispose();
     a.panel.hide();
     document.body.classList.remove("in-bench");
     this.controls?.dispose();
@@ -227,6 +261,8 @@ export class Benches {
         }
       }
     }
+    this.checkRelease(a);
+    a.debris.update();
     if (a.view) a.view.update(a.exaggeration);
     this.refreshPanel(a);
     if (a.exp.done && !a.reported && !a.gpuBusy && a.samples.length) {
@@ -274,6 +310,8 @@ export class Benches {
     a.view = view;
     a.samples = [];
     a.reported = false;
+    a.released = false;
+    a.debris.clear();
     a.running = false;
     a.panel.setRunning(false);
     a.panel.drawGraph([]);
@@ -319,6 +357,63 @@ export class Benches {
     a.panel.setStats(rows);
   }
 
+  /** P11: hands broken-off pieces to debris when the experiment asks. */
+  private checkRelease(a: ActiveBench) {
+    const mode = a.exp.release;
+    if (!mode || a.released || a.releasing || !a.view) return;
+    // "end" waits for the last batch; "free" looks while the GPU works (the
+    // bond copy queues behind the batch in flight).
+    if (mode === "end" && a.exp.done && a.samples.length && !a.gpuBusy) void this.releasePieces(a, true);
+    else if (mode === "free" && a.running) {
+      const now = performance.now();
+      if (now - (a.lastFreeCheck ?? 0) < FREE_CHECK_MS) return;
+      a.lastFreeCheck = now;
+      void this.releasePieces(a, false);
+    }
+  }
+
+  /** all: every piece (the run is over). Otherwise only loose pieces: never
+   *  one holding a driven node, nor the largest. */
+  private async releasePieces(a: ActiveBench, all: boolean) {
+    a.releasing = true;
+    try {
+      if (a.gpu) await a.gpu.readBonds();
+      if (this.active !== a || !a.view) return;
+      const L = a.exp.lattice;
+      const hidden = a.view.hidden;
+      const pieces: DebrisPiece[] = [];
+      const islands = findIslands(L);
+      islands.forEach((isl, k) => {
+        if (hidden[isl.nodes[0]!]) return;
+        if (!all && (isl.pinned || k === 0)) return;
+        const positions: [number, number, number][] = [];
+        const colours: [number, number, number][] = [];
+        for (const i of isl.nodes) {
+          const b = i * STATE_STRIDE;
+          positions.push([L.state[b]!, L.state[b + 1]!, L.state[b + 2]!]);
+          colours.push(hexToRgb(materialById(L.nodeU[i * 4]!).color));
+          hidden[i] = 1;
+        }
+        const toLattice = 1 / L.h;
+        const v = a.exp.throw?.(isl) ?? isl.velocity;
+        a.exp.detach?.(isl.nodes);
+        pieces.push({
+          positions, colours, mass: isl.mass,
+          velocity: [v[0] * toLattice, v[1] * toLattice, v[2] * toLattice],
+          spin: isl.spin,
+        });
+      });
+      if (pieces.length) {
+        a.view.voxels.updateWorldMatrix(true, false);
+        a.debris.release(pieces, a.view.voxels.matrixWorld);
+      }
+      // The last look once the run is over; nothing more comes loose.
+      if (all || a.exp.done) a.released = true;
+    } finally {
+      a.releasing = false;
+    }
+  }
+
   private async runGpu(a: ActiveBench, batch: StepParams[]) {
     a.gpuBusy = true;
     try {
@@ -359,9 +454,14 @@ export class Benches {
       const pick = SIZES.expansion[sizeIndex] ?? SIZES.expansion[0];
       return expansionTest({ materialId, length: pick[1][0] });
     }
+    if (def.kind === "projectile") {
+      const pick = SIZES.projectile[sizeIndex] ?? SIZES.projectile[0];
+      const ball = PROJECTILE_BALLS[opts?.ballIndex ?? DEFAULT_PROJECTILE_BALL] ?? PROJECTILE_BALLS[DEFAULT_PROJECTILE_BALL];
+      return projectileTest({ materialId, thickness: pick[1][0], radius: ball.radius, mass: ball.mass, speed: opts?.ballSpeed ?? DEFAULT_PROJECTILE_SPEED });
+    }
     if (def.kind === "hotplate") {
       const pick = SIZES.hotplate[sizeIndex] ?? SIZES.hotplate[0];
-      return hotplateTest({ materialId, length: pick[1][0] });
+      return hotplateTest({ materialId, length: pick[1][0], plateT: opts?.plateT ?? DEFAULT_HOTPLATE_T });
     }
     if (def.kind === "multimeter") {
       const pick = SIZES.multimeter[sizeIndex] ?? SIZES.multimeter[0];

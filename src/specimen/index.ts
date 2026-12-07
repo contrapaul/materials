@@ -21,6 +21,8 @@ import type { ContainerExperiment } from "../sim/experiments";
 import tuning from "../../data/tuning.json";
 import { Dust } from "./dust";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
+import { createLauncherRig, type LauncherRig } from "./launcher";
+import type { ProjectileExperiment } from "../sim/experiments";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -91,6 +93,7 @@ export function createRigView(exp: Experiment): RigView {
   let multimeterRig: ReturnType<typeof createMultimeterMachine> | null = null;
   let testbedRig: ReturnType<typeof createTestbedMachine> | null = null;
   let dropRig: ReturnType<typeof createDropMachine> | null = null;
+  let launcherRig: LauncherRig | null = null;
   let containerRig: ReturnType<typeof createContainerMachine> | null = null;
   // The impact bar sits this many voxels up on its anvils, room for the
   // striker to push it down (the rig stops after 2 bar heights of travel).
@@ -132,6 +135,10 @@ export function createRigView(exp: Experiment): RigView {
     lift = 2 * maxY + 1.0;
     dropRig = createDropMachine({ length: maxX, depth: maxZ, lift });
     mesh.position.y = lift;
+  } else if (exp.kind === "projectile") {
+    launcherRig = createLauncherRig({ size: maxX, thickness: maxY });
+    lift = launcherRig.lift;
+    mesh.position.y = lift;
   } else if (exp.kind === "container") {
     containerRig = createContainerMachine({ size: [maxX + 1, maxY, maxZ + 1] });
   } else if (exp.kind === "smart") {
@@ -154,7 +161,7 @@ export function createRigView(exp: Experiment): RigView {
     mesh.position.y = below;
     group.add(smartRig.group);
   } else {
-    const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig ? scaleRig.group : furnaceRig ? furnaceRig.group : expansionRig ? expansionRig.group : hotplateRig ? hotplateRig.group : multimeterRig ? multimeterRig.group : testbedRig ? testbedRig.group : dropRig ? dropRig.group : containerRig ? containerRig.group : scaleRig!.group;
+    const machineGroup = tension ? tension.group : press ? press.group : impact ? impact.group : hardness ? hardness.group : scaleRig ? scaleRig.group : furnaceRig ? furnaceRig.group : expansionRig ? expansionRig.group : hotplateRig ? hotplateRig.group : multimeterRig ? multimeterRig.group : testbedRig ? testbedRig.group : dropRig ? dropRig.group : launcherRig ? launcherRig.group : containerRig ? containerRig.group : scaleRig!.group;
     group.add(machineGroup);
   }
 
@@ -170,6 +177,7 @@ export function createRigView(exp: Experiment): RigView {
   }
 
   const pos = new Float32Array(L.n * 3);
+  const hidden = new Uint8Array(L.n);
   const tmpPos: [number, number, number] = [0, 0, 0];
   const sp: [number, number, number] = [1, 1, 1];
 
@@ -279,7 +287,7 @@ export function createRigView(exp: Experiment): RigView {
       const mat2 = materialById(L.nodeU[i * 4]!);
       const _melted = isHeat && puddleCentre && mat2.melt !== null && L.state[b + 9]! >= mat2.melt;
       _p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-      let gone = container !== null && L.state[b + 10] === 1;
+      let gone = (container !== null && L.state[b + 10] === 1) || hidden[i] === 1;
       if (dust) {
         // Cut away, or knocked fully loose (a held node stays: it is the rig).
         // Damage is 1 when every bond has broken; both solvers write it,
@@ -291,7 +299,7 @@ export function createRigView(exp: Experiment): RigView {
           const k = 1 - rigs.dust.darken;
           dust.spawn(pos[i * 3]!, pos[i * 3 + 1]!, pos[i * 3 + 2]!, [base[0] * k, base[1] * k, base[2] * k]);
         }
-        gone = crumbled;
+        gone = crumbled || hidden[i] === 1;
         if (!crumbled) {
           const c = L.cell[i * 3]! + maxX * L.cell[i * 3 + 2]!;
           colTop[c] = Math.max(colTop[c]!, pos[i * 3 + 1]! + 0.5);
@@ -406,6 +414,7 @@ export function createRigView(exp: Experiment): RigView {
       dropRig.weight.position.set((maxX - 1) / 2, edgeY + lift + 0.8, (maxZ - 1) / 2);
     }
 
+    if (launcherRig) launcherRig.update((exp as ProjectileExperiment).projectile.ball);
     if (smartRig) smartRig.update(maxTop);
 
     if (container && contentsMesh && containerRig) {
@@ -472,11 +481,13 @@ export function createRigView(exp: Experiment): RigView {
   return {
     group,
     update,
+    voxels: mesh,
+    hidden,
     dispose() {
       geo.dispose(); mat.dispose();
       tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();
       furnaceRig?.dispose(); expansionRig?.dispose(); hotplateRig?.dispose(); multimeterRig?.dispose();
-      testbedRig?.dispose(); dropRig?.dispose(); containerRig?.dispose(); smartRig?.dispose();
+      testbedRig?.dispose(); dropRig?.dispose(); launcherRig?.dispose(); containerRig?.dispose(); smartRig?.dispose();
       contentsMesh?.geometry.dispose(); contentsMat?.dispose();
       streamMesh?.geometry.dispose(); streamMat?.dispose();
       dustMesh?.geometry.dispose(); dustMat?.dispose();

@@ -30,6 +30,7 @@ export class GpuSolver {
   private parity = 0;
   private reading = false;
   private buffers: GPUBuffer[] = [];
+  private nbr: GPUBuffer;
 
   constructor(private device: GPUDevice, readonly lattice: Lattice) {
     const L = lattice;
@@ -43,6 +44,7 @@ export class GpuSolver {
     };
     this.states = [upload(L.state, storage), upload(L.state, storage)];
     const nbr = upload(L.nbr, storage);
+    this.nbr = nbr;
     const plastic = upload(L.plastic, storage);
     const nodeU = upload(L.nodeU, storage);
     const nodeF = upload(L.nodeF, storage);
@@ -123,6 +125,20 @@ export class GpuSolver {
     this.readState.unmap();
     this.readOut.unmap();
     this.reading = false;
+  }
+
+  /** Copies the bond list back into the lattice (P11: finding the pieces
+   *  that have broken free). Not done every batch: it is the largest buffer. */
+  async readBonds(): Promise<void> {
+    const size = this.lattice.nbr.byteLength;
+    const read = this.device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = this.device.createCommandEncoder();
+    enc.copyBufferToBuffer(this.nbr, 0, read, 0, size);
+    this.device.queue.submit([enc.finish()]);
+    await read.mapAsync(GPUMapMode.READ);
+    this.lattice.nbr.set(new Int32Array(read.getMappedRange()));
+    read.unmap();
+    read.destroy();
   }
 
   destroy() {

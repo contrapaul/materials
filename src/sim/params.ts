@@ -2,7 +2,7 @@ import tuning from "../../data/tuning.json";
 
 // What one solver step needs besides the lattice. The experiment builds one
 // of these per step; the WebGPU solver packs it into a uniform buffer with
-// the layout in solver.wgsl (struct Params, 128 bytes).
+// the layout in solver.wgsl (struct Params, 144 bytes).
 
 export interface StepParams {
   dt: number;
@@ -42,6 +42,11 @@ export interface StepParams {
   refT: number;
   /** Voxel size, metres (the heat field needs it; the motion does not). */
   voxel: number;
+  /** P11: a rigid ball, [x, y, z, radius] in lattice units; radius 0 is
+   *  off. Free nodes whose cube overlaps it are pushed out from its centre.
+   *  It always travels down (-y): each node reports the push it gave the
+   *  ball along +y in out[2], so the experiment sums the load on it. */
+  sphere: [number, number, number, number];
 }
 
 export function defaultParams(): StepParams {
@@ -66,10 +71,11 @@ export function defaultParams(): StepParams {
     envRate: 0,
     refT: tuning.roomTemp,
     voxel: 0.001,
+    sphere: [0, 0, 0, 0],
   };
 }
 
-export const PARAMS_BYTES = 128;
+export const PARAMS_BYTES = 144;
 
 export function packParams(p: StepParams, nodeCount: number, f32: Float32Array, u32: Uint32Array, offsetFloats: number) {
   const o = offsetFloats;
@@ -94,4 +100,5 @@ export function packParams(p: StepParams, nodeCount: number, f32: Float32Array, 
   f32[o + 27] = p.envRate;
   f32[o + 28] = p.refT;
   f32[o + 29] = p.voxel;
+  f32.set(p.sphere, o + 32);
 }

@@ -42,7 +42,7 @@ const input = new Input(canvas);
 const start = new THREE.Vector3(...room.playerStart.pos);
 const player = new PlayerController(rapier, world, start);
 player.yaw = room.playerStart.yaw;
-const benches = new Benches(room.benches, scene);
+const benches = new Benches(room.benches, scene, { world, rapier });
 const eye = new THREE.Vector3();
 const feet = new THREE.Vector3();
 

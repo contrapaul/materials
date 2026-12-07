@@ -28,6 +28,8 @@ import { boxContainer, contentsVolume, fastestRate, stepContainer, type Containe
  *  multimeter: one sample, strain 0, stress the resistance in ohms.
  *  testbed: strain is time in s, stress how far the footing has sunk in mm.
  *  drop: strain is the striker's travel in mm, stress its load in kN.
+ *  projectile: strain is the ball's travel in mm, stress the sheet's load
+ *  on it in kN.
  *  container: strain is time in days, stress the wall eaten in grams. */
 export interface Sample {
   strain: number;
@@ -47,10 +49,13 @@ export const SAMPLE_UNITS: Record<BenchKind, { x: string; y: string }> = {
   multimeter: { x: "", y: "ohm" },
   testbed: { x: "s", y: "mm" },
   drop: { x: "mm", y: "kN" },
+  projectile: { x: "mm", y: "kN" },
   container: { x: "days", y: "g" },
   layup: { x: "strain", y: "MPa" },
   smart: { x: "s", y: "V" },
 };
+
+import type { Island } from "./islands";
 
 export interface Experiment {
   kind: BenchKind;
@@ -73,6 +78,20 @@ export interface Experiment {
   /** Graph axes when they depend on an option (the smart bench); unset:
    *  SAMPLE_UNITS[kind]. */
   units?: { x: string; y: string };
+  /** P11: when the bench hands broken-off pieces to debris (src/debris/).
+   *  "end": every piece, held ones too, once the run is done (supports
+   *  let go, as a real anvil does). "free": pieces holding no driven node,
+   *  as soon as they come loose (the plug a projectile punches out).
+   *  Unset: never. */
+  release?: "end" | "free";
+  /** P11: the speed a released piece is thrown with, m/s in the lattice's
+   *  axes. Pieces in the lattice only creep (everything is pushed slowly,
+   *  see impactTest), so the rig says what a real test would do. Unset, or
+   *  null for a piece: the piece keeps its own (rescaled) motion. */
+  throw?(island: Island): [number, number, number] | null;
+  /** P11: the bench has handed these nodes to debris; the rig ignores
+   *  them from now on (loose shards under the ball are not the sheet). */
+  detach?(nodes: readonly number[]): void;
   next(): StepParams;
   read(out: Float32Array): Sample;
   done: boolean;
@@ -331,6 +350,12 @@ export function impactTest(o: ImpactOptions): Experiment {
   const exp: Experiment = {
     kind: "impact",
     lattice,
+    release: "end",
+    // The halves fly on, away from the striker and outward from the notch.
+    throw(isl) {
+      const out = Math.sign(isl.centre[0] - (c0 + c1) / 2);
+      return [out * tuning.impactThrow, -tuning.impactThrow, 0];
+    },
     maxBatch: 25,
     specimen: { area: (ny - notch) * nz * h * h, volume: lattice.n * h ** 3 },
     done: false,
@@ -668,7 +693,8 @@ export interface HotplateOptions {
   width?: number;
   h?: number;
   /** Hot plate temperature, C. The top end is held at room temperature
-   *  by a water-cooled cap. */
+   *  by a water-cooled cap. A plate at or above the bar's melting point
+   *  melts it, and the run ends there (P11). */
   plateT?: number;
   /** Stop after this many simulated seconds even if not steady. */
   maxTime?: number;
@@ -712,7 +738,10 @@ export function hotplateTest(o: HotplateOptions): Experiment {
       return params;
     },
     read() {
-      if (step >= tuning.rampSteps) {
+      // P11: a bar that melts on the plate ends the run; it has no
+      // conductivity reading (see measuredConductivity).
+      if (meltedFraction(lattice) > 0) exp.done = true;
+      else if (step >= tuning.rampSteps) {
         const qIn = heatFlow(lattice, 1), qOut = -heatFlow(lattice, 2);
         if (qIn > 0 && Math.abs(qIn - qOut) < 0.01 * qIn) exp.done = true;
       }
@@ -957,6 +986,123 @@ export interface DropState {
   result: "falling" | "held" | "broke";
 }
 export type DropExperiment = Experiment & { drop: DropState };
+
+export interface ProjectileOptions {
+  materialId: number;
+  /** Sheet side in voxels (square, x and z); its edges are clamped. */
+  size?: number;
+  /** Sheet thickness in voxels (y). */
+  thickness?: number;
+  /** Voxel size, m. */
+  h?: number;
+  /** Ball radius in voxels, mass in kg, arrival speed in m/s. */
+  radius: number;
+  mass: number;
+  speed: number;
+  /** How fast the ball is pushed in, voxels per simulated second (see below). */
+  push?: number;
+}
+
+/** What a projectile run reports besides its samples. */
+export interface ProjectileState {
+  /** Energy the ball arrives with, J, and what it still has. */
+  energy: number;
+  energyLeft: number;
+  result: "flying" | "held" | "through";
+  /** How far the ball's tip went below the sheet's top face, mm (the
+   *  sheet bulges, so it can be more than the thickness). */
+  dent: number;
+  /** Speed the ball leaves with, m/s (0 unless it went through). */
+  exitSpeed: number;
+  /** The ball now, lattice units: [x, y, z, radius] (for the rig view). */
+  ball: [number, number, number, number];
+}
+export type ProjectileExperiment = Experiment & { projectile: ProjectileState };
+
+/** P11. A ball fired at a square sheet clamped on all four edges (group
+ *  1). A real shot is far too fast for the solver (mass scaling, see
+ *  impactTest), so as on the drop tower the ball is pushed in slowly and
+ *  the rig keeps count of energy: the ball arrives with 1/2 m v2, and every
+ *  bit of push (the sheet's load on it times travel) takes energy away. It
+ *  stops when the energy is used up (held, with a dent) or once it is
+ *  wholly below the sheet (through), leaving at the speed its energy left
+ *  gives. The ball is a rigid sphere in the solver (StepParams.sphere),
+ *  travelling down. Pieces it knocks loose (the plug) go to debris. */
+export function projectileTest(o: ProjectileOptions): ProjectileExperiment {
+  const n = o.size ?? 40;
+  const ny = o.thickness ?? 2;
+  const h = o.h ?? 0.001;
+  const r = o.radius;
+  const lattice = buildLattice(boxGrid(n, ny, n, o.materialId), h, (x, _y, z) =>
+    x === 0 || z === 0 || x === n - 1 || z === n - 1 ? 1 : 0,
+  );
+  const params = defaultParams();
+  const push = o.push ?? 1;
+  const top = ny - 0.5;
+  const c = (n - 1) / 2;
+  const startY = top + r + 0.5; // half a voxel clear of the top face
+  let step = 0, travel = 0, work = 0, lastTravel = 0, moving = true, v = 0, still = 0, peak = 0;
+  const detached = new Uint8Array(lattice.n);
+  const E0 = 0.5 * o.mass * o.speed * o.speed;
+  const state: ProjectileState = { energy: E0, energyLeft: E0, result: "flying", dent: 0, exitSpeed: 0, ball: [c, startY, c, r] };
+  const exp = {
+    kind: "projectile",
+    lattice,
+    maxBatch: 25,
+    release: "free",
+    specimen: { area: n * n * h * h, volume: lattice.n * h ** 3 },
+    done: false,
+    next() {
+      // Held: ease to rest (a sudden stop jolts the lattice), then let the
+      // sheet spring back for 1000 steps.
+      v = moving ? push * smoothRamp(++step, tuning.rampSteps) : v * 0.97;
+      travel += v * params.dt;
+      if (!moving && ++still > 1000) exp.done = true;
+      state.ball = [c, startY - travel, c, r];
+      params.sphere = state.ball;
+      return params;
+    },
+    read(out: Float32Array) {
+      let load = 0;
+      for (let i = 0; i < lattice.n; i++) if (lattice.nodeU[i * 4 + 1] === 0 && !detached[i]) load += out[i * 4 + 2]!;
+      peak = Math.max(peak, load);
+      const dx = (travel - lastTravel) * h;
+      lastTravel = travel;
+      work += Math.max(0, load) * dx;
+      const tipY = startY - travel - r;
+      state.dent = Math.max(0, top - tipY) * h * 1000;
+      if (moving) {
+        const left = E0 - work;
+        if (left <= 0) {
+          moving = false;
+          state.result = "held";
+          state.energyLeft = 0;
+        } else {
+          state.energyLeft = left;
+          // Through: wholly below where the sheet was, and the sheet no
+          // longer holds it (a thin sheet can bulge far around the ball).
+          if (startY - travel + r < -0.5 && load < 0.02 * peak) {
+            moving = false;
+            exp.done = true;
+            state.result = "through";
+            state.exitSpeed = Math.sqrt((2 * left) / o.mass);
+          }
+        }
+      }
+      return { strain: travel * h * 1000, stress: load / 1000 };
+    },
+    detach(nodes) { for (const i of nodes) detached[i] = 1; },
+    // The plug (pieces under the ball) leaves with the ball; the rest keep
+    // their own motion.
+    throw(isl) {
+      const dxz = Math.hypot(isl.centre[0] - c, isl.centre[2] - c);
+      if (dxz > r) return null;
+      return [0, -Math.sqrt((2 * state.energyLeft) / o.mass), 0];
+    },
+    projectile: state,
+  } as ProjectileExperiment;
+  return exp;
+}
 
 export interface ContainerOptions {
   materialId: number;

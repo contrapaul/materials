@@ -14,7 +14,8 @@
     "drop": 0.15,
     "container": 0.12,
     "layup": 0.22,
-    "smart": 0.1
+    "smart": 0.1,
+    "projectile": 0.2
   },
   "smartMinVoxels": 16,
   "_dust": "Hardness bench dust (src/specimen/dust.ts): grains from voxels the scratch stylus cuts or the indenter knocks loose. max: grains alive at once (oldest go first). perVoxel: grains per voxel. size: grain edge in voxels. gravity and kick: visual, in voxels per s2 and per s (real gravity at 0.1 mm voxels would be too fast to see). darken: how much darker than the solid the dust is drawn, 0 to 1.",

@@ -231,7 +231,7 @@ export function heatReadoutRows(input: HeatReadoutInput, exp: Experiment): [stri
     const kc = done ? measuredConductivity(exp) : null;
     rows.push(["Measured conductivity", kc === null ? "-" : `${fmt(kc)} W/(m K)`]);
     rows.push(["Time", last ? `${fmt(last.strain)} s` : "-"]);
-    rows.push(["Status", done ? "done" : "warming"]);
+    rows.push(["Status", meltedFraction(lat) > 0 ? "melted" : done ? "done" : "warming"]);
     return rows;
   }
 

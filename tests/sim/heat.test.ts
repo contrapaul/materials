@@ -144,3 +144,19 @@ describe("multimeter", () => {
     expect(resistance(lat, 0)).toBe(Infinity);
   });
 });
+
+describe("hot plate melting (P11)", () => {
+  test("aluminium on a 1000 C plate melts: the run ends and gives no conductivity", () => {
+    const exp = hotplateTest({ materialId: id("aluminium"), length: 10, plateT: 1000 });
+    run(exp, 50);
+    expect(exp.done).toBe(true);
+    expect(meltedFraction(exp.lattice)).toBeGreaterThan(0);
+    expect(measuredConductivity(exp)).toBeNull();
+  });
+  test("copper on a 400 C plate does not melt and still reads its conductivity", () => {
+    const exp = hotplateTest({ materialId: id("copper"), length: 10, plateT: 400 });
+    run(exp, 50);
+    expect(meltedFraction(exp.lattice)).toBe(0);
+    within(measuredConductivity(exp)!, materialByName("copper").thermalConductivity, 0.05);
+  });
+});

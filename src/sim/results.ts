@@ -1,5 +1,5 @@
 import tuning from "../../data/tuning.json";
-import { heatFlow, type Experiment, type Sample } from "./experiments";
+import { heatFlow, meltedFraction, type Experiment, type Sample } from "./experiments";
 import { STATE_STRIDE } from "./lattice";
 
 // The result numbers each rig reports, from its samples. Pure: the bench
@@ -91,6 +91,7 @@ export function hotplateFlows(exp: Experiment): { into: number; out: number } {
 /** Hot plate: thermal conductivity measured from the heat leaving through
  *  the cap, W/(m K): Q L / (A dT). Right once the bar is steady (exp.done). */
 export function measuredConductivity(exp: Experiment): number | null {
+  if (meltedFraction(exp.lattice) > 0) return null; // melted on the plate (P11)
   const L = exp.specimen.length;
   const lat = exp.lattice;
   let hot = 0, cold = 0, nh = 0, nc = 0;

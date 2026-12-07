@@ -1,7 +1,7 @@
 import { BENCH_MATERIALS, FAMILIES, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
-import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice } from "./options";
+import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, HOTPLATE_TEMPS, DEFAULT_HOTPLATE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice } from "./options";
 import type { Behaviour } from "../sim/smart";
 import type { Layup } from "../sim/experiments";
 import type { BenchKind } from "../core/types";
@@ -16,6 +16,10 @@ export interface PanelCallbacks {
   onSteps(n: number): void;
   onExaggeration(value: number): void;
   onFurnaceT?(value: number): void;
+  onPlateT?(value: number): void;
+  /** Projectile bench (P11): index into PROJECTILE_BALLS, speed in m/s. */
+  onBall?(index: number): void;
+  onSpeed?(mps: number): void;
   onFoundation?(id: string): void;
   onPressure?(kPa: number): void;
   onHeight?(m: number): void;
@@ -175,6 +179,16 @@ export class BenchPanel {
       temp.addEventListener("change", () => cb.onFurnaceT!(Number(temp.value)));
       tempLabel.append(temp);
       el.append(tempLabel);
+    }
+
+    if (kind === "hotplate" && cb.onPlateT) {
+      const plateLabel = label("Plate temperature");
+      const plate = selectbox();
+      for (const t of HOTPLATE_TEMPS) plate.add(option(`${t} C`, String(t)));
+      plate.value = String(DEFAULT_HOTPLATE_T);
+      plate.addEventListener("change", () => cb.onPlateT!(Number(plate.value)));
+      plateLabel.append(plate);
+      el.append(plateLabel);
     }
 
     const stepsLabel = label("Steps per frame");
@@ -377,6 +391,7 @@ export function defaultMaterialId(kind: BenchKind): number {
   if (kind === "furnace" || kind === "expansion") return materialByName("aluminium").id;
   if (kind === "hotplate" || kind === "multimeter") return materialByName("copper").id;
   if (kind === "drop") return materialByName("glass").id;
+  if (kind === "projectile") return materialByName("aluminium").id;
   return materialByName(kind === "press" ? "modelling clay" : "mild steel").id;
 }
 
@@ -392,6 +407,7 @@ const TITLES: Record<BenchKind, string> = {
   multimeter: "Multimeter",
   testbed: "Foundation test bed",
   drop: "Drop tower",
+  projectile: "Projectile",
   container: "Container",
   layup: "Lay-up test",
   smart: "Smart materials",

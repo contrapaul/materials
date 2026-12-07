@@ -11,6 +11,7 @@ struct Params {
   plasticVolume: f32, nodeCount: u32, squeeze: f32, heatDt: f32,
   tempA: f32, tempB: f32, envT: f32, envRate: f32,
   refT: f32, voxel: f32, pad0: f32, pad1: f32,
+  sphere: vec4f,
 };
 
 const SLOT_COUNT = 18u;
@@ -152,14 +153,26 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
     let floorF = max(0.0, P.floorY - (p.y - 0.5)) * kc;
     let platenF = max(0.0, p.y + 0.5 - P.platenY) * kc;
     f.y += floorF - platenF;
+    // The ball (P11): pushed out from its centre by the overlap.
+    var ballF = 0.0;
+    if (P.sphere.w > 0.0) {
+      let e = p - P.sphere.xyz;
+      let d = length(e);
+      let pen = P.sphere.w + 0.5 - d;
+      if (pen > 0.0 && d > 1e-6) {
+        let fb = pen * kc;
+        f += e * (fb / d);
+        ballF = -fb * e.y / d;
+      }
+    }
     let gs = nodeF[i].y;
     nv = (v + (f * invM + P.gravity.xyz * gs) * P.dt) * (1.0 - P.globalDamping);
-    if (floorF > 0.0 || platenF > 0.0) {
+    if (floorF > 0.0 || platenF > 0.0 || ballF != 0.0) {
       nv.x *= 1.0 - P.friction;
       nv.z *= 1.0 - P.friction;
     }
     np = p + nv * P.dt;
-    outF[i] = vec4f(platenF, floorF, 0.0, util);
+    outF[i] = vec4f(platenF, floorF, ballF, util);
   }
   let damage = select(0.0, 1.0 - f32(intact) / f32(u.z), u.z > 0u);
   var press = 0.0;

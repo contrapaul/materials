@@ -119,7 +119,7 @@ export interface FacilityLighting {
 
 /** The kinds of bench. impact is the Charpy-style striker, hardness the
  *  indenter, scale the weigh station (P3). More arrive in P4 to P6. */
-export const BENCH_KINDS = ["tensile", "press", "impact", "hardness", "scale", "furnace", "expansion", "hotplate", "multimeter", "testbed", "drop", "container", "layup", "smart"] as const;
+export const BENCH_KINDS = ["tensile", "press", "impact", "hardness", "scale", "furnace", "expansion", "hotplate", "multimeter", "testbed", "drop", "container", "layup", "smart", "projectile"] as const;
 export type BenchKind = (typeof BENCH_KINDS)[number];
 
 /** A test station: walk up, press use, and the view moves to its camera. */
@@ -260,6 +260,11 @@ export interface RigView {
    *  rest, as in the spike page. */
   update(exaggeration: number): void;
   dispose(): void;
+  /** P11: the voxels' object; its world matrix takes lattice units (a
+   *  node's position) to world metres. */
+  voxels: THREE.Object3D;
+  /** P11: per node, 1 = not drawn (handed to debris). Set by the bench. */
+  hidden: Uint8Array;
 }
 
 /** Built meshes carry `userData.entry = { kind, id }` (an EntryRef from

@@ -115,18 +115,32 @@ export class CpuSolver {
         const floorF = Math.max(0, p.floorY - (py - 0.5)) * kc;
         const platenF = Math.max(0, py + 0.5 - p.platenY) * kc;
         fy += floorF - platenF;
+        // The ball: push out along the line from its centre, by how far the
+        // node's cube (taken as a ball of radius 0.5) overlaps it.
+        let ballF = 0;
+        const [sx, sy, sz, sr] = p.sphere;
+        if (sr > 0) {
+          const ex = px - sx, ey = py - sy, ez = pz - sz;
+          const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
+          const pen = sr + 0.5 - d;
+          if (pen > 0 && d > 1e-6) {
+            const f = pen * kc;
+            fx += (f * ex) / d; fy += (f * ey) / d; fz += (f * ez) / d;
+            ballF = (-f * ey) / d;
+          }
+        }
         const gs = nodeF[i * 4 + 1];
         const keep = 1 - p.globalDamping;
         let nvx = (vx + (fx * invM + p.gravity[0] * gs) * dt) * keep;
         const nvy = (vy + (fy * invM + p.gravity[1] * gs) * dt) * keep;
         let nvz = (vz + (fz * invM + p.gravity[2] * gs) * dt) * keep;
-        if (floorF > 0 || platenF > 0) {
+        if (floorF > 0 || platenF > 0 || ballF !== 0) {
           nvx *= 1 - p.friction;
           nvz *= 1 - p.friction;
         }
         nxt[b] = px + nvx * dt; nxt[b + 1] = py + nvy * dt; nxt[b + 2] = pz + nvz * dt;
         nxt[b + 4] = nvx; nxt[b + 5] = nvy; nxt[b + 6] = nvz;
-        out[o] = platenF; out[o + 1] = floorF; out[o + 2] = 0;
+        out[o] = platenF; out[o + 1] = floorF; out[o + 2] = ballF;
       }
       out[o + 3] = util;
       nxt[b + 3] = nb0 > 0 ? 1 - intact / nb0 : 0;

@@ -25,6 +25,8 @@
   "furnaceRate": 150,
   "bathRate": 1000,
   "_heat": "P4 heat field. roomTemp C: where every node starts and the length at which bonds are at rest. heatSafety: fraction of the explicit diffusion limit (dt = h2 rho c / 6 k) a heat step may take. furnaceRate and bathRate: surface heat transfer coefficients, W/(m2 K), for the furnace air and the hot water bath.",
+  "impactThrow": 1.5,
+  "_debris": "P11. impactThrow: m/s the halves of a broken impact bar are thrown with, down and outward (the lattice only creeps, so the rig sets it).",
   "meterRange": 40000000.0,
   "_meter": "meterRange: the highest resistance the multimeter shows, ohms (a common handheld top range, 40 megohms); above it the display reads OL."
 }

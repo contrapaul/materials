@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { createTensileRig } from "../../src/specimen/tensile";
+
+// Inner face of a jaw box along x: the face nearer the specimen centre.
+function innerFaceX(mesh: THREE.Mesh, side: "left" | "right"): number {
+  const w = (mesh.geometry as THREE.BoxGeometry).parameters.width as number;
+  return side === "left" ? mesh.position.x + w / 2 : mesh.position.x - w / 2;
+}
+
+// A dog-bone (square section, grip ends) and a layup plate (wide, thin).
+const dogBone = { length: 24, width: 5, depth: 5, grip: 3 };
+const layup = { length: 24, width: 8, depth: 4, grip: 3 };
+
+describe("tensile rig", () => {
+  it.each([["dog-bone", dogBone], ["layup plate", layup]] as const)(
+    "%s: the jaws' inner faces touch the specimen's sides", (_name, opts) => {
+      const rig = createTensileRig(opts);
+      const left = rig.cx - rig.width / 2;
+      const right = rig.cx + rig.width / 2;
+      for (const [jaw, face] of [
+        [rig.topJawL, left], [rig.topJawR, right],
+        [rig.bottomJawL, left], [rig.bottomJawR, right],
+      ] as const) {
+        const side = face === left ? "left" : "right";
+        expect(Math.abs(innerFaceX(jaw, side) - face)).toBeLessThan(0.1);
+      }
+      rig.dispose();
+    },
+  );
+
+  it("moves the top grip and crosshead with topY; the bottom grip does not move", () => {
+    const rig = createTensileRig(dogBone);
+    const bottomY = (dogBone.grip - 1) / 2;
+    const topY0 = dogBone.length + dogBone.grip + bottomY;
+    rig.update(topY0, bottomY);
+    const t0 = rig.topGrip.position.y;
+    const c0 = rig.crosshead.position.y;
+    const b0 = rig.bottomGrip.position.y;
+    rig.update(topY0 + 2, bottomY);
+    expect(rig.topGrip.position.y).toBeCloseTo(t0 + 2, 5);
+    expect(rig.crosshead.position.y).toBeCloseTo(c0 + 2, 5);
+    expect(rig.bottomGrip.position.y).toBeCloseTo(b0, 5);
+    // The crosshead still rides gripOff above the top grip.
+    expect(rig.crosshead.position.y - rig.topGrip.position.y)
+      .toBeCloseTo(c0 - t0, 5);
+    rig.dispose();
+  });
+
+  it.each([["dog-bone", dogBone], ["layup plate", layup]] as const)(
+    "%s: the whole rig stays within 2.2 length tall", (_name, opts) => {
+      const rig = createTensileRig(opts);
+      expect(rig.rigHeight).toBeLessThanOrEqual(2.2 * opts.length);
+      rig.dispose();
+    },
+  );
+});

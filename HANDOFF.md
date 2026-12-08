@@ -2,6 +2,21 @@
 
 Newest entry first.
 
+## 2026-12-08: tensile testing machine model
+
+**Asked (Paul):** "The tensile test makes no sense as a model." Built by the `tensile` builder on the DGX Spark's Qwen 3.8 Flash Next (24 min, merged as 65a04ad), card in `docs/plan/tensile-machine.md`.
+
+**Builder:** `createTensileRig` in `src/specimen/tensile.ts`: base housing (the drive) with a fixed lower crosshead, two round columns, a fixed top crosshead, a moving crosshead with collars on the columns carrying the load cell and the top grip, wedge grips whose jaws close on the grip ends from both sides, and a clip-on extensometer. Tests in `tests/tensile/`.
+
+**Lead:**
+- Wired it into `src/specimen/index.ts` for tensile and layup (the builder could not: the ownership file still gave `index.ts` to P11's `turn`). The old `createTensileMachine` is removed.
+- The extensometer sat above the moving crosshead: its update added the whole grip spacing instead of the stretch. Its marks now sit a quarter of the way in from each grip and share the stretch. Test added.
+- The moving crosshead ran into the fixed top crosshead after a break: headroom was grip + 3 voxels, but pull tests run to 50% strain. Headroom is now half the gauge plus 2. Test added.
+
+**Checked in the browser pane:** mild steel on tensile-1 before, at 12% strain and after the break (crosshead stays under the top crosshead, extensometer on the gauge); carbon fibre plate on layup-1, jaws fit the wide plate. Preflight green.
+
+**Not verified:** Paul's eye on the proportions.
+
 ## 2026-12-08: fragments at fracture, chips, stress toggle
 
 **Asked (Paul):** shards were few and only came after total failure, not at fracture; make the stress colours a toggle; the hardness bench scatters fragments well.

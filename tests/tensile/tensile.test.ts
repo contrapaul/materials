@@ -48,9 +48,9 @@ describe("tensile rig", () => {
   });
 
   it.each([["dog-bone", dogBone], ["layup plate", layup]] as const)(
-    "%s: the whole rig stays within 2.2 length tall", (_name, opts) => {
+    "%s: the whole rig stays within 2.2 specimen lengths tall", (_name, opts) => {
       const rig = createTensileRig(opts);
-      expect(rig.rigHeight).toBeLessThanOrEqual(2.2 * opts.length);
+      expect(rig.rigHeight).toBeLessThanOrEqual(2.2 * (opts.length + 2 * opts.grip));
       rig.dispose();
     },
   );
@@ -66,6 +66,27 @@ describe("tensile rig", () => {
     expect(cy(rig.crosshead)).toBeGreaterThan(cy(rig.topGrip));
     expect(cy(rig.topGrip)).toBeGreaterThan(cy(rig.bottomGrip));
     expect(box.min.y).toBeCloseTo(0, 5); // base sits on the bench
+    rig.dispose();
+  });
+
+  it("keeps the extensometer on the gauge, between the grips", () => {
+    const rig = createTensileRig(dogBone);
+    const bottomY = (dogBone.grip - 1) / 2;
+    for (const stretch of [0, 3]) {
+      rig.update(dogBone.length + dogBone.grip + bottomY + stretch, bottomY);
+      const y = rig.extensometer.position.y;
+      expect(y).toBeGreaterThan(rig.bottomGrip.position.y);
+      expect(y).toBeLessThan(rig.topGrip.position.y);
+    }
+    rig.dispose();
+  });
+
+  it("leaves room for the crosshead to travel to 50% strain", () => {
+    const rig = createTensileRig(dogBone);
+    const bottomY = (dogBone.grip - 1) / 2;
+    rig.update(dogBone.length * 1.5 + dogBone.grip + bottomY, bottomY);
+    const box = new THREE.Box3().setFromObject(rig.crosshead);
+    expect(box.max.y).toBeLessThan(rig.rigHeight - 1.2); // under the fixed top crosshead
     rig.dispose();
   });
 });

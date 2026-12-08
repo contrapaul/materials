@@ -9,7 +9,7 @@ import { materialById } from "../sim/materials";
 import rigs from "../../data/rigs.json";
 import { blendColourRgb, hexToRgb, instanceScale, isBroken, temperatureColourRgb, thermalColourRgb, puddlePosition, fitTurn } from "./maths";
 import {
-  createTensileMachine, createPressMachine, createImpactMachine, createHardnessMachine, createScaleMachine,
+  createPressMachine, createImpactMachine, createHardnessMachine, createScaleMachine,
   createFurnaceMachine, createExpansionMachine, createHotplateMachine, createMultimeterMachine,
   createTestbedMachine, createDropMachine, createContainerMachine,
 } from "./machines";
@@ -20,6 +20,7 @@ import type { SmartExperiment } from "../sim/smart";
 import type { ContainerExperiment } from "../sim/experiments";
 import tuning from "../../data/tuning.json";
 import { Dust } from "./dust";
+import { createTensileRig } from "./tensile";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
 import { createLauncherRig, type LauncherRig } from "./launcher";
 import type { ProjectileExperiment } from "../sim/experiments";
@@ -92,7 +93,7 @@ export function createRigView(exp: Experiment): RigView {
   // width used by tensile/press machines (cross-section extent)
   const crossW = w * 0.55;
 
-  let tension: ReturnType<typeof createTensileMachine> | null = null;
+  let tension: ReturnType<typeof createTensileRig> | null = null;
   let press: ReturnType<typeof createPressMachine> | null = null;
   let impact: ReturnType<typeof createImpactMachine> | null = null;
   let hardness: ReturnType<typeof createHardnessMachine> | null = null;
@@ -114,7 +115,11 @@ export function createRigView(exp: Experiment): RigView {
   let smartRig: SmartRig | null = null;
 
   if (exp.kind === "tensile" || exp.kind === "layup") {
-    tension = createTensileMachine(height, crossW);
+    // Held rows run up from y = 0, so the grip is the highest held row + 1.
+    let grip = 1;
+    for (let i = 0; i < L.n; i++) if (L.nodeU[i * 4 + 1] === 1) grip = Math.max(grip, L.cell[i * 3 + 1] + 1);
+    tension = createTensileRig({ length: Math.max(1, maxY - 2 * grip), width: maxX, depth: maxZ, grip });
+    mesh.position.y = tension.specimenLift; // the lower crosshead sits under the held rows
   } else if (exp.kind === "press") {
     press = createPressMachine(height, crossW);
   } else if (exp.kind === "impact") {
@@ -301,7 +306,7 @@ export function createRigView(exp: Experiment): RigView {
         pos[i * 3] = tmpPos[0]; pos[i * 3 + 1] = tmpPos[1]; pos[i * 3 + 2] = tmpPos[2];
       }
     }
-    let meanTopY = 0, topCount = 0;
+    let meanTopY = 0, topCount = 0, meanBottomY = 0, bottomCount = 0;
     let maxTop = 0;
     // Cost cap: recompute the best-fit turns every frame, or every other frame
     // if the pass is too heavy (TURNS_EVERY_FRAME, set from the press measure).
@@ -398,6 +403,7 @@ export function createRigView(exp: Experiment): RigView {
       mesh.setColorAt(i, _col);
 
       if (L.nodeU[i * 4 + 1] === 2) { meanTopY += pos[i * 3 + 1]; topCount++; }
+      else if (L.nodeU[i * 4 + 1] === 1) { meanBottomY += pos[i * 3 + 1]; bottomCount++; }
       maxTop = Math.max(maxTop, pos[i * 3 + 1]);
     }
     mesh.instanceMatrix.needsUpdate = true;
@@ -439,9 +445,8 @@ export function createRigView(exp: Experiment): RigView {
     }
 
     if (tension) {
-      const y = topCount ? meanTopY / topCount : height;
-      tension.crosshead.position.y = y + 0.1;
-      tension.topGrip.position.y = y - 0.05;
+      const topY = topCount ? meanTopY / topCount : height;
+      tension.update(topY, bottomCount ? meanBottomY / bottomCount : 0);
     } else if (press) {
       press.platen.position.y = maxTop + 0.15;
     } else if (impact) {

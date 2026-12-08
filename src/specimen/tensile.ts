@@ -48,6 +48,7 @@ export interface TensileRig {
   topJawR: THREE.Mesh;
   bottomJawL: THREE.Mesh;
   bottomJawR: THREE.Mesh;
+  extensometer: THREE.Group;
   /** Mean-y of the pulled rows (group 2) and held rows (group 1), voxels. */
   update(topY: number, bottomY: number): void;
   dispose(): void;
@@ -79,7 +80,9 @@ export function createTensileRig(opts: {
   const loadH = 1.4;     // load cell cylinder height
   const beamH = 1.0;     // crosshead beam thickness
   const crossOff = grip / 2 + STUD + loadH + beamH / 2; // top grip centre to crosshead centre
-  const travel = grip + 3; // headroom left above the moving crosshead
+  // Headroom above the moving crosshead: pull tests run to 50% strain
+  // (pullTest maxStrain in src/sim/experiments.ts), plus a little clearance.
+  const travel = length * 0.5 + 2;
   const gripBaseY = baseH + lowerCH + STUD + grip / 2;   // bottom grip centre y
   const topRestY = gripBaseY + length + grip;             // top grip centre at rest
   const fixedTopY = topRestY + crossOff + beamH / 2 + travel; // underside of the top crosshead
@@ -159,8 +162,9 @@ export function createTensileRig(opts: {
   pieces.push(extBody, extUp, extDown);
   group.add(extens);
   const extZ = cz + depth / 2 + 0.3;
-  const extTopRest = gripBaseY + length + grip * 0.5;   // a mark near the top grip
-  const extBotRest = gripBaseY + length * 0.5 + grip;   // a mark near the bottom grip
+  // Gauge marks a quarter of the way in from each grip.
+  const extTopRest = gripBaseY + grip / 2 + length * 0.75;
+  const extBotRest = gripBaseY + grip / 2 + length * 0.25;
 
   function update(topY: number, bottomY: number) {
     const shift = topY - bottomY; // live distance between the grip centres
@@ -168,13 +172,14 @@ export function createTensileRig(opts: {
     topGrip.position.y = topG;
     crosshead.position.y = topG + crossOff;
     // The extensometer bridges the gauge: its ends ride the two gauge marks.
-    const upper = extTopRest + shift;
-    const lower = extBotRest; // held rows do not move
+    // Stretch spread evenly along the gauge moves each mark by its share.
+    const stretch = shift - (length + grip);
+    const upper = extTopRest + stretch * 0.75;
+    const lower = extBotRest + stretch * 0.25;
     const mid = (upper + lower) / 2;
     extens.position.set(0, mid, extZ);
     extUp.position.set(0, (upper - mid), 0);
     extDown.position.set(0, (lower - mid), 0);
-    extBody.scale.y = Math.max(0.2, (upper - lower) / 4);
   }
   update(length + grip, (grip - 1) / 2);
 
@@ -185,6 +190,7 @@ export function createTensileRig(opts: {
     topGrip, bottomGrip: bot.g, crosshead,
     topJawL: tg.jl, topJawR: tg.jr,
     bottomJawL: bot.jl, bottomJawR: bot.jr,
+    extensometer: extens,
     update,
     dispose() { for (const p of pieces) p.geometry.dispose(); },
   };

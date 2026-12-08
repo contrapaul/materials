@@ -3,6 +3,10 @@
 Asked (Paul, 2026-12-08): "The tensile test makes no sense as a model."
 Built by one builder (role `tensile`) on the DGX Spark's Qwen 3.8 Flash Next.
 
+Status: built and merged 2026-12-08. Layout: the moving crosshead carries
+the load cell. The lead wired it into `index.ts` and fixed the
+extensometer marks and the crosshead headroom (HANDOFF.md).
+
 ## Why it looks wrong now
 
 `createTensileMachine` in `src/specimen/machines.ts` is a thin base, two

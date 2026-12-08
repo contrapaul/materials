@@ -265,6 +265,9 @@ export interface RigView {
   voxels: THREE.Object3D;
   /** P11: per node, 1 = not drawn (handed to debris). Set by the bench. */
   hidden: Uint8Array;
+  /** Tint each voxel by how loaded it is. Off: material colour, darkened
+   *  only where bonds have broken. Set by the bench. */
+  showStress: boolean;
 }
 
 /** Built meshes carry `userData.entry = { kind, id }` (an EntryRef from

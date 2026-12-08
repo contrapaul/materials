@@ -8,6 +8,7 @@ import {
   pieceFrame,
   pieceParts,
   planRelease,
+  voxelOffsets,
   rotateVec,
   cap,
   worldPoint,
@@ -61,6 +62,17 @@ describe("planRelease", () => {
     const plan = planRelease([piece([]), piece(cells(3), 0), piece(cells(4))], 4000, 64);
     expect(plan.solids).toHaveLength(1);
     expect(plan.dust).toHaveLength(0);
+  });
+});
+
+describe("voxelOffsets", () => {
+  it("draws every voxel of a piece too big for one collider per voxel", () => {
+    const big = piece(cells(100));
+    const off = voxelOffsets(big, 0.01);
+    expect(off.length).toBe(300);
+    let sx = 0;
+    for (let i = 0; i < 100; i++) sx += off[i * 3]!;
+    expect(Math.abs(sx)).toBeLessThan(1e-6); // centred on the piece
   });
 });
 

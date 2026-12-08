@@ -40,8 +40,14 @@ export interface DebrisTuning {
   grainsPerVoxel: number;
   /** Most dust grains drawn at once. */
   maxGrains: number;
-  /** Visual gravity for the dust grains, metres per s2 (world units). */
+  /** Visual gravity for the dust grains and chips, lattice units per s2,
+   *  and the largest speed they start with, lattice units per s. The same
+   *  as the hardness bench's dust (data/rigs.json "dust"), so they scatter
+   *  the same way. */
   grainGravity: number;
+  grainKick: number;
+  /** Chips thrown from each cracked voxel of a brittle piece. */
+  chipsPerVoxel: number;
 }
 
 export const DEBRIS: DebrisTuning = data;

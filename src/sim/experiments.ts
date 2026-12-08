@@ -79,11 +79,12 @@ export interface Experiment {
    *  SAMPLE_UNITS[kind]. */
   units?: { x: string; y: string };
   /** P11: when the bench hands broken-off pieces to debris (src/debris/).
-   *  "end": every piece, held ones too, once the run is done (supports
-   *  let go, as a real anvil does). "free": pieces holding no driven node,
+   *  "split": every piece, held ones too, as soon as the specimen has
+   *  come apart (supports let go, as a real anvil does). "free": pieces
+   *  holding no driven node,
    *  as soon as they come loose (the plug a projectile punches out).
    *  Unset: never. */
-  release?: "end" | "free";
+  release?: "split" | "free";
   /** P11: the speed a released piece is thrown with, m/s in the lattice's
    *  axes. Pieces in the lattice only creep (everything is pushed slowly,
    *  see impactTest), so the rig says what a real test would do. Unset, or
@@ -353,7 +354,7 @@ export function impactTest(o: ImpactOptions): Experiment {
   const exp: Experiment = {
     kind: "impact",
     lattice,
-    release: "end",
+    release: "split",
     // The halves fly on, away from the striker and outward from the notch.
     throw(isl) {
       const out = Math.sign(isl.centre[0] - (c0 + c1) / 2);

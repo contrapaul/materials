@@ -15,5 +15,7 @@
   "grainDarken": 0.3,
   "grainsPerVoxel": 1,
   "maxGrains": 1500,
-  "grainGravity": 9.81
+  "grainGravity": 80,
+  "grainKick": 20,
+  "chipsPerVoxel": 2
 }

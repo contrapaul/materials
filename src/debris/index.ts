@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type RAPIER from "@dimforge/rapier3d-compat";
 import { GROUP_DEBRIS, GROUP_WORLD, groups } from "../physics/world";
 import { Grains } from "./grains";
-import { grainColour, pieceDensity, pieceFrame, pieceParts, planRelease, worldPoint, type DebrisPiece, type Part, type Quat, type Vec3 } from "./pieces";
+import { grainColour, pieceDensity, pieceFrame, pieceParts, planRelease, voxelOffsets, worldPoint, type DebrisPiece, type Part, type Quat, type Vec3 } from "./pieces";
 import { DEBRIS } from "./tuning";
 
 // P11: pieces cut free of a specimen become solid chunks in the room's
@@ -26,6 +26,9 @@ export interface Debris {
   /** toWorld: lattice units to world metres (the rig view's voxels'
    *  world matrix, which includes the scale-model scale). */
   release(pieces: DebrisPiece[], toWorld: THREE.Matrix4): void;
+  /** Chips off crack faces: grains thrown from each point (lattice units),
+   *  like the hardness bench's dust. */
+  chip(points: Vec3[], colours: [number, number, number][], toWorld: THREE.Matrix4): void;
   /** Once per render frame, after the physics step. */
   update(): void;
   /** Removes every piece. */
@@ -158,6 +161,19 @@ export function createDebris(
     grains.clear();
   };
 
+  /** Takes up the rig view's placement and scale (lattice units to world). */
+  const frame = (toWorld: THREE.Matrix4) => {
+    toWorld.decompose(_p, _q, _s);
+    const newScale = _s.x; // uniform: the rig view scales all three axes alike
+    if (newScale !== scale) {
+      scale = newScale;
+      grains = new Grains(DEBRIS.maxGrains, DEBRIS.grainSize * scale, DEBRIS.grainGravity * scale, DEBRIS.grainKick * scale, 11);
+    }
+    const turn: Quat = { x: _q.x, y: _q.y, z: _q.z, w: _q.w };
+    const origin: Vec3 = [_p.x, _p.y, _p.z];
+    return { turn, origin };
+  };
+
   return {
     release(pieces, toWorld) {
       // The caps count every piece still alive: the projectile releases
@@ -167,14 +183,7 @@ export function createDebris(
         Math.max(0, DEBRIS.maxVoxels - mesh.count),
         Math.max(0, DEBRIS.maxPieces - chunks.length),
       );
-      toWorld.decompose(_p, _q, _s);
-      const newScale = _s.x; // uniform: the rig view scales all three axes alike
-      if (newScale !== scale) {
-        scale = newScale;
-        grains = new Grains(DEBRIS.maxGrains, DEBRIS.grainSize * scale, DEBRIS.grainGravity, 0.05 * scale, 11);
-      }
-      const turn: Quat = { x: _q.x, y: _q.y, z: _q.z, w: _q.w };
-      const origin: Vec3 = [_p.x, _p.y, _p.z];
+      const { turn, origin } = frame(toWorld);
 
       for (const piece of plan.solids) {
         const parts = pieceParts(piece, scale, DEBRIS.compoundMaxVoxels);
@@ -191,14 +200,14 @@ export function createDebris(
         body.setLinvel({ x: f.linvel[0], y: f.linvel[1], z: f.linvel[2] }, true);
         body.setAngvel({ x: f.angvel[0], y: f.angvel[1], z: f.angvel[2] }, true);
 
-        const offsets = new Float32Array(parts.length * 3);
-        parts.forEach((p, i) => {
-          offsets[i * 3] = p.centre[0]; offsets[i * 3 + 1] = p.centre[1]; offsets[i * 3 + 2] = p.centre[2];
+        const offsets = voxelOffsets(piece, scale);
+        const count = piece.positions.length;
+        for (let i = 0; i < count; i++) {
           const c = piece.colours[i] ?? piece.colours[0] ?? [0.7, 0.7, 0.7];
           mesh.setColorAt(mesh.count + i, _c.setRGB(c[0], c[1], c[2]));
-        });
-        chunks.push({ body, count: parts.length, offsets, asleepSince: 0, frozen: false });
-        mesh.count += parts.length;
+        }
+        chunks.push({ body, count, offsets, asleepSince: 0, frozen: false });
+        mesh.count += count;
       }
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 
@@ -212,6 +221,14 @@ export function createDebris(
         }
       }
       if (chunks.length) last = performance.now();
+    },
+
+    chip(points, colours, toWorld) {
+      const { turn, origin } = frame(toWorld);
+      points.forEach((pt, i) => {
+        const w = worldPoint(pt, turn, origin, scale);
+        grains.spawn(w[0], w[1], w[2], grainColour(colours[i]!, DEBRIS.grainDarken), DEBRIS.chipsPerVoxel);
+      });
     },
 
     update() {

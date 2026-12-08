@@ -70,7 +70,7 @@ import tuning from "../../data/tuning.json";
 describe("impact release (P11)", () => {
   test("the halves are thrown down and away from the notch", () => {
     const exp = impactTest({ materialId: steel });
-    expect(exp.release).toBe("end");
+    expect(exp.release).toBe("split");
     const at = (x: number) => ({ nodes: [0], mass: 1, centre: [x, 2, 2] as [number, number, number], pinned: true, velocity: [0, 0, 0] as [number, number, number], spin: [0, 0, 0] as [number, number, number] });
     expect(exp.throw!(at(3))).toEqual([-tuning.impactThrow, -tuning.impactThrow, 0]);
     expect(exp.throw!(at(18))).toEqual([tuning.impactThrow, -tuning.impactThrow, 0]);

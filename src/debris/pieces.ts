@@ -64,6 +64,18 @@ export function pieceCentre(piece: DebrisPiece): [number, number, number] {
 /** The piece's boxes, metres, about its centre of mass: one cuboid per
  *  voxel up to `compoundMaxVoxels`, then the piece's bounding box (a heap
  *  of per-voxel colliders costs the solver for no visible gain). */
+/** Where each voxel is drawn in its body's frame, metres: every voxel,
+ *  however the piece is collided (a big piece collides as one box but is
+ *  still drawn voxel by voxel). */
+export function voxelOffsets(piece: DebrisPiece, scale: number): Float32Array {
+  const c = pieceCentre(piece);
+  const out = new Float32Array(piece.positions.length * 3);
+  piece.positions.forEach((q, i) => {
+    for (let a = 0; a < 3; a++) out[i * 3 + a] = (q[a]! - c[a]!) * scale;
+  });
+  return out;
+}
+
 export function pieceParts(piece: DebrisPiece, scale: number, compoundMaxVoxels: number): Part[] {
   const cells = piece.positions;
   const c = pieceCentre(piece);

@@ -15,6 +15,7 @@ export interface PanelCallbacks {
   onSize(index: number): void;
   onSteps(n: number): void;
   onExaggeration(value: number): void;
+  onShowStress?(on: boolean): void;
   onFurnaceT?(value: number): void;
   onPlateT?(value: number): void;
   /** Projectile bench (P11): index into PROJECTILE_BALLS, speed in m/s. */
@@ -41,6 +42,7 @@ export interface PanelInitial {
   behaviour?: Behaviour;
   smartMaterial?: string;
   smartChoice?: number;
+  showStress?: boolean;
 }
 
 export class BenchPanel {
@@ -241,6 +243,18 @@ export class BenchPanel {
       && (kind !== "smart" || this.behaviour === "piezo");
     el.append(exagLabel);
     exagLabel.style.display = exagAllowed ? "" : "none";
+
+    // Stress colours, off by default. Only the mechanical rigs colour by
+    // load; the heat and smart rigs use their own colours.
+    if (!heatKinds.includes(kind) && kind !== "expansion" && kind !== "smart" && kind !== "scale" && kind !== "container") {
+      const stressLabel = label("Show stress");
+      const stress = document.createElement("input");
+      stress.type = "checkbox";
+      stress.checked = initial.showStress ?? false;
+      stress.addEventListener("change", () => cb.onShowStress?.(stress.checked));
+      stressLabel.append(stress);
+      el.append(stressLabel);
+    }
 
     const buttons = document.createElement("div");
     buttons.className = "buttons";

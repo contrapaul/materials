@@ -188,6 +188,7 @@ export function createRigView(exp: Experiment): RigView {
 
   const pos = new Float32Array(L.n * 3);
   const hidden = new Uint8Array(L.n);
+  let showStress = false;
   const tmpPos: [number, number, number] = [0, 0, 0];
   const sp: [number, number, number] = [1, 1, 1];
   // Per-node turn (unit quaternion), kept across frames so a node with too
@@ -384,7 +385,7 @@ export function createRigView(exp: Experiment): RigView {
           cr = r; cg = g; cb = bl;
         }
       } else {
-        [cr, cg, cb] = blendColourRgb(rgb, _hotRgb, held ? 0 : L.out[i * 4 + 3], L.state[b + 3]);
+        [cr, cg, cb] = blendColourRgb(rgb, _hotRgb, held || !showStress ? 0 : L.out[i * 4 + 3], L.state[b + 3]);
       }
       if (isSmart && sm && sm.behaviour === "photochromic") {
         const [r, g, bl] = lensTintRgb(materialById(mid).color, rigs.smart.lensDarkColour as string, sm.darkness ?? 0);
@@ -543,6 +544,8 @@ export function createRigView(exp: Experiment): RigView {
     update,
     voxels: mesh,
     hidden,
+    get showStress() { return showStress; },
+    set showStress(on: boolean) { showStress = on; },
     dispose() {
       geo.dispose(); mat.dispose();
       tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();

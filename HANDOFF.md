@@ -2,6 +2,22 @@
 
 Newest entry first.
 
+## 2026-12-08: fragments at fracture, chips, stress toggle
+
+**Asked (Paul):** shards were few and only came after total failure, not at fracture; make the stress colours a toggle; the hardness bench scatters fragments well.
+
+**Found and fixed:**
+- Any debris piece of 64 voxels or more was drawn as one voxel-sized cube (its collider is one box, and the drawing used the collider's parts). Both glass impact halves shrank to a cube each. Every voxel of a piece is now drawn (`voxelOffsets`, tested); the collider is unchanged.
+- The impact bench released pieces when the run ended, about 1,200 steps after glass splits (split at step 400, done at 1575 on the CPU). `Experiment.release` "end" is now "split": every piece goes as soon as the specimen is in two or more.
+- Chips: when brittle pieces (elongation 0) are released, every cracked voxel throws `chipsPerVoxel` grains. Debris grains now use the hardness dust's kick and gravity in lattice units (`grainKick` 20, `grainGravity` 80 in `data/debris.json`); before, their kick was 0.05 voxels per second, so they barely moved.
+- "Show stress" checkbox on the mechanical bench panels, off by default, kept from bench to bench. Off: material colour, still darkened where bonds broke.
+
+**Checked in the browser pane (WebGPU):** glass impact releases about 0.6 s after Run, both halves land on the bench drawn whole, chips scatter and settle. Projectile 2 mm glass at 100 m/s: through at 99.7 m/s, shards and chips under the sheet. Mild steel impact with Show stress on shows the stress tint; off shows plain steel. Preflight green, 537 tests.
+
+**Not verified:** whether the chip amount and spread look right to Paul; frame rate with the pane on screen.
+
+**Also started:** the `tensile` builder (Qwen 3.8 Flash Next on the DGX Spark) on a proper tensile testing machine model, card in `docs/plan/tensile-machine.md`.
+
 ## 2026-12-07: P11 builders merged, lead fixes
 
 **Asked:** run the P11 builders on the loaded Qwen 3.8 Flash Next model (Inkling was down), up to three at once.

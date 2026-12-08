@@ -96,6 +96,8 @@ export class Benches {
   onFinish: ((run: FinishedRun) => void) | null = null;
   /** The free view, made once the camera has arrived at the bench. */
   private controls: OrbitControls | null = null;
+  /** Stress colours on or off; kept from bench to bench. */
+  private showStress = false;
 
   constructor(
     readonly defs: BenchDef[],
@@ -171,6 +173,7 @@ export class Benches {
         onMass: (kg) => { this.active && (this.active.dropMass = kg); this.rebuild(); },
         onContents: (id) => { this.active && (this.active.contents = id); this.rebuild(); },
         onExaggeration: (v) => { this.active && (this.active.exaggeration = v); },
+        onShowStress: (on) => { this.showStress = on; if (this.active?.view) this.active.view.showStress = on; },
         onStart: () => { this.active && this.toggleRun(); },
         onReset: () => this.rebuild(),
       },
@@ -181,6 +184,7 @@ export class Benches {
         behaviour: DEFAULT_SMART_BEHAVIOUR,
         smartMaterial: smartMaterials(DEFAULT_SMART_BEHAVIOUR)[0]!,
         smartChoice: smartDefaultChoice(DEFAULT_SMART_BEHAVIOUR),
+        showStress: this.showStress,
       },
     );
     this.active = {
@@ -300,6 +304,7 @@ export class Benches {
     if (a.view) { this.group.remove(a.view.group); a.view.dispose(); }
     const exp = this.makeExperiment(a.def, a.materialId, a.sizeIndex, a.furnaceT, a);
     const view = createRigView(exp);
+    view.showStress = this.showStress;
     view.group.position.set(...a.def.pos);
     view.group.rotation.y = a.def.facing;
     this.group.add(view.group);
@@ -358,20 +363,20 @@ export class Benches {
   private checkRelease(a: ActiveBench) {
     const mode = a.exp.release;
     if (!mode || a.released || a.releasing || !a.view) return;
-    // "end" waits for the last batch; "free" looks while the GPU works (the
-    // bond copy queues behind the batch in flight).
-    if (mode === "end" && a.exp.done && a.samples.length && !a.gpuBusy) void this.releasePieces(a, true);
-    else if (mode === "free" && a.running) {
+    // Both look while the GPU works (the bond copy queues behind the batch
+    // in flight).
+    if (a.running) {
       const now = performance.now();
       if (now - (a.lastFreeCheck ?? 0) < FREE_CHECK_MS) return;
       a.lastFreeCheck = now;
-      void this.releasePieces(a, false);
+      void this.releasePieces(a);
     }
   }
 
-  /** all: every piece (the run is over). Otherwise only loose pieces: never
-   *  one holding a driven node, nor the largest. */
-  private async releasePieces(a: ActiveBench, all: boolean) {
+  /** "split": every piece once there are two or more. "free": only loose
+   *  pieces, never one holding a driven node, nor the largest. Brittle
+   *  voxels on crack faces also throw chips. */
+  private async releasePieces(a: ActiveBench) {
     a.releasing = true;
     try {
       if (a.gpu) await a.gpu.readBonds();
@@ -380,6 +385,10 @@ export class Benches {
       const hidden = a.view.hidden;
       const pieces: DebrisPiece[] = [];
       const islands = findIslands(L);
+      const all = a.exp.release === "split";
+      if (all && islands.length < 2) return;
+      const chips: [number, number, number][] = [];
+      const chipColours: [number, number, number][] = [];
       islands.forEach((isl, k) => {
         if (hidden[isl.nodes[0]!]) return;
         if (!all && (isl.pinned || k === 0)) return;
@@ -387,9 +396,15 @@ export class Benches {
         const colours: [number, number, number][] = [];
         for (const i of isl.nodes) {
           const b = i * STATE_STRIDE;
+          const m = materialById(L.nodeU[i * 4]!);
           positions.push([L.state[b]!, L.state[b + 1]!, L.state[b + 2]!]);
-          colours.push(hexToRgb(materialById(L.nodeU[i * 4]!).color));
+          colours.push(hexToRgb(m.color));
           hidden[i] = 1;
+          // Cracked (some bonds broken) and brittle: chips fly off the face.
+          if (m.elongation === 0 && L.state[b + 3]! > 0) {
+            chips.push(positions[positions.length - 1]!);
+            chipColours.push(colours[colours.length - 1]!);
+          }
         }
         const toLattice = 1 / L.h;
         const v = a.exp.throw?.(isl) ?? isl.velocity;
@@ -403,6 +418,7 @@ export class Benches {
       if (pieces.length) {
         a.view.voxels.updateWorldMatrix(true, false);
         a.debris.release(pieces, a.view.voxels.matrixWorld);
+        if (chips.length) a.debris.chip(chips, chipColours, a.view.voxels.matrixWorld);
       }
       // The last look once the run is over; nothing more comes loose.
       if (all || a.exp.done) a.released = true;

@@ -54,4 +54,18 @@ describe("tensile rig", () => {
       rig.dispose();
     },
   );
+
+  it("is a non-degenerate stack: crosshead above top grip above bottom grip above the base", () => {
+    const rig = createTensileRig(dogBone);
+    rig.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rig.group);
+    expect(box.max.x).toBeGreaterThan(box.min.x);
+    expect(box.max.y).toBeGreaterThan(box.min.y);
+    expect(box.max.z).toBeGreaterThan(box.min.z);
+    const cy = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()).y;
+    expect(cy(rig.crosshead)).toBeGreaterThan(cy(rig.topGrip));
+    expect(cy(rig.topGrip)).toBeGreaterThan(cy(rig.bottomGrip));
+    expect(box.min.y).toBeCloseTo(0, 5); // base sits on the bench
+    rig.dispose();
+  });
 });

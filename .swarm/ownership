@@ -19,3 +19,5 @@ flow:      src/editor/training/flow.ts, tests/editor/training/flow.test.ts, docs
 turn:       src/specimen/index.ts, src/specimen/maths.ts, tests/turn/, docs/requests/turn.md
 debris:     src/debris/, tests/debris/, docs/requests/debris.md
 projectile: src/specimen/launcher.ts, src/bench/panel.ts, src/bench/options.ts, src/bench/readouts.ts, tests/projectile/, docs/requests/projectile.md
+# tensile machine
+tensile:    src/specimen/tensile.ts, src/specimen/index.ts, src/specimen/machines.ts, tests/tensile/, docs/requests/tensile.md

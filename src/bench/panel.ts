@@ -1,7 +1,7 @@
 import { BENCH_MATERIALS, FAMILIES, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
-import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, HOTPLATE_TEMPS, DEFAULT_HOTPLATE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, PROJECTILE_SPEEDS, DEFAULT_PROJECTILE_SPEED } from "./options";
+import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, HOTPLATE_TEMPS, DEFAULT_HOTPLATE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, PROJECTILE_SPEEDS, DEFAULT_PROJECTILE_SPEED, BEAM_CHOICES, WORKING_LOADS, DEFAULT_WORKING_LOAD } from "./options";
 import type { Behaviour } from "../sim/smart";
 import type { Layup } from "../sim/experiments";
 import type { BenchKind } from "../core/types";
@@ -21,6 +21,9 @@ export interface PanelCallbacks {
   /** Projectile bench (P11): index into PROJECTILE_BALLS, speed in m/s. */
   onBall?(index: number): void;
   onSpeed?(mps: number): void;
+  /** Bending bench: index into BEAM_SECTIONS, working load in N. */
+  onSection?(index: number): void;
+  onWorkingLoad?(n: number): void;
   onFoundation?(id: string): void;
   onPressure?(kPa: number): void;
   onHeight?(m: number): void;
@@ -164,7 +167,23 @@ export class BenchPanel {
     size.value = String(defaultSize);
     size.addEventListener("change", () => cb.onSize(Number(size.value)));
     sizeLabel.append(size);
-    if (kind !== "smart") el.append(sizeLabel);
+    if (kind !== "smart" && kind !== "bend") el.append(sizeLabel);
+
+    if (kind === "bend") {
+      const secLabel = label("Section");
+      const sec = selectbox();
+      BEAM_CHOICES.forEach((text, i) => sec.add(option(text, String(i))));
+      sec.addEventListener("change", () => cb.onSection?.(Number(sec.value)));
+      secLabel.append(sec);
+      el.append(secLabel);
+      const wLabel = label("Working load");
+      const w = selectbox();
+      for (const v of WORKING_LOADS) w.add(option(`${v.toLocaleString()} N`, String(v)));
+      w.value = String(DEFAULT_WORKING_LOAD);
+      w.addEventListener("change", () => cb.onWorkingLoad?.(Number(w.value)));
+      wLabel.append(w);
+      el.append(wLabel);
+    }
 
     if (kind === "projectile") {
       const bLabel = label("Ball");
@@ -439,6 +458,7 @@ const TITLES: Record<BenchKind, string> = {
   testbed: "Foundation test bed",
   drop: "Drop tower",
   projectile: "Projectile",
+  bend: "Bending test",
   container: "Container",
   layup: "Lay-up test",
   smart: "Smart materials",

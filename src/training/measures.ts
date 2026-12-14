@@ -1,3 +1,4 @@
+import type { BendExperiment } from "../sim/bend";
 import type { BenchKind } from "../core/types";
 import { meltedFraction, type ContainerExperiment, type DropExperiment, type Experiment, type ProjectileExperiment, type Sample, type TestbedExperiment } from "../sim/experiments";
 import {
@@ -63,6 +64,11 @@ export const MEASURES: Record<BenchKind, MeasureDef[]> = {
     { id: "leaked", label: "Leaked (1) or held (0)", unit: "" },
     { id: "eaten", label: "Wall eaten", unit: "g" },
     { id: "days", label: "Time", unit: "days" },
+  ],
+  bend: [
+    { id: "stiffness", label: "Stiffness", unit: "N/mm" },
+    { id: "maxLoad", label: "Highest load", unit: "N" },
+    { id: "safetyFactor", label: "Safety factor", unit: "" },
   ],
   layup: [
     { id: "uts", label: "Tensile strength", unit: "MPa" },
@@ -161,6 +167,12 @@ export function measuresOf(exp: Experiment, samples: readonly Sample[]): Record<
     }
     case "press": put("compressive", compressiveStrength(samples)); break;
     case "impact": put("toughness", impactEnergy(samples)); break;
+    case "bend": {
+      put("stiffness", elasticSlope(samples));
+      put("maxLoad", peak(samples));
+      put("safetyFactor", peak(samples) / (exp as BendExperiment).bend.workingLoad);
+      break;
+    }
     case "hardness":
       // The scratch test (scratch.ts) measures a groove, not a pressure.
       if ("scratch" in exp) put("groove", peak(samples));

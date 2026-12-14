@@ -7,6 +7,7 @@ import { benchTopFor } from "./top";
 import { STATE_STRIDE } from "../sim/lattice";
 import { hexToRgb } from "../specimen/maths";
 import type { BenchDef, BenchSession, Prim } from "../core/types";
+import { bendTest } from "../sim/bend";
 import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, projectileTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
 import { smartTest } from "../sim/smart";
@@ -15,7 +16,7 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice } from "./options";
+import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD } from "./options";
 import type { Layup } from "../sim/experiments";
 import { scratchTest } from "../sim/scratch";
 import type { Behaviour } from "../sim/smart";
@@ -53,6 +54,9 @@ export interface ActiveBench extends BenchSession {
   /** Projectile bench (P11): index into PROJECTILE_BALLS, speed in m/s. */
   ballIndex: number;
   ballSpeed: number;
+  /** Bending bench: index into BEAM_SECTIONS, working load in N. */
+  beamSection: number;
+  workingLoad: number;
   foundation: string;
   pressure: number;
   dropHeight: number;
@@ -164,6 +168,8 @@ export class Benches {
         onPlateT: (v) => { this.active && (this.active.plateT = v); this.rebuild(); },
         onBall: (i) => { this.active && (this.active.ballIndex = i); this.rebuild(); },
         onSpeed: (v) => { this.active && (this.active.ballSpeed = v); this.rebuild(); },
+        onSection: (i) => { this.active && (this.active.beamSection = i); this.rebuild(); },
+        onWorkingLoad: (n) => { this.active && (this.active.workingLoad = n); this.rebuild(); },
         onFoundation: (id) => { this.active && (this.active.foundation = id); this.rebuild(); },
         onPressure: (kPa) => { this.active && (this.active.pressure = kPa); this.rebuild(); },
         onHeight: (m) => { this.active && (this.active.dropHeight = m); this.rebuild(); },
@@ -210,6 +216,8 @@ export class Benches {
       plateT: DEFAULT_HOTPLATE_T,
       ballIndex: DEFAULT_PROJECTILE_BALL,
       ballSpeed: DEFAULT_PROJECTILE_SPEED,
+      beamSection: 0,
+      workingLoad: DEFAULT_WORKING_LOAD,
       foundation: DEFAULT_TESTBED_FOUNDATION,
       pressure: DEFAULT_TESTBED_PRESSURE,
       dropHeight: DEFAULT_DROP_HEIGHT,
@@ -480,6 +488,7 @@ export class Benches {
       const ball = PROJECTILE_BALLS[opts?.ballIndex ?? DEFAULT_PROJECTILE_BALL] ?? PROJECTILE_BALLS[DEFAULT_PROJECTILE_BALL];
       return projectileTest({ materialId, thickness: pick[1][0], radius: ball.radius, mass: ball.mass, speed: opts?.ballSpeed ?? DEFAULT_PROJECTILE_SPEED });
     }
+    if (def.kind === "bend") return bendTest({ materialId, section: opts?.beamSection ?? 0, workingLoad: opts?.workingLoad ?? DEFAULT_WORKING_LOAD });
     if (def.kind === "hotplate") {
       const pick = SIZES.hotplate[sizeIndex] ?? SIZES.hotplate[0];
       return hotplateTest({ materialId, length: pick[1][0], plateT: opts?.plateT ?? DEFAULT_HOTPLATE_T });

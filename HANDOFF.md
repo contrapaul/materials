@@ -2,6 +2,26 @@
 
 Newest entry first.
 
+## 2026-12-14: bending bench (HL structures)
+
+**Asked (Paul):** "add the HL structures bending bench next".
+
+**Built:**
+- `src/sim/bend.ts`: beam sections from voxel rows (`sectionProperties`: area, I, furthest fibre, plastic modulus), `bendCurve` (load against mid-span deflection) and `bendTest` (a three-point bend rig). Data in `data/beams.json`: 5 mm voxels, 160 mm span, five 16-voxel sections, working loads 10 N to 5,000 N, 10 simulated seconds a run.
+- Wired as bench kind `bend`: `BENCH_KINDS`, `SAMPLE_UNITS` (mm, N), measures (stiffness N/mm, highest load N, safety factor), panel (Section and Working load selects, no Size select), readouts (deflection, load, stiffness, second moment of area, highest load, working load, safety factor), rig view (reuses the impact machine), editor label, `rigs.json` display height.
+- `data/rooms/training.json`: `bend-1` on bench C at x -3.55, beside the impact rig (moved from -4.2 to -4.85). Locked behind the mechanical checklist like the drop and projectile benches.
+- `tests/sim/bend.test.ts` (41 tests): equal areas, I = b d^3/12 and plank on edge 16 times the flat plank, I-beam highest I; curve stiffness, snap load and collapse load; every bench material reads its theory stiffness and peak within 3% and 2%; ranking of sections; safety factor; a glass beam ends in 2 pieces and a steel beam in 1 (CPU solver).
+
+**Checked:**
+- `npm run check`: 67 files, 613 tests passed, no em dashes, no remote fetches.
+- Browser (WebGPU): steel square bar 31,000 N/mm, 13,000 mm4, 12,000 N, safety factor 120 at 100 N, bent into a V, one piece. Glass I-beam 72,000 N/mm, 88,000 mm4, snapped at 5,500 N, halves dropped off the supports. Hand check of the I-beam I: 88,333 mm4. No console errors.
+
+**Open:**
+- On a phone the panel covers most of the rig (true of the other benches too).
+- The rise from first yield to collapse uses the rectangle's moment-curvature shape for every section; close, not exact.
+- No training station or client job uses the bench yet; the wording is Paul's.
+- Student-facing section labels ("Plank, laid flat" and so on) are mine; Paul may want to rename them.
+
 ## 2026-12-14: mechanical benches read material curves
 
 **Asked (Paul):** after a review showed the bench numbers were wrong for many materials (probe of all 29: concrete as stiff as aluminium, titanium as ductile as copper, steel 371 J in impact, hardness copied from the lattice), "Yes, use curves".

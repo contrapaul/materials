@@ -205,6 +205,24 @@ break in the same simulated time, whatever the material.
 Not changed: the lay-up bench (fibre direction is the point, so it still
 reads the lattice), drop tower, projectile and test bed.
 
+### 3.7 Bending bench (HL structures, added 2026-12-14)
+
+A beam on two supports 160 mm apart, pushed down at mid-span, built the same
+way as 3.6: the numbers are beam theory on the table's values, the lattice
+shows the bend and is cut at mid-span where a brittle beam snaps
+(`src/sim/bend.ts`, `data/beams.json`).
+
+- Sections: square bar, plank laid flat, plank on edge, I-beam, hollow box.
+  Every section is 16 voxels (5 mm each), so the same amount of material:
+  only the shape changes. I, the furthest fibre and the plastic modulus are
+  worked out from the voxel rows, so a new section is data only.
+- Stiffness 48 E I / L^3. A brittle beam snaps when M c / I reaches its
+  tensile strength. A ductile beam yields at M c / I = yield and levels off
+  at the plastic collapse load (yield times the plastic modulus); it is
+  pushed to 1/8 of the span and does not break.
+- Working load select: the safety factor is the highest load over it.
+- Measures: stiffness (N/mm), highest load (N), safety factor.
+
 ---
 
 ## 4. Curriculum coverage
@@ -232,6 +250,7 @@ Each property gets at least one station or open-lab test.
 | Smart: piezo, shape memory, photochromic, MR fluid, ER fluid, thermoelectric | smart materials bench, one rig each |
 | Composites | lay-up bench: fibre direction changes the tensile result |
 | Structures: frame, shell, solid | build-a-bridge or shelf from voxels, then load it |
+| HL A3.2/B3.2: second moment of area, beam shape, safety factor | bending bench (3.7): same material, five sections, working load |
 | B3.1 selection factors (aesthetics, cost, availability, LCA) | client jobs, using data plus the player's own test results |
 
 Materials (Proposed starting list, all values from the existing EasyFEA
@@ -382,6 +401,7 @@ owned folders. P0 is lead work only.
 
 | Date | Decision |
 |---|---|
+| 2026-12-14 | Paul asked for the HL structures bending bench; built on the curve approach (3.7). Sections share one area so shape is the only change. Bench `bend-1` sits beside the impact rig on bench C, behind the mechanical checklist. |
 | 2026-12-14 | Paul: tensile, press, impact and hardness readings come from material curves, not the lattice; the lattice shows the motion and is cut where the curve breaks (3.6). |
 | 2026-12-02 | Draft 0 written. Repo started at `edu/tools/materialslab`. |
 | 2026-12-02 | Repo moved out of edu to its own folder, `~/Documents/GitHub/materials`; edu will only link to it. |

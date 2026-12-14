@@ -1,0 +1,17 @@
+{
+  "_note": "Bending bench (HL structures, A3.2 and B3.2): a beam on two supports, loaded at mid-span. h: voxel size, m. span: distance between the supports, voxels; overhang: voxels of beam past each support. sections: cross-sections, each drawn as rows from top to bottom, # for material, . for none, across the beam's width. Every section has the same 16 voxels, so the same amount of material: only the shape changes. workingLoads: N, the choices for the load the beam is meant to carry, which the safety factor is worked out against. ductileDeflection: a beam that does not snap is pushed down this fraction of the span. seconds: simulated seconds a run takes, whatever the material.",
+  "h": 0.005,
+  "span": 32,
+  "overhang": 1,
+  "sections": [
+    { "id": "square", "label": "Square bar", "rows": ["####", "####", "####", "####"] },
+    { "id": "flat", "label": "Plank, laid flat", "rows": ["########", "########"] },
+    { "id": "edge", "label": "Plank, on edge", "rows": ["##", "##", "##", "##", "##", "##", "##", "##"] },
+    { "id": "ibeam", "label": "I-beam", "rows": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"] },
+    { "id": "box", "label": "Hollow box", "rows": ["#####", "#...#", "#...#", "#...#", "#####"] }
+  ],
+  "workingLoads": [10, 50, 100, 500, 1000, 5000],
+  "defaultWorkingLoad": 100,
+  "ductileDeflection": 0.125,
+  "seconds": 10
+}

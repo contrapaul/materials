@@ -107,7 +107,8 @@
   "benches": [
     { "id": "tensile-1", "requires": ["material-properties", "chemical"], "kind": "tensile", "pos": [-3, 0.92, -3.8], "facing": 0, "reach": 1.8 },
     { "id": "press-1", "requires": ["material-properties", "chemical"], "kind": "press", "pos": [3, 0.92, -3.8], "facing": 0, "reach": 1.8 },
-    { "id": "impact-1", "requires": ["material-properties", "chemical"], "kind": "impact", "pos": [-4.2, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
+    { "id": "impact-1", "requires": ["material-properties", "chemical"], "kind": "impact", "pos": [-4.85, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
+    { "id": "bend-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "bend", "pos": [-3.55, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
     { "id": "hardness-1", "requires": ["material-properties", "chemical"], "kind": "hardness", "pos": [0, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
     { "id": "scale-1", "kind": "scale", "pos": [4.2, 0.92, 3.8], "facing": 3.14159, "reach": 1.8 },
     { "id": "furnace-1", "kind": "furnace", "pos": [-6.55, 0.92, -2.2], "facing": 1.5708, "reach": 1.8 },

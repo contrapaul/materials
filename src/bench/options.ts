@@ -1,3 +1,5 @@
+import beams from "../../data/beams.json";
+import { BEAM_SECTIONS, sectionProperties } from "../sim/bend";
 // Bench options: sizes and exaggeration factors, shared by the bench and its panel.
 // Sizes: tensile/press keep the [label, params] pairs the bench reads; the P3
 // kinds carry the voxel size array directly (impact: [nx, ny, nz]; hardness:
@@ -22,6 +24,8 @@ export const SIZES = {
   // P6 stubs (lead): one size each; the bench role fills these in.
   layup: [["8 x 4 mm coupon", [8, 24, 4]]],
   smart: [["one size", [1]]],
+  // The bending bench has one span; its Section select picks the beam.
+  bend: [["16 cm span", [32]]],
 } as const;
 
 export const EXAGERATIONS = [1, 10, 100] as const;
@@ -111,4 +115,15 @@ export function smartChoices(behaviour: Behaviour) {
 }
 export function smartDefaultChoice(behaviour: Behaviour): number {
   return SMART[behaviour].default;
+}
+
+// Bending bench (HL structures): beam sections and working loads, from data/beams.json.
+export const BEAM_CHOICES = BEAM_SECTIONS.map((s) => {
+  const p = sectionProperties(s, beams.h);
+  return `${s.label}, ${fmtMm(p.width)} x ${fmtMm(p.depth)} mm`;
+});
+export const WORKING_LOADS: readonly number[] = beams.workingLoads;
+export const DEFAULT_WORKING_LOAD: number = beams.defaultWorkingLoad;
+function fmtMm(m: number) {
+  return Number((m * 1000).toPrecision(3)).toString();
 }

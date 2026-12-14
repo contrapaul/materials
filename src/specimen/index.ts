@@ -122,12 +122,15 @@ export function createRigView(exp: Experiment): RigView {
     mesh.position.y = tension.specimenLift; // the lower crosshead sits under the held rows
   } else if (exp.kind === "press") {
     press = createPressMachine(height, crossW);
-  } else if (exp.kind === "impact") {
+  } else if (exp.kind === "impact" || exp.kind === "bend") {
+    // The bending bench is the same three-point layout as the impact rig.
     // support line x positions: distinct x of group 1 nodes
     const supp = new Set<number>();
     for (let i = 0; i < L.n; i++) if (L.nodeU[i * 4 + 1] === 1) supp.add(L.cell[i * 3]);
     const supportXs = [...supp].sort((a, b) => a - b);
-    const c0 = Math.floor(maxX / 2) - 1; // striker mid-span column
+    // striker mid-span column: impact strikes the two middle columns, the
+    // bending bench its one middle column
+    const c0 = exp.kind === "bend" ? (maxX - 1) / 2 - 0.5 : Math.floor(maxX / 2) - 1;
     lift = 2 * maxY + 1.5;
     impact = createImpactMachine({
       length: maxX, depth: maxZ, height: maxY, supportXs, strikerX: c0 + 0.5, lift,

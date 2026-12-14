@@ -1,4 +1,5 @@
 // Pure helpers for the bench panel's numeric readouts.
+import type { BendExperiment } from "../sim/bend";
 import type { BenchKind } from "../core/types";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
 import { compressiveStrength, elasticSlope } from "../training/measures";
@@ -122,6 +123,7 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
   if (kind === "testbed") return testbedReadoutRows(input, exp);
   if (kind === "drop") return dropReadoutRows(input, exp);
   if (kind === "projectile") return projectileReadoutRows(input, exp);
+  if (kind === "bend") return bendReadoutRows(input, exp);
   if (kind === "container") return containerReadoutRows(input, exp);
   if (kind === "layup") return layupReadoutRows(input);
   if (kind === "smart") return smartReadoutRows(input, exp);
@@ -422,4 +424,26 @@ export function smartReadoutRows(input: ReadoutInput, exp: Experiment): [string,
   }
   rows.push(["Status", s.status || "starting"]);
   return rows;
+}
+
+/** Bending bench: deflection and load, the beam's stiffness and second
+ *  moment of area, its highest load, and once the run is done the safety
+ *  factor against the working load. */
+export function bendReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const b = (exp as BendExperiment).bend;
+  const { samples, done } = input;
+  const last = samples.at(-1);
+  const top = peakStress(samples);
+  const k = elasticSlope(samples);
+  return [
+    ["Solver", input.solver],
+    ["Deflection", last ? `${fmt(last.strain)} mm` : "-"],
+    ["Load now", last ? `${fmt(last.stress)} N` : "-"],
+    ["Stiffness", k === null ? "-" : `${fmt(k)} N/mm`],
+    ["Second moment of area", `${fmt(b.I * 1e12)} mm4`],
+    ["Highest load", `${fmt(top)} N`],
+    ["Working load", `${fmt(b.workingLoad)} N`],
+    ["Safety factor", done && top > 0 ? fmt(top / b.workingLoad) : "-"],
+    ["Status", done ? "done" : "running"],
+  ];
 }

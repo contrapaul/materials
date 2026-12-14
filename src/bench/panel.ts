@@ -1,7 +1,7 @@
 import { BENCH_MATERIALS, FAMILIES, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
-import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, HOTPLATE_TEMPS, DEFAULT_HOTPLATE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, PROJECTILE_SPEEDS, DEFAULT_PROJECTILE_SPEED, BEAM_CHOICES, WORKING_LOADS, DEFAULT_WORKING_LOAD } from "./options";
+import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, HOTPLATE_TEMPS, DEFAULT_HOTPLATE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, PROJECTILE_SPEEDS, DEFAULT_PROJECTILE_SPEED, BEAM_CHOICES, WORKING_LOADS, DEFAULT_WORKING_LOAD, MECHANISM_CHOICES, MECHANISM_LOADS, DEFAULT_MECHANISM_LOAD } from "./options";
 import type { Behaviour } from "../sim/smart";
 import type { Layup } from "../sim/experiments";
 import type { BenchKind } from "../core/types";
@@ -24,6 +24,9 @@ export interface PanelCallbacks {
   /** Bending bench: index into BEAM_SECTIONS, working load in N. */
   onSection?(index: number): void;
   onWorkingLoad?(n: number): void;
+  /** Mechanisms bench: index into MECHANISMS, load in kg. */
+  onMechanism?(index: number): void;
+  onLoad?(kg: number): void;
   onFoundation?(id: string): void;
   onPressure?(kPa: number): void;
   onHeight?(m: number): void;
@@ -85,7 +88,7 @@ export class BenchPanel {
 
     // The testbed footing is always steel, and the lay-up and smart rigs
     // have their own selects, so they have no material select.
-    if (kind !== "testbed" && kind !== "layup" && kind !== "smart") {
+    if (kind !== "testbed" && kind !== "layup" && kind !== "smart" && kind !== "mechanism") {
       const matLabel = label("Material");
       const mat = selectbox();
       // Grouped by family (P8): the list is long.
@@ -167,7 +170,23 @@ export class BenchPanel {
     size.value = String(defaultSize);
     size.addEventListener("change", () => cb.onSize(Number(size.value)));
     sizeLabel.append(size);
-    if (kind !== "smart" && kind !== "bend") el.append(sizeLabel);
+    if (kind !== "smart" && kind !== "bend" && kind !== "mechanism") el.append(sizeLabel);
+
+    if (kind === "mechanism") {
+      const mLabel = label("Mechanism");
+      const mech = selectbox();
+      MECHANISM_CHOICES.forEach((text, i) => mech.add(option(text, String(i))));
+      mech.addEventListener("change", () => cb.onMechanism?.(Number(mech.value)));
+      mLabel.append(mech);
+      el.append(mLabel);
+      const lLabel = label("Load");
+      const l = selectbox();
+      for (const v of MECHANISM_LOADS) l.add(option(`${v} kg`, String(v)));
+      l.value = String(DEFAULT_MECHANISM_LOAD);
+      l.addEventListener("change", () => cb.onLoad?.(Number(l.value)));
+      lLabel.append(l);
+      el.append(lLabel);
+    }
 
     if (kind === "bend") {
       const secLabel = label("Section");
@@ -231,7 +250,7 @@ export class BenchPanel {
 
     const stepsLabel = label("Steps per frame");
     // Solverless rigs step once per frame.
-    const stepsHidden = kind === "container" || kind === "smart";
+    const stepsHidden = kind === "container" || kind === "smart" || kind === "mechanism";
     const steps = document.createElement("input");
     steps.type = "range";
     steps.min = "1";
@@ -258,14 +277,14 @@ export class BenchPanel {
     // The container pours at real time, so it has no exaggeration control.
     // The smart rigs have moving parts only on the piezo press.
     const heatKinds = ["furnace", "hotplate", "multimeter"];
-    const exagAllowed = kind !== "scale" && kind !== "container" && (!heatKinds.includes(kind) || kind === "expansion")
+    const exagAllowed = kind !== "scale" && kind !== "container" && kind !== "mechanism" && (!heatKinds.includes(kind) || kind === "expansion")
       && (kind !== "smart" || this.behaviour === "piezo");
     el.append(exagLabel);
     exagLabel.style.display = exagAllowed ? "" : "none";
 
     // Stress colours, off by default. Only the mechanical rigs colour by
     // load; the heat and smart rigs use their own colours.
-    if (!heatKinds.includes(kind) && kind !== "expansion" && kind !== "smart" && kind !== "scale" && kind !== "container") {
+    if (!heatKinds.includes(kind) && kind !== "expansion" && kind !== "smart" && kind !== "scale" && kind !== "container" && kind !== "mechanism") {
       const stressLabel = label("Show stress");
       const stress = document.createElement("input");
       stress.type = "checkbox";
@@ -459,6 +478,7 @@ const TITLES: Record<BenchKind, string> = {
   drop: "Drop tower",
   projectile: "Projectile",
   bend: "Bending test",
+  mechanism: "Mechanisms",
   container: "Container",
   layup: "Lay-up test",
   smart: "Smart materials",

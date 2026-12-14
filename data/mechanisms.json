@@ -1,0 +1,38 @@
+{
+  "_note": "Mechanisms bench (HL mechanical systems, A3.3 and B3.3). A load is lifted by a lever, a pulley block, a gear or belt winch, or rides a cam follower. Rules, not lattice mechanics: the crate is voxels moved by the rule, the machine is drawn around it. unit: mm per rig unit (one crate voxel). crate: crate edge, voxels. frames: frames a run takes (60 a second). loads: kg on the crate. efficiency: the share of work that gets through one pivot, one pulley wheel (sheave), one pair of meshing gears, one belt. Lever arms, lifts, crank and drum radii and pulley diameters are mm. teeth: [driver, driven] per pair of gears; pairs after the first share a shaft with the gear before (compound). idler: teeth of an extra gear between a pair, 0 for none. cam lift: highest follower rise, mm. turns: cam turns in a run.",
+  "unit": 25,
+  "crate": 4,
+  "crateMaterial": "oak",
+  "frames": 240,
+  "loads": [1, 5, 10, 20, 50],
+  "defaultLoad": 10,
+  "efficiency": { "pivot": 0.97, "sheave": 0.92, "mesh": 0.95, "belt": 0.95 },
+  "setups": [
+    { "id": "lever1", "label": "Lever, class 1 (pivot in the middle)", "type": "lever", "class": 1, "effortArm": 300, "loadArm": 100, "lift": 40 },
+    { "id": "lever2", "label": "Lever, class 2 (load in the middle)", "type": "lever", "class": 2, "effortArm": 400, "loadArm": 100, "lift": 40 },
+    { "id": "lever3", "label": "Lever, class 3 (effort in the middle)", "type": "lever", "class": 3, "effortArm": 100, "loadArm": 400, "lift": 150 },
+    { "id": "pulley1", "label": "Pulley, 1 rope", "type": "pulley", "ropes": 1, "lift": 200 },
+    { "id": "pulley2", "label": "Pulley block, 2 ropes", "type": "pulley", "ropes": 2, "lift": 200 },
+    { "id": "pulley4", "label": "Pulley block, 4 ropes", "type": "pulley", "ropes": 4, "lift": 200 },
+    { "id": "gears", "label": "Gear winch, 12 to 36 teeth", "type": "gears", "teeth": [[12, 36]], "idler": 0, "crank": 100, "drum": 25, "lift": 150 },
+    { "id": "idler", "label": "Gear winch with an idler gear", "type": "gears", "teeth": [[12, 36]], "idler": 18, "crank": 100, "drum": 25, "lift": 150 },
+    { "id": "compound", "label": "Compound gear winch, 12 to 36 twice", "type": "gears", "teeth": [[12, 36], [12, 36]], "idler": 0, "crank": 100, "drum": 25, "lift": 60 },
+    { "id": "belt", "label": "Belt winch, 40 to 120 mm pulleys", "type": "belt", "pulleys": [40, 120], "crank": 100, "drum": 25, "lift": 150 },
+    { "id": "camEccentric", "label": "Cam, eccentric", "type": "cam", "profile": "eccentric", "lift": 40, "turns": 2 },
+    { "id": "camPear", "label": "Cam, pear", "type": "cam", "profile": "pear", "lift": 40, "turns": 2 },
+    { "id": "camHeart", "label": "Cam, heart", "type": "cam", "profile": "heart", "lift": 40, "turns": 2 },
+    { "id": "camSnail", "label": "Cam, snail (drop)", "type": "cam", "profile": "snail", "lift": 40, "turns": 2 }
+  ],
+  "rig": {
+    "_note": "Drawing sizes, rig units (one crate voxel). module: gear radius per tooth. pivotHeight: lever fulcrum. beam: lever beam thickness. pulleyTop: height of the top pulley. shaft: winch and cam shaft height. jib, jibHeight: the winch rope runs from the drum over a pulley this far to the side and this high, so the hanging crate does not hide the gears. camBase: cam base circle radius. rod: follower rod length.",
+    "module": 0.06,
+    "pivotHeight": 3,
+    "beam": 0.5,
+    "pulleyTop": 18,
+    "shaft": 6,
+    "jib": 6,
+    "jibHeight": 13,
+    "camBase": 1.6,
+    "rod": 2
+  }
+}

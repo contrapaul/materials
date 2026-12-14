@@ -1,5 +1,7 @@
 import beams from "../../data/beams.json";
 import { BEAM_SECTIONS, sectionProperties } from "../sim/bend";
+import mechanisms from "../../data/mechanisms.json";
+import { MECHANISMS } from "../sim/mechanisms";
 // Bench options: sizes and exaggeration factors, shared by the bench and its panel.
 // Sizes: tensile/press keep the [label, params] pairs the bench reads; the P3
 // kinds carry the voxel size array directly (impact: [nx, ny, nz]; hardness:
@@ -26,6 +28,8 @@ export const SIZES = {
   smart: [["one size", [1]]],
   // The bending bench has one span; its Section select picks the beam.
   bend: [["16 cm span", [32]]],
+  // The mechanisms bench has no size; its Mechanism select picks the rig.
+  mechanism: [["one size", [1]]],
 } as const;
 
 export const EXAGERATIONS = [1, 10, 100] as const;
@@ -127,3 +131,8 @@ export const DEFAULT_WORKING_LOAD: number = beams.defaultWorkingLoad;
 function fmtMm(m: number) {
   return Number((m * 1000).toPrecision(3)).toString();
 }
+
+// Mechanisms bench (HL mechanical systems), from data/mechanisms.json.
+export const MECHANISM_CHOICES = MECHANISMS.map((m) => m.label);
+export const MECHANISM_LOADS: readonly number[] = mechanisms.loads;
+export const DEFAULT_MECHANISM_LOAD: number = mechanisms.defaultLoad;

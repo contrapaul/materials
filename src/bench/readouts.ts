@@ -1,5 +1,6 @@
 // Pure helpers for the bench panel's numeric readouts.
 import type { BendExperiment } from "../sim/bend";
+import type { MechanismExperiment } from "../sim/mechanisms";
 import type { BenchKind } from "../core/types";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
 import { compressiveStrength, elasticSlope } from "../training/measures";
@@ -124,6 +125,7 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
   if (kind === "drop") return dropReadoutRows(input, exp);
   if (kind === "projectile") return projectileReadoutRows(input, exp);
   if (kind === "bend") return bendReadoutRows(input, exp);
+  if (kind === "mechanism") return mechanismReadoutRows(input, exp);
   if (kind === "container") return containerReadoutRows(input, exp);
   if (kind === "layup") return layupReadoutRows(input);
   if (kind === "smart") return smartReadoutRows(input, exp);
@@ -446,4 +448,29 @@ export function bendReadoutRows(input: ReadoutInput, exp: Experiment): [string, 
     ["Safety factor", done && top > 0 ? fmt(top / b.workingLoad) : "-"],
     ["Status", done ? "done" : "running"],
   ];
+}
+
+/** Mechanisms bench: load and effort, how far each moved, MA, VR and
+ *  efficiency; a winch also says which way the drum turns. A cam reports
+ *  the follower's rise and its highest rise. */
+export function mechanismReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const m = (exp as MechanismExperiment).mech;
+  const rows: [string, string][] = [["Solver", input.solver], ["Load", `${fmt(m.load)} N`]];
+  if (m.setup.type === "cam") {
+    const top = Math.max(0, ...input.samples.map((s) => s.stress));
+    rows.push(["Cam turned", `${fmt(m.effortMoved)} degrees`]);
+    rows.push(["Follower rise now", `${fmt(m.loadRaised)} mm`]);
+    rows.push(["Highest rise", `${fmt(top)} mm`]);
+  } else {
+    const r = m.ratios;
+    rows.push(["Effort", `${fmt(m.effort)} N`]);
+    rows.push(["Effort moved", `${fmt(m.effortMoved)} mm`]);
+    rows.push(["Load raised", `${fmt(m.loadRaised)} mm`]);
+    rows.push(["Mechanical advantage", fmt(r.ma)]);
+    rows.push(["Velocity ratio", fmt(r.vr)]);
+    rows.push(["Efficiency", `${fmt(r.efficiency * 100)}%`]);
+    if (m.setup.type === "gears" || m.setup.type === "belt") rows.push(["Drum turns", r.sameDirection ? "same way as the crank" : "the other way from the crank"]);
+  }
+  rows.push(["Status", m.status]);
+  return rows;
 }

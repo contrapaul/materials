@@ -8,6 +8,7 @@ import { STATE_STRIDE } from "../sim/lattice";
 import { hexToRgb } from "../specimen/maths";
 import type { BenchDef, BenchSession, Prim } from "../core/types";
 import { bendTest } from "../sim/bend";
+import { mechanismTest, MECHANISMS } from "../sim/mechanisms";
 import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, projectileTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
 import { smartTest } from "../sim/smart";
@@ -16,7 +17,7 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD } from "./options";
+import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD } from "./options";
 import type { Layup } from "../sim/experiments";
 import { scratchTest } from "../sim/scratch";
 import type { Behaviour } from "../sim/smart";
@@ -57,6 +58,9 @@ export interface ActiveBench extends BenchSession {
   /** Bending bench: index into BEAM_SECTIONS, working load in N. */
   beamSection: number;
   workingLoad: number;
+  /** Mechanisms bench: index into MECHANISMS, load in kg. */
+  mechSetup: number;
+  mechLoad: number;
   foundation: string;
   pressure: number;
   dropHeight: number;
@@ -170,6 +174,8 @@ export class Benches {
         onSpeed: (v) => { this.active && (this.active.ballSpeed = v); this.rebuild(); },
         onSection: (i) => { this.active && (this.active.beamSection = i); this.rebuild(); },
         onWorkingLoad: (n) => { this.active && (this.active.workingLoad = n); this.rebuild(); },
+        onMechanism: (i) => { this.active && (this.active.mechSetup = i); this.rebuild(); },
+        onLoad: (kg) => { this.active && (this.active.mechLoad = kg); this.rebuild(); },
         onFoundation: (id) => { this.active && (this.active.foundation = id); this.rebuild(); },
         onPressure: (kPa) => { this.active && (this.active.pressure = kPa); this.rebuild(); },
         onHeight: (m) => { this.active && (this.active.dropHeight = m); this.rebuild(); },
@@ -218,6 +224,8 @@ export class Benches {
       ballSpeed: DEFAULT_PROJECTILE_SPEED,
       beamSection: 0,
       workingLoad: DEFAULT_WORKING_LOAD,
+      mechSetup: 0,
+      mechLoad: DEFAULT_MECHANISM_LOAD,
       foundation: DEFAULT_TESTBED_FOUNDATION,
       pressure: DEFAULT_TESTBED_PRESSURE,
       dropHeight: DEFAULT_DROP_HEIGHT,
@@ -488,6 +496,7 @@ export class Benches {
       const ball = PROJECTILE_BALLS[opts?.ballIndex ?? DEFAULT_PROJECTILE_BALL] ?? PROJECTILE_BALLS[DEFAULT_PROJECTILE_BALL];
       return projectileTest({ materialId, thickness: pick[1][0], radius: ball.radius, mass: ball.mass, speed: opts?.ballSpeed ?? DEFAULT_PROJECTILE_SPEED });
     }
+    if (def.kind === "mechanism") return mechanismTest({ setup: opts?.mechSetup ?? 0, load: opts?.mechLoad ?? DEFAULT_MECHANISM_LOAD });
     if (def.kind === "bend") return bendTest({ materialId, section: opts?.beamSection ?? 0, workingLoad: opts?.workingLoad ?? DEFAULT_WORKING_LOAD });
     if (def.kind === "hotplate") {
       const pick = SIZES.hotplate[sizeIndex] ?? SIZES.hotplate[0];
@@ -528,6 +537,7 @@ export function finishedRun(a: ActiveBench): FinishedRun {
     kind === "testbed" ? a.foundation
     : kind === "layup" ? (a.fibreId ? `${materialById(a.fibreId).name} ${a.layup}` : "epoxy")
     : kind === "smart" ? a.smartMaterial
+    : kind === "mechanism" ? MECHANISMS[a.mechSetup]?.label ?? "mechanism"
     : materialById(a.materialId).name;
   const options: Record<string, string> = {};
   for (const label of a.panel.element.querySelectorAll("label")) {

@@ -223,6 +223,26 @@ shows the bend and is cut at mid-span where a brittle beam snaps
 - Working load select: the safety factor is the highest load over it.
 - Measures: stiffness (N/mm), highest load (N), safety factor.
 
+### 3.8 Mechanisms bench (HL mechanical systems, added 2026-12-14)
+
+A crate is lifted by a machine the student picks; nothing breaks yet. Rules,
+not lattice mechanics, like the smart bench: the crate is voxels moved by
+the rule and the machine is drawn around it (`src/sim/mechanisms.ts`,
+`src/specimen/mechanisms.ts`, `data/mechanisms.json`).
+
+- Setups: levers of class 1, 2 and 3; a pulley and pulley blocks of 2 and 4
+  ropes; gear winches (simple, with an idler, compound); a belt winch; cams
+  (eccentric, pear, heart, snail). A new setup is data only.
+- VR from the sizes (arms, ropes, crank over drum times teeth or pulley
+  ratios). Efficiency from per-part losses in data (pivot, pulley wheel,
+  gear mesh, belt). MA = VR x efficiency; effort = load / MA. An idler
+  flips the drum's direction and leaves the VR alone.
+- Graph: effort moved against load raised (the slope is 1 / VR); cams: cam
+  angle against follower rise.
+- Measures: MA, VR, efficiency; for cams, the follower's highest rise.
+- Not yet: friction that changes with load, a lever or gear made of a
+  bench material that bends or snaps when overloaded, linkages.
+
 ---
 
 ## 4. Curriculum coverage
@@ -251,6 +271,7 @@ Each property gets at least one station or open-lab test.
 | Composites | lay-up bench: fibre direction changes the tensile result |
 | Structures: frame, shell, solid | build-a-bridge or shelf from voxels, then load it |
 | HL A3.2/B3.2: second moment of area, beam shape, safety factor | bending bench (3.7): same material, five sections, working load |
+| HL A3.3/B3.3: levers, pulleys, gears, belts, cams; MA, VR, efficiency | mechanisms bench (3.8); linkages not yet |
 | B3.1 selection factors (aesthetics, cost, availability, LCA) | client jobs, using data plus the player's own test results |
 
 Materials (Proposed starting list, all values from the existing EasyFEA
@@ -401,6 +422,7 @@ owned folders. P0 is lead work only.
 
 | Date | Decision |
 |---|---|
+| 2026-12-14 | Paul asked for the mechanisms bench next (3.8), and for two independent reviews on the V100s (inkling-2-mini through Pi). His direction: bench tests are not the endgame; seeing materials in action in things (bridges, helmets, vehicle shells, tools, furniture) is, with a playful destructive feel. Reviews in `docs/reviews/`. |
 | 2026-12-14 | Paul asked for the HL structures bending bench; built on the curve approach (3.7). Sections share one area so shape is the only change. Bench `bend-1` sits beside the impact rig on bench C, behind the mechanical checklist. |
 | 2026-12-14 | Paul: tensile, press, impact and hardness readings come from material curves, not the lattice; the lattice shows the motion and is cut where the curve breaks (3.6). |
 | 2026-12-02 | Draft 0 written. Repo started at `edu/tools/materialslab`. |

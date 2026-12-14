@@ -57,6 +57,7 @@ export const SAMPLE_UNITS: Record<BenchKind, { x: string; y: string }> = {
   layup: { x: "strain", y: "MPa" },
   smart: { x: "s", y: "V" },
   bend: { x: "mm", y: "N" },
+  mechanism: { x: "mm", y: "mm" },
 };
 
 import type { Island } from "./islands";

@@ -1,4 +1,5 @@
 import type { BendExperiment } from "../sim/bend";
+import type { MechanismExperiment } from "../sim/mechanisms";
 import type { BenchKind } from "../core/types";
 import { meltedFraction, type ContainerExperiment, type DropExperiment, type Experiment, type ProjectileExperiment, type Sample, type TestbedExperiment } from "../sim/experiments";
 import {
@@ -64,6 +65,12 @@ export const MEASURES: Record<BenchKind, MeasureDef[]> = {
     { id: "leaked", label: "Leaked (1) or held (0)", unit: "" },
     { id: "eaten", label: "Wall eaten", unit: "g" },
     { id: "days", label: "Time", unit: "days" },
+  ],
+  mechanism: [
+    { id: "ma", label: "Mechanical advantage", unit: "" },
+    { id: "vr", label: "Velocity ratio", unit: "" },
+    { id: "efficiency", label: "Efficiency", unit: "%" },
+    { id: "lift", label: "Follower lift", unit: "mm" },
   ],
   bend: [
     { id: "stiffness", label: "Stiffness", unit: "N/mm" },
@@ -167,6 +174,16 @@ export function measuresOf(exp: Experiment, samples: readonly Sample[]): Record<
     }
     case "press": put("compressive", compressiveStrength(samples)); break;
     case "impact": put("toughness", impactEnergy(samples)); break;
+    case "mechanism": {
+      const s = (exp as MechanismExperiment).mech;
+      if (s.setup.type === "cam") put("lift", Math.max(0, ...samples.map((x) => x.stress)));
+      else {
+        put("ma", s.ratios.ma);
+        put("vr", s.ratios.vr);
+        put("efficiency", s.ratios.efficiency * 100);
+      }
+      break;
+    }
     case "bend": {
       put("stiffness", elasticSlope(samples));
       put("maxLoad", peak(samples));

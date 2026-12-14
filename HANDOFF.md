@@ -2,6 +2,28 @@
 
 Newest entry first.
 
+## 2026-12-14: mechanisms bench, and two reviews on the V100s
+
+**Asked (Paul):** "add the mechanisms bench next", and run independent reviews of the state of the work on both V100s (inkling-2-mini through Pi on the Linux machine), naming areas to improve. His direction: "Bench tests are not the endgame, being able to see properties and materials in action is": bridges, helmets, vehicle shells, tools, furniture, with a playful, destructive feel.
+
+**Built:**
+- `src/sim/mechanisms.ts`: `ratios` (VR, MA, efficiency, drum direction), `camLift` (eccentric, pear, heart, snail), `mechanismTest` (a solverless rule: 240 frames lift the crate by the setup's lift, or turn the cam twice). Data in `data/mechanisms.json`: 14 setups, loads 1 to 50 kg, part efficiencies, rig sizes.
+- `src/specimen/mechanisms.ts`: the machine drawn and moved each frame: lever on a fulcrum with an effort arrow, pulley block with hand-over-hand pull rope, gear trains with teeth (idler and compound) or a belt, a crank, a drum and a jib pulley so the crate does not hide the gears, cams extruded from their profile with a follower rod.
+- Wired as bench kind `mechanism`: types, units, measures (MA, VR, efficiency, follower lift), panel (Mechanism and Load selects; no material, size, steps, exaggeration or stress controls), readouts, editor label, `rigs.json` (drawn at real size: the crate is 100 mm).
+- `data/rooms/training.json`: `mechanism-1` on bench I at x 0.7 with its own camera; the multimeter moved from x 0 to -0.5. Locked behind the mechanical checklist.
+- `tests/sim/mechanisms.test.ts` (26 tests): VR, MA and efficiency per type; idler direction; compound ratios; belt direction; cam shapes; every lifting setup run to the end reads its lift, VR, MA and efficiency and does more work in than out; effort in proportion to load; the crate rises; cam runs.
+- Reviews: frozen checkout `.swarm/worktrees/review-938744b` (the pushed commit, so the reviewers do not see this work in progress). Briefs `.swarm/briefs/review-2026-12-14-gpu0.md` (simulation, data, tests) and `-gpu1.md` (player experience and Paul's direction). Pi print mode, `--thinking medium`, read-only tools, 2 hour cap. Output to `docs/reviews/2026-12-14-inkling-gpu0.md` and `-gpu1.md`; sessions in `.swarm/sessions/review-gpu*`.
+
+**Checked:**
+- `npm run check`: 68 files, 639 tests passed, no em dashes, no remote fetches.
+- Browser (desktop size, entered through the mobile start): class 1 lever reads VR 3, MA 2.9, 97%, 34 N effort for 98 N; class 2 lever, 4-rope pulley block, idler gear winch with jib and heart cam (20 mm at 90 degrees) all drawn and moving. No console errors.
+
+**Open:**
+- The cam profile and follower contact were not inspected close up.
+- The setup labels are mine; Paul may rename them. No training station or client job uses the bench.
+- The bench camera is still fairly far back for a 100 mm crate.
+- Reviews running at the time of writing; read them before planning the next phase.
+
 ## 2026-12-14: bending bench (HL structures)
 
 **Asked (Paul):** "add the HL structures bending bench next".

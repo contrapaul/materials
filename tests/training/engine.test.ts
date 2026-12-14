@@ -178,7 +178,7 @@ describe("training", () => {
     const job = t.jobsOffered().find((j) => j.id === "lunchbox")!;
     expect(job).toBeDefined();
     const imp = (s: string, v: number) => finish(run("impact-1", s, { toughness: v }));
-    imp("PP", 21); imp("acrylic", 2);
+    imp("PP", 2); imp("acrylic", 0.15);
     const pp = t.notebook.entries.filter((e) => e.subject === "PP").map((e) => e.id);
     expect(t.submitJob("lunchbox", "PP", pp).pass).toBe(true);
     const ac = t.notebook.entries.filter((e) => e.subject === "acrylic").map((e) => e.id);

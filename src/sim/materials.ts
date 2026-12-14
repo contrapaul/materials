@@ -45,9 +45,12 @@ export interface Material {
   biodegradable: "yes" | "no";
   foodContact: "yes" | "some grades" | "no";
   toxicity: "low" | "some" | "high";
-  /** HV as the lattice indenter measures it (bench materials only), for
-   *  the scratch test's rule (scratch.ts). */
+  /** Vickers hardness, HV, typical handbook value (bench materials only).
+   *  The hardness bench reads it (curves.ts) and the scratch test uses it. */
   hardness?: number;
+  /** Charpy energy, J, for a 10 mm square notched bar at room temperature
+   *  (bench materials only). The impact bench reads it (curves.ts). */
+  impact?: number;
   /** Set for materials used on one bench only (P6): "layup" for the
    *  epoxy and fibres, "smart" for the smart bench's specimens. */
   only?: "layup" | "smart";

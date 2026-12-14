@@ -28,11 +28,11 @@ describe("readoutRows", () => {
     expect(get(r, "Peak stress")).toBe("100 MPa");
     expect(get(r, "Strain at break")).toBe("-");
   });
-  it("press drops strain at break and stiffness, adds stress at 2%", () => {
+  it("press drops strain at break and stiffness, adds compressive strength", () => {
     const r = rows("press", [{ strain: 0.05, stress: 120 }], false);
     expect(get(r, "Stiffness (E)")).toBeUndefined();
     expect(get(r, "Strain at break")).toBeUndefined();
-    expect(get(r, "Stress at 2%")).toBeDefined();
+    expect(get(r, "Compressive strength")).toBeDefined();
     expect(get(r, "Peak stress")).toBe("120 MPa");
   });
   it("impact reports travel, load and energy", () => {

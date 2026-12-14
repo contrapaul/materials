@@ -85,7 +85,7 @@ export function elasticSlope(samples: readonly Sample[]): number | null {
   const p = peak(samples);
   const limit = 0.4 * p;
   const ref = samples.find((s) => s.strain > 0 && s.stress >= 0.1 * p);
-  const knee = ref ? 0.5 * (ref.stress / ref.strain) : 0;
+  const knee = ref ? 0.9 * (ref.stress / ref.strain) : 0;
   let sxy = 0, sxx = 0, n = 0;
   for (const s of samples) {
     if (s.stress > limit) break;
@@ -109,12 +109,21 @@ export function offsetYield(samples: readonly Sample[], slope = elasticSlope(sam
   return null;
 }
 
-/** Highest stress up to 2% squash: where a brittle block crushes, or the
- *  flow stress of one that squashes. MPa. */
-export function compressiveStrength(samples: readonly Sample[]): number {
-  let m = 0;
-  for (const s of samples) if (s.strain <= 0.02 && s.stress > m) m = s.stress;
-  return m;
+/** Compressive strength from a press run, MPa: the peak where a brittle
+ *  block crushed (its load fell below half its peak while the platen was
+ *  still going down), else the 0.2% offset yield of a block that squashes,
+ *  read on the way down. Null for one that did neither (rubber springs
+ *  back). */
+export function compressiveStrength(samples: readonly Sample[]): number | null {
+  let best = 0, at = 0;
+  const loading: Sample[] = [];
+  for (const s of samples) {
+    if (s.stress > best) { best = s.stress; at = s.strain; }
+    else if (s.stress < 0.5 * best && s.strain >= at) return best;
+    if (s.strain < (loading.at(-1)?.strain ?? 0)) break; // lifting off
+    loading.push(s);
+  }
+  return offsetYield(loading);
 }
 
 /** Strain where the load first drops below a tenth of the peak after the

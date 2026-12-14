@@ -1,8 +1,8 @@
 // Pure helpers for the bench panel's numeric readouts.
 import type { BenchKind } from "../core/types";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
-import { elasticSlope } from "../training/measures";
-import { impactEnergy, impactToughness, hardnessPressure, scaleReading, stressAt, toVickers } from "../sim/results";
+import { compressiveStrength, elasticSlope } from "../training/measures";
+import { impactEnergy, impactToughness, hardnessPressure, scaleReading, toVickers } from "../sim/results";
 import type { Experiment, Sample } from "../sim/experiments";
 import type { SmartExperiment } from "../sim/smart";
 import { materialById } from "../sim/materials";
@@ -84,9 +84,8 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
   if (kind === "press") {
     rows.push(["Strain", last ? `${fmt(last.strain * 100)}%` : "-"]);
     rows.push(["Stress now", last ? `${fmt(last.stress)} MPa` : "-"]);
-    const at2 = stressAt(samples, 0.02);
-    rows.push(["Stress at 2%", at2 === null ? "-" : `${fmt(at2)} MPa`]);
-    // Brittle blocks crush before 2% strain, so the peak is their strength.
+    const cs = compressiveStrength(samples);
+    rows.push(["Compressive strength", cs === null ? "-" : `${fmt(cs)} MPa`]);
     rows.push(["Peak stress", `${fmt(peakStress(samples))} MPa`]);
     status("running");
     return rows;

@@ -15,6 +15,7 @@ function run(exp: Experiment, every = 50): Sample[] {
     solver.step(exp.next());
     if (++step % every === 0) samples.push(exp.read(exp.lattice.out));
   }
+  samples.push(exp.read(exp.lattice.out));
   return samples;
 }
 

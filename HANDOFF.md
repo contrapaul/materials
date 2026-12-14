@@ -2,6 +2,32 @@
 
 Newest entry first.
 
+## 2026-12-14: mechanical benches read material curves
+
+**Asked (Paul):** after a review showed the bench numbers were wrong for many materials (probe of all 29: concrete as stiff as aluminium, titanium as ductile as copper, steel 371 J in impact, hardness copied from the lattice), "Yes, use curves".
+
+**Built:**
+- `src/sim/curves.ts`: tensile, compression, impact and hardness curves from the table. Tensile hardening starts a little under the yield so the 0.2% offset yield lands on the table value. Shapes and rig timing in `data/curves.json`.
+- `data/materials.json`: new `impact` column (Charpy J, 10 mm notched bar, typical values) for every bench material; `hardness` replaced with handbook HV (oak 4, granite 700, glass 550, alumina 1500 and so on); polystyrene foam is brittle in tension (yield = UTS 0.2 MPa, elongation 0). Note text updated, including that aluminium is a 6061-T6 type and titanium a Ti-6Al-4V type.
+- `tensileTest`, `pressTest`, `impactTest`, `hardnessTest` read the curve through `curveReader`, which never skips a corner or a break between readings. Every rig reaches its break in the same simulated time (glass no longer crawls, rubber no longer stops at 50%). The graph stops at the break; the crosshead, platen or striker then moves on a little so the pieces part.
+- `src/sim/cut.ts`: `cutPlane` (tensile at the narrowest gauge row, or a seeded row for brittle bars; impact through the notch) and `crumble` (brittle press blocks break into chunks about 3 voxels across). `Experiment.cuts` carries the cut bonds; the bench cuts the same ones in the GPU copy (`GpuSolver.writeBonds`, after `readBonds`).
+- Lattice break strains are multiplied by 1000 on these rigs (`buildLattice` `breakScale`) so only the curve breaks a specimen.
+- Bench: small batches below `Experiment.fineStrain` (replaces the fixed 0.5% rule); press readout shows "Compressive strength" (0.2% offset, or the crush peak) instead of "Stress at 2%". Rubber reads no compressive strength: it springs back.
+- Tensile rig headroom follows `Experiment.maxStrain` (rubber pulls to 200%).
+- `tuning.hardnessFactor` and `stressAt` removed (unused now).
+- Lunchbox job: impact need lowered from 10 J to 1 J, so PP (2 J) and HDPE (2.5 J) still pass and acrylic (0.15 J) fails, as before.
+
+**Tests:** `tests/sim/curves.test.ts` (new): every bench material reads back E, yield, UTS, elongation, compressive strength, impact energy and hardness within 2 to 5%; real rankings (glass about as stiff as aluminium, copper more than twice as ductile as titanium, granite harder than steel, polycarbonate ten times tougher than acrylic); the voxels really part (steel and glass bars in two, glass impact bar split at the notch, concrete crumbles, steel block stays whole). Old lattice calibration tests for press, impact and hardness removed, and the scratch test that compared stored hardness with the lattice indenter (circular). Preflight green, 572 tests.
+
+**Checked in the browser pane (WebGPU, phone size):** mild steel tensile 200 GPa, 400 MPa, 25%, bar in two pieces with a gap; glass 70 GPa, 50 MPa, 0.071%, two pieces; concrete press 30 MPa, 75 pieces of rubble; glass impact 0.1 J and steel 100 J, both split and thrown to debris; hardness granite 700 HV, oak 4 HV. No console errors.
+
+**Not verified / open for Paul:**
+- The impact and hardness values in the table are typical figures I chose; check the ones you know (especially timber, plastics and the ceramics).
+- Steel's lattice necks near the top grip, so that is where the cut lands. The numbers are right; it may look odd.
+- The impact curve's fall after the peak is a straight line. Real ductile Charpy curves are rounder.
+- Plastic elongations in the table (0.3 to 0.5) are still lower than real PP, HDPE and polycarbonate (1 to 6); unchanged.
+- How the bar breaking and the rubble look to you; frame rate with the pane on screen.
+
 ## 2026-12-08: tensile testing machine model
 
 **Asked (Paul):** "The tensile test makes no sense as a model." Built by the `tensile` builder on the DGX Spark's Qwen 3.8 Flash Next (24 min, merged as 65a04ad), card in `docs/plan/tensile-machine.md`.

@@ -167,11 +167,43 @@ a container and its contents:
 
 ### 3.4 Honesty about numbers
 
-- A **calibration test** per material: run the virtual tensile test and check
-  that Young's modulus, yield and UTS land within a set band (Proposed: 25 %)
-  of the table value, and that ranking order is always right. These run
-  headless in Vitest.
+- A **calibration test** per material: every bench material's tensile,
+  press, impact and hardness readings land within 2 to 5% of its table
+  values, and the rankings a student can find (stiffness, ductility,
+  hardness, toughness) are the real ones (`tests/sim/curves.test.ts`, since
+  2026-12-14; see 3.6). These run headless in Vitest.
 - Displayed numbers round to 2 significant figures.
+
+### 3.6 Curves for the numbers, voxels for the show (decided 2026-12-14)
+
+A probe of all 29 bench materials on 2026-12-14 showed the lattice could
+not give the right numbers for every material at once: brittle materials
+read 1.5 to 2.7 times too stiff (concrete as stiff as aluminium), metal
+strengths 20 to 30% high, elongation mostly ignored (titanium as ductile
+as copper), impact energies following strength not toughness, and the
+hardness column was the lattice's own measurement written back.
+
+So the tensile, press, impact and hardness benches now read each
+material's **curve** (`src/sim/curves.ts`), built from its table values:
+
+- tensile: elastic, work hardening to the UTS, a neck, a break at the
+  elongation; brittle materials a straight line to the UTS.
+- press: brittle blocks crush at their compressive strength; the rest
+  yield there and squash on.
+- impact: load against travel whose area is the table's Charpy energy
+  (new `impact` column, J, 10 mm notched bar).
+- hardness: pressure levelling off at the table's Vickers number
+  (handbook values now, not lattice ones).
+
+The lattice still runs and is drawn. Its own break strains are raised
+(`breakScale` in `data/curves.json`) so it never breaks by itself, and it is
+cut where the curve breaks (`src/sim/cut.ts`): at the neck or a seeded row
+(tensile), through the notch (impact), into rubble (brittle press). Curve
+shapes and rig timing live in `data/curves.json`. Each rig runs to its
+break in the same simulated time, whatever the material.
+
+Not changed: the lay-up bench (fibre direction is the point, so it still
+reads the lattice), drop tower, projectile and test bed.
 
 ---
 
@@ -350,6 +382,7 @@ owned folders. P0 is lead work only.
 
 | Date | Decision |
 |---|---|
+| 2026-12-14 | Paul: tensile, press, impact and hardness readings come from material curves, not the lattice; the lattice shows the motion and is cut where the curve breaks (3.6). |
 | 2026-12-02 | Draft 0 written. Repo started at `edu/tools/materialslab`. |
 | 2026-12-02 | Repo moved out of edu to its own folder, `~/Documents/GitHub/materials`; edu will only link to it. |
 | 2026-12-02 | Repo named `materials`. Stack A (Vite, TypeScript, three.js) for maximum reuse, DART's map builder included. |

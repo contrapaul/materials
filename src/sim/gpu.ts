@@ -149,6 +149,12 @@ export class GpuSolver {
     read.destroy();
   }
 
+  /** Uploads lattice.nbr again. Call readBonds first and cut in the copy
+   *  it gives, or bonds the GPU has broken since would come back. */
+  writeBonds() {
+    this.device.queue.writeBuffer(this.nbr, 0, this.lattice.nbr);
+  }
+
   destroy() {
     for (const b of this.buffers) b.destroy();
   }

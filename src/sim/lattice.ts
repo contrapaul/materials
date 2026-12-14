@@ -70,6 +70,9 @@ export function buildLattice(
   grid: VoxelGrid,
   h: number,
   groupOf: (x: number, y: number, z: number) => number = () => 0,
+  /** Multiplies every break strain (tension and crush). Rigs that read a
+   *  curve raise it so the voxels break only when the curve says (cut.ts). */
+  breakScale = 1,
 ): Lattice {
   const { nx, ny, nz, cells } = grid;
   const dt = tuning.dt;
@@ -85,7 +88,7 @@ export function buildLattice(
     if (id >= MAX_MATERIALS) throw new Error(`material id ${id} is over ${MAX_MATERIALS - 1}`);
     const r = bondRules(materialById(id));
     kSI[id] = r.kPerMetre * h;
-    mats.set([kSI[id] * h, r.y0, r.hard, r.breakT, r.yC, r.breakC, r.density, r.soften,
+    mats.set([kSI[id] * h, r.y0, r.hard, r.breakT * breakScale, r.yC, r.breakC * breakScale, r.density, r.soften,
       r.expansion, r.melt, r.conductivity, r.heatCapacity], id * MAT_STRIDE);
   }
 

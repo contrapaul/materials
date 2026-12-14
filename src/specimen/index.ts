@@ -118,7 +118,7 @@ export function createRigView(exp: Experiment): RigView {
     // Held rows run up from y = 0, so the grip is the highest held row + 1.
     let grip = 1;
     for (let i = 0; i < L.n; i++) if (L.nodeU[i * 4 + 1] === 1) grip = Math.max(grip, L.cell[i * 3 + 1] + 1);
-    tension = createTensileRig({ length: Math.max(1, maxY - 2 * grip), width: maxX, depth: maxZ, grip });
+    tension = createTensileRig({ length: Math.max(1, maxY - 2 * grip), width: maxX, depth: maxZ, grip, maxStrain: exp.maxStrain });
     mesh.position.y = tension.specimenLift; // the lower crosshead sits under the held rows
   } else if (exp.kind === "press") {
     press = createPressMachine(height, crossW);

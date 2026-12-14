@@ -1,0 +1,20 @@
+{
+  "_note": "Shapes of the material curves the mechanical benches read (src/sim/curves.ts). The table in materials.json gives each curve's values; these numbers only shape it. uniform: fraction of the elongation reached at the tensile strength, before the neck forms. fracture: engineering stress at the break of a ductile bar, as a fraction of its tensile strength. compressHardening: how much a ductile block's flow stress rises per unit of squash (1: twice its compressive strength at 100%). crushFall: brittle blocks lose their load over this fraction of their crush strain. impactConstraint: the notched bar's limit load is constraint times flow stress times width times ligament squared over span. impactFall: a bar that breaks while still elastic loses its load over this fraction of the travel to the peak. impactMaxTravel: m, the striker's longest travel; a softer, tougher bar takes more load so the energy fits. hardnessRise: fraction of the indenter's full depth over which the pressure climbs to its level.",
+  "uniform": 0.6,
+  "fracture": 0.75,
+  "compressHardening": 1.0,
+  "crushFall": 0.2,
+  "impactConstraint": 2.0,
+  "impactFall": 0.2,
+  "impactMaxTravel": 0.025,
+  "hardnessRise": 0.1,
+  "_rig": "How the rigs run with curves. tensileSeconds, impactSeconds: simulated seconds a run takes to reach the break, whatever the material, so glass and rubber both take the same time on screen. pressSeconds: simulated seconds from contact to the crush of a brittle block, or to the yield of one that squashes (then the press goes on at its usual rate). brittleSquash: how far the press goes on squashing the rubble after a crush, as a fraction of the block height. afterBreakVoxels: how far the crosshead, platen or striker goes on after the break so the pieces part, voxels; the graph stops at the break. afterBreakSpeed: voxels per simulated second for that part. breakScale: the lattice's own break strains are multiplied by this: large, so only the curve breaks the specimen (cut.ts). crumbleSize: a crushed block breaks into chunks about this many voxels across.",
+  "tensileSeconds": 20,
+  "impactSeconds": 4,
+  "pressSeconds": 1,
+  "brittleSquash": 0.15,
+  "afterBreakVoxels": 2,
+  "afterBreakSpeed": 4,
+  "breakScale": 1000,
+  "crumbleSize": 3
+}

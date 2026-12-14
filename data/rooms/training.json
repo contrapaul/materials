@@ -144,7 +144,7 @@
   ],
   "jobs": [
     { "id": "bracket", "title": "[Paul]", "brief": "[Paul]", "requires": ["mechanical"], "candidates": ["mild steel", "aluminium", "oak", "ABS"], "needs": [{ "kind": "tensile", "measure": "uts", "op": ">=", "value": 250 }, { "kind": "scale", "measure": "density", "op": "<=", "value": 3000 }], "passLine": "bracket-pass", "failLine": "bracket-fail" },
-    { "id": "lunchbox", "title": "[Paul]", "brief": "[Paul]", "requires": ["mechanical"], "candidates": ["PP", "HDPE", "acrylic", "MDF"], "needs": [{ "data": "foodContact", "op": "is", "value": "yes" }, { "data": "recyclable", "op": "is", "value": "yes" }, { "kind": "impact", "measure": "toughness", "op": ">=", "value": 10 }], "passLine": "lunchbox-pass", "failLine": "lunchbox-fail" }
+    { "id": "lunchbox", "title": "[Paul]", "brief": "[Paul]", "requires": ["mechanical"], "candidates": ["PP", "HDPE", "acrylic", "MDF"], "needs": [{ "data": "foodContact", "op": "is", "value": "yes" }, { "data": "recyclable", "op": "is", "value": "yes" }, { "kind": "impact", "measure": "toughness", "op": ">=", "value": 1 }], "passLine": "lunchbox-pass", "failLine": "lunchbox-fail" }
   ],
   "lines": [
     { "id": "induction-1", "speaker": "[Paul]", "text": "[Paul]" },

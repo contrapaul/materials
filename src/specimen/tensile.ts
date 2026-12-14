@@ -59,6 +59,7 @@ export function createTensileRig(opts: {
   width: number;  // grip-end cross-section in x (voxels)
   depth: number;  // grip-end cross-section in z (voxels)
   grip: number;   // rows of voxels each grip holds
+  maxStrain?: number; // furthest strain the run pulls to (Experiment.maxStrain); default 0.5
 }): TensileRig {
   const { length, width, depth, grip } = opts;
   const group = new THREE.Group();
@@ -80,9 +81,9 @@ export function createTensileRig(opts: {
   const loadH = 1.4;     // load cell cylinder height
   const beamH = 1.0;     // crosshead beam thickness
   const crossOff = grip / 2 + STUD + loadH + beamH / 2; // top grip centre to crosshead centre
-  // Headroom above the moving crosshead: pull tests run to 50% strain
-  // (pullTest maxStrain in src/sim/experiments.ts), plus a little clearance.
-  const travel = length * 0.5 + 2;
+  // Headroom above the moving crosshead: as far as the run pulls
+  // (Experiment.maxStrain), plus a little clearance.
+  const travel = length * (opts.maxStrain ?? 0.5) + 2;
   const gripBaseY = baseH + lowerCH + STUD + grip / 2;   // bottom grip centre y
   const topRestY = gripBaseY + length + grip;             // top grip centre at rest
   const fixedTopY = topRestY + crossOff + beamH / 2 + travel; // underside of the top crosshead

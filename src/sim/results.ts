@@ -1,6 +1,7 @@
 import tuning from "../../data/tuning.json";
 import { heatFlow, meltedFraction, type Experiment, type Sample } from "./experiments";
 import { STATE_STRIDE } from "./lattice";
+import { KGF } from "./curves";
 
 // The result numbers each rig reports, from its samples. Pure: the bench
 // panels and the calibration tests both use these, so the numbers a player
@@ -41,12 +42,9 @@ export function hardnessPressure(samples: readonly Sample[]): number {
   return peak(samples);
 }
 
-/** An indentation pressure in MPa as a Vickers-style number (kgf per mm2).
- *  The lattice's flat indenter reads about half the handbook Vickers number
- *  of every metal in the table, so tuning.hardnessFactor (set from mild
- *  steel at 130 HV) scales it, as kFactor scales stiffness. */
+/** An indentation pressure in MPa as a Vickers number (kgf per mm2). */
 export function toVickers(mpa: number): number {
-  return (mpa * tuning.hardnessFactor) / 9.80665;
+  return mpa / KGF;
 }
 
 /** Scale: the reading once settled, from the last sample. Null before any. */
@@ -57,22 +55,6 @@ export function scaleReading(exp: Experiment, samples: readonly Sample[]): { wei
   const mass = weight / tuning.gravity; // kg
   return { weight, mass, density: mass / exp.specimen.volume };
 }
-
-/** The y value where the curve first reaches x (interpolated), or null if
- *  it never does. The press reports its stress at 2% strain: single
- *  samples wobble, so a peak is a poor reading of compressive strength. */
-export function stressAt(samples: readonly Sample[], x: number): number | null {
-  for (let i = 1; i < samples.length; i++) {
-    const p = samples[i - 1]!, q = samples[i]!;
-    if (p.strain <= x && q.strain >= x) {
-      const t = q.strain === p.strain ? 1 : (x - p.strain) / (q.strain - p.strain);
-      return p.stress + t * (q.stress - p.stress);
-    }
-  }
-  return null;
-}
-
-// P4 readings.
 
 /** Expansion: the linear expansion coefficient from the last sample, in
  *  millionths per K (growth over length over temperature rise). Null

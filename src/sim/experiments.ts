@@ -1,10 +1,13 @@
-import { boxGrid, buildLattice, MAT_STRIDE, SLOT_COUNT, STATE_STRIDE, type Lattice, type VoxelGrid } from "./lattice";
+import { bondNoise, boxGrid, buildLattice, MAT_STRIDE, SLOT_COUNT, STATE_STRIDE, type Lattice, type VoxelGrid } from "./lattice";
 import { defaultParams, type StepParams } from "./params";
 import tuning from "../../data/tuning.json";
 import type { BenchKind } from "../core/types";
 import { materialById, materialByName, type Material } from "./materials";
 import { resistance } from "./electric";
 import { boxContainer, contentsVolume, fastestRate, stepContainer, type Container } from "./container";
+import shape from "../../data/curves.json";
+import { compressCurve, hardnessCurve, impactCurve, tensileCurve } from "./curves";
+import { crumble, cutPlane } from "./cut";
 
 // The test rigs. Each owns a lattice and drives it one step at a time:
 // next() returns the parameters for the coming step and moves the machine;
@@ -96,6 +99,16 @@ export interface Experiment {
   /** P11: read() changed lattice.nodeU (heat tags); the GPU solver must
    *  upload it again. The bench clears it after the upload. */
   nodeUChanged?: boolean;
+  /** Below this strain the bench steps in small batches, so the elastic
+   *  part of the curve gets enough readings. Unset: never. */
+  fineStrain?: number;
+  /** The furthest strain the run goes to, for the tensile rig's headroom.
+   *  Unset: 0.5. */
+  maxStrain?: number;
+  /** Bonds read() has cut (src/sim/cut.ts) in lattice.nbr, as slots
+   *  (node * SLOT_COUNT + slot). The GPU solver must cut the same ones in
+   *  its copy; the bench empties the list once it has. */
+  cuts?: number[];
   next(): StepParams;
   read(out: Float32Array): Sample;
   done: boolean;
@@ -148,13 +161,97 @@ export function dogBoneGrid(width: number, length: number, grip: number, sh: num
   return { nx, ny, nz: nx, cells };
 }
 
+/** Readings along a curve. Each call takes the rig's x now and gives the
+ *  next of the curve's knots (corners and breaks, curves.ts) passed since
+ *  the last call, or x itself, so no corner falls between two readings and
+ *  the readings never go back. */
+export function curveReader(knots: readonly number[]): (x: number) => number {
+  let i = 0, last = -Infinity;
+  return (x) => {
+    while (i < knots.length && knots[i]! <= last) i++;
+    const v = i < knots.length && knots[i]! < x ? knots[i++]! : x;
+    last = Math.max(last, v);
+    return v;
+  };
+}
+
 /** A square bar standing on the y axis. The bottom grip holds still, the top
- *  grip (the crosshead) pulls up at a steady rate. */
+ *  grip (the crosshead) pulls up. The reading is the material's tensile
+ *  curve (curves.ts) at the crosshead's strain; the lattice only shows the
+ *  bar stretching, and is cut in two where the curve breaks (at the neck,
+ *  or for a brittle bar at a repeatable row in the gauge). The crosshead
+ *  speed is set so every material breaks after the same simulated time. */
 export function tensileTest(o: TensileOptions): Experiment {
   const grip = o.grip ?? 3;
   const h = o.h ?? 0.001;
   const sh = o.shoulder ?? 0;
-  return pullTest("tensile", dogBoneGrid(o.width, o.length, grip, sh, o.materialId), o.length, o.width * o.width * h * h, o);
+  const m = materialById(o.materialId);
+  const curve = tensileCurve(m);
+  const grid = dogBoneGrid(o.width, o.length, grip, sh, o.materialId);
+  const ny = grid.ny;
+  const lattice = buildLattice(grid, h, (_x, y) => (y < grip ? 1 : y >= ny - grip ? 2 : 0), shape.breakScale);
+  const length = o.length;
+  const speed = (o.strainRate ?? curve.breakStrain / shape.tensileSeconds) * length;
+  const rampSteps = o.rampSteps ?? tuning.rampSteps;
+  const stop = o.maxStrain ?? Infinity;
+  const read = curveReader(curve.knots);
+  const params = defaultParams();
+  let step = 0, disp = 0, beyond = 0, broken = false;
+  const g0 = grip + sh, g1 = ny - grip - sh - 1; // first and last gauge rows
+
+  /** The row the bar parts above: the narrowest gauge row (the neck),
+   *  nearest the middle on a tie; for a brittle bar, a repeatable row. */
+  const breakRow = () => {
+    if (m.elongation === 0) return g0 + Math.floor(bondNoise(o.materialId, length) * (g1 - g0));
+    const lo = new Float64Array(2 * ny).fill(Infinity), hi = new Float64Array(2 * ny).fill(-Infinity);
+    for (let i = 0; i < lattice.n; i++) {
+      const y = lattice.cell[i * 3 + 1]!;
+      for (const a of [0, 1]) {
+        const v = lattice.state[i * STATE_STRIDE + a * 2]!;
+        lo[2 * y + a] = Math.min(lo[2 * y + a]!, v);
+        hi[2 * y + a] = Math.max(hi[2 * y + a]!, v);
+      }
+    }
+    const mid = (g0 + g1) / 2;
+    let best = g0, bestW = Infinity;
+    for (let y = g0; y < g1; y++) {
+      const w = hi[2 * y]! - lo[2 * y]! + hi[2 * y + 1]! - lo[2 * y + 1]!;
+      if (w < bestW - 1e-4 || (Math.abs(w - bestW) <= 1e-4 && Math.abs(y - mid) < Math.abs(best - mid))) { best = y; bestW = w; }
+    }
+    return best;
+  };
+
+  const exp: Experiment = {
+    kind: "tensile",
+    lattice,
+    specimen: { area: o.width * o.width * h * h, volume: lattice.n * h ** 3 },
+    fineStrain: m.elongation > 0 ? (2 * m.yield) / (m.E * 1e3) : 0,
+    maxStrain: Math.min(stop, curve.breakStrain + shape.afterBreakVoxels / length),
+    cuts: [],
+    done: false,
+    next() {
+      // Ease in: starting at full speed sends a jolt down the bar. Once it
+      // has broken, the crosshead pulls the halves apart quickly.
+      const v = broken ? shape.afterBreakSpeed : speed * smoothRamp(++step, rampSteps);
+      params.group2Vel = [0, v, 0];
+      disp += v * params.dt;
+      if (broken && (beyond += v * params.dt) >= shape.afterBreakVoxels) exp.done = true;
+      if (disp / length >= stop) exp.done = true;
+      return params;
+    },
+    read() {
+      // The extensometer stops at the break: the graph ends there.
+      if (broken) return { strain: curve.breakStrain, stress: 0 };
+      const e = read(disp / length);
+      const stress = curve.stress(e);
+      if (e >= curve.breakStrain) {
+        broken = true;
+        exp.cuts!.push(...cutPlane(lattice, 1, breakRow()));
+      }
+      return { strain: e, stress };
+    },
+  };
+  return exp;
 }
 
 /** The tensile machine on any grid standing on the y axis: rows below
@@ -267,40 +364,70 @@ export interface PressOptions {
   strainRate?: number;
 }
 
-/** A block on the anvil, squashed by a platen coming down, then released. */
+/** A block on the anvil, squashed by a platen coming down, then released.
+ *  The reading is the material's compression curve (curves.ts) at the
+ *  platen's squash; the lattice only shows the block squashing. A brittle
+ *  block is crumbled (cut.ts) when its curve crushes, and the platen goes
+ *  on into the rubble. The platen slows on contact with a brittle block
+ *  so it crushes after the same simulated time whatever the material. */
 export function pressTest(o: PressOptions): Experiment {
   const h = o.h ?? 0.002;
   const [nx, ny, nz] = o.size;
-  const lattice = buildLattice(boxGrid(nx, ny, nz, o.materialId), h);
+  const m = materialById(o.materialId);
+  const curve = compressCurve(m);
+  const lattice = buildLattice(boxGrid(nx, ny, nz, o.materialId), h, undefined, shape.breakScale);
   const params = defaultParams();
   params.floorY = -0.5; // the bottom cubes just touch the anvil
   const top = ny - 1;
-  const speed = (o.strainRate ?? 0.05) * ny;
-  const squash = o.squash ?? 0.4;
+  const E = m.E * 1e3;
+  const approach = (o.strainRate ?? 0.05) * ny;
+  const crush = curve.crushStrain;
+  const crushEnd = crush === null ? null : curve.knots[1]!;
+  // Slow from contact to the crush, or to twice the yield strain, so the
+  // elastic part gets enough readings; then the usual rate.
+  const ec = m.compressive / E;
+  const slowUntil = crush ?? 2 * ec;
+  const slow = (o.strainRate ?? ec / shape.pressSeconds) * ny;
+  const squash = o.squash ?? (crushEnd === null ? 0.4 : crushEnd + shape.brittleSquash);
+  const read = curveReader(curve.knots);
   let travel = -0.05 * ny; // start a little above the block
   let dir = 1;
   let step = 0;
+  let crumbled = false, crushed = false, furthest = 0, furthestStress = 0;
   const area = nx * nz * h * h;
   const exp: Experiment = {
     kind: "press",
     lattice,
     maxBatch: 25,
     specimen: { area, volume: lattice.n * h ** 3 },
+    fineStrain: crush === null ? slowUntil : 0,
+    cuts: [],
     done: false,
     next() {
       // Ease in, as the tensile crosshead does: arriving at full speed
       // gave a spike at zero strain.
-      travel += dir * speed * smoothRamp(++step, tuning.rampSteps) * params.dt;
+      const v = dir < 0 || travel < 0 ? approach : crushed ? shape.afterBreakSpeed : travel / ny < slowUntil ? slow : approach;
+      travel += dir * v * smoothRamp(++step, tuning.rampSteps) * params.dt;
       if (travel / ny >= squash) dir = -1;
       if (dir < 0 && travel < -0.1 * ny) exp.done = true;
       params.platenY = top + 0.5 - travel;
       return params;
     },
-    read(out) {
-      let f = 0;
-      const { nodeU, n } = lattice;
-      for (let i = 0; i < n; i++) if (nodeU[i * 4 + 1] === 0) f += out[i * 4];
-      return { strain: Math.max(0, travel / ny), stress: f / area / 1e6 };
+    read() {
+      // Rubble carries nothing: the graph ends at the crush.
+      if (crushed) return { strain: crushEnd!, stress: 0 };
+      const x = Math.max(0, travel / ny);
+      // Lifting off: the block springs back elastically from its furthest squash.
+      if (dir < 0) return { strain: x, stress: Math.max(0, furthestStress - E * (furthest - x)) };
+      const e = read(x);
+      const stress = curve.stress(e);
+      if (e > furthest) { furthest = e; furthestStress = stress; }
+      if (crush !== null && e >= crush && !crumbled) {
+        crumbled = true;
+        exp.cuts!.push(...crumble(lattice, shape.crumbleSize));
+      }
+      if (crushEnd !== null && e >= crushEnd) crushed = true;
+      return { strain: e, stress };
     },
   };
   return exp;
@@ -322,9 +449,11 @@ export interface ImpactOptions {
   /** Distance between the two supports, voxels. */
   span?: number;
   h?: number;
-  /** Striker speed, voxels per simulated second. */
+  /** Striker speed, voxels per simulated second. Unset: the bar breaks
+   *  after the same simulated time whatever the material. */
   speed?: number;
-  /** Stop when the striker has travelled this far, voxels. */
+  /** Stop when the striker has travelled this far, voxels. Unset: once the
+   *  bar has broken and its halves have parted. */
   maxTravel?: number;
 }
 
@@ -332,7 +461,10 @@ export interface ImpactOptions {
  *  the notch (Charpy layout). The striker is driven down at a steady speed
  *  instead of swinging: the solver's mass scaling makes a real swing far
  *  too slow, and the energy absorbed is the area under load against travel
- *  either way. Group 1: the two support lines. Group 2: the striker face. */
+ *  either way. Group 1: the two support lines. Group 2: the striker face.
+ *  The reading is the material's impact curve (curves.ts), whose area is
+ *  its Charpy energy; the lattice only shows the bar bending, and is cut
+ *  through the notch where the curve has fallen to nothing. */
 export function impactTest(o: ImpactOptions): Experiment {
   const [nx, ny, nz] = o.size ?? [22, 4, 4];
   const h = o.h ?? 0.0025;
@@ -346,11 +478,13 @@ export function impactTest(o: ImpactOptions): Experiment {
       for (let x = 0; x < nx; x++) if (!(y < notch && (x === c0 || x === c1))) cells[x + nx * (y + ny * z)] = o.materialId;
   const lattice = buildLattice({ nx, ny, nz, cells }, h, (x, y) =>
     y === 0 && (x === s0 || x === s1) ? 1 : y === ny - 1 && (x === c0 || x === c1) ? 2 : 0,
+    shape.breakScale,
   );
+  const curve = impactCurve(materialById(o.materialId), { span: span * h, width: nz * h, ligament: (ny - notch) * h });
   const params = defaultParams();
-  const speed = o.speed ?? 1;
-  const maxTravel = o.maxTravel ?? 2 * ny;
-  let step = 0, travel = 0, peak = 0, peakTravel = 0;
+  const speed = o.speed ?? Math.max(1e-6, curve.end / h / shape.impactSeconds);
+  const read = curveReader(curve.knots);
+  let step = 0, travel = 0, beyond = 0, broken = false;
   const exp: Experiment = {
     kind: "impact",
     lattice,
@@ -362,23 +496,25 @@ export function impactTest(o: ImpactOptions): Experiment {
     },
     maxBatch: 25,
     specimen: { area: (ny - notch) * nz * h * h, volume: lattice.n * h ** 3 },
+    cuts: [],
     done: false,
     next() {
-      const v = speed * smoothRamp(++step, tuning.rampSteps);
+      const v = broken ? shape.afterBreakSpeed : speed * smoothRamp(++step, tuning.rampSteps);
       params.group2Vel = [0, -v, 0];
       travel += v * params.dt;
-      if (travel >= maxTravel) exp.done = true;
+      if (broken && (beyond += v * params.dt) >= shape.afterBreakVoxels) exp.done = true;
+      if (o.maxTravel !== undefined && travel >= o.maxTravel) exp.done = true;
       return params;
     },
-    read(out) {
-      let fy = 0;
-      const { nodeU, n } = lattice;
-      for (let i = 0; i < n; i++) if (nodeU[i * 4 + 1] === 2) fy += out[i * 4 + 1];
-      const kN = fy / 1000;
-      if (kN > peak) { peak = kN; peakTravel = travel; }
-      // Broken: the load has fallen away well after the peak.
-      if (peak > 0 && kN < 0.02 * peak && travel > peakTravel + 1) exp.done = true;
-      return { strain: travel * h * 1000, stress: kN };
+    read() {
+      // The graph ends where the load has fallen to nothing.
+      if (broken) return { strain: curve.end * 1000, stress: 0 };
+      const x = read(travel * h);
+      if (x >= curve.end) {
+        broken = true;
+        exp.cuts!.push(...cutPlane(lattice, 0, c0)); // through the notch
+      }
+      return { strain: x * 1000, stress: curve.load(x) / 1000 };
     },
   };
   return exp;
@@ -400,8 +536,9 @@ export interface HardnessOptions {
 /** A block held on its bottom face, with a small square of its top face
  *  pushed in at a steady speed. The solver has no contact between separate
  *  bodies, so the indenter is that square of the specimen itself (group 2).
- *  The reading is the mean pressure under it, which for a metal is about
- *  three times its yield strength (a Meyer hardness). */
+ *  The reading is the material's hardness curve (curves.ts): the mean
+ *  pressure under the indenter, levelling off at its Vickers hardness. The
+ *  lattice only shows the dent. */
 export function hardnessTest(o: HardnessOptions): Experiment {
   const [nx, ny, nz] = o.size ?? [10, 6, 10];
   const h = o.h ?? 0.001;
@@ -414,6 +551,8 @@ export function hardnessTest(o: HardnessOptions): Experiment {
   const speed = o.speed ?? 0.5;
   const maxDepth = o.maxDepth ?? 0.4;
   const area = a * a * h * h;
+  const curve = hardnessCurve(materialById(o.materialId), maxDepth * h);
+  const read = curveReader(curve.knots);
   let step = 0, depth = 0;
   const exp: Experiment = {
     kind: "hardness",
@@ -428,11 +567,9 @@ export function hardnessTest(o: HardnessOptions): Experiment {
       if (depth >= maxDepth) exp.done = true;
       return params;
     },
-    read(out) {
-      let fy = 0;
-      const { nodeU, n } = lattice;
-      for (let i = 0; i < n; i++) if (nodeU[i * 4 + 1] === 2) fy += out[i * 4 + 1];
-      return { strain: depth * h * 1000, stress: fy / area / 1e6 };
+    read() {
+      const d = read(depth * h);
+      return { strain: d * 1000, stress: curve.pressure(d) };
     },
   };
   return exp;

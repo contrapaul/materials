@@ -81,12 +81,9 @@ export interface ActiveBench extends BenchSession {
 /** How often a "free" release looks for loose pieces, ms. */
 const FREE_CHECK_MS = 100;
 
-/** Below this strain, batches are kept small so the elastic part of the
+/** Steps per batch below the rig's fineStrain, so the elastic part of the
  *  curve (about 0.1% strain for steel) gets enough samples for the
  *  stiffness readout. */
-// Only tensile and press use the fine-steps rule; other rigs keep full batches.
-const FINE_KINDS: ReadonlySet<string> = new Set(["tensile", "press"]);
-const FINE_STRAIN = 0.005;
 const FINE_STEPS = 10;
 
 export class Benches {
@@ -250,7 +247,7 @@ export class Benches {
     } else if (a.running && !a.exp.done && a.solver && !a.gpuBusy) {
       const strain = a.samples.length ? a.samples[a.samples.length - 1]!.strain : 0;
       let n = Math.min(a.stepsPerFrame, MAX_STEPS_PER_BATCH, a.exp.maxBatch ?? Infinity);
-      if (FINE_KINDS.has(a.def.kind) && strain < FINE_STRAIN) n = Math.min(n, FINE_STEPS);
+      if (strain < (a.exp.fineStrain ?? 0)) n = Math.min(n, FINE_STEPS);
       const batch: StepParams[] = [];
       // next() reuses one params object, so each step gets a copy.
       for (let i = 0; i < n && !a.exp.done; i++) batch.push({ ...a.exp.next() });
@@ -259,6 +256,7 @@ export class Benches {
         else {
           for (const p of batch) (a.solver as CpuSolver).step(p);
           a.samples.push(a.exp.read(a.exp.lattice.out));
+          a.exp.cuts?.splice(0); // already cut in lattice.nbr, which the CPU solver steps
         }
       }
     }
@@ -434,6 +432,15 @@ export class Benches {
       if (this.active !== a) return;
       a.samples.push(a.exp.read(a.exp.lattice.out));
       if (a.exp.nodeUChanged) { a.gpu!.writeNodeU(); a.exp.nodeUChanged = false; }
+      // The curve broke the specimen: cut the same bonds in the GPU's copy,
+      // keeping any the GPU has broken on its own.
+      const cuts = a.exp.cuts?.splice(0) ?? [];
+      if (cuts.length) {
+        await a.gpu!.readBonds();
+        if (this.active !== a) return;
+        for (const k of cuts) a.exp.lattice.nbr[k] = -1;
+        a.gpu!.writeBonds();
+      }
     } catch {
       // Fall through: keep running on whatever the last readback gave us.
     } finally {

@@ -14,7 +14,9 @@ import { defaultParams } from "./params";
 export interface BridgeDesign {
   id: string;
   label: string;
-  type: "slab" | "walls" | "warren" | "arch";
+  type: "slab" | "walls" | "warren" | "arch" | "custom";
+  /** custom: the members a student built, between grid joints (builder). */
+  joints?: Member[];
   height?: number;
   thickness?: number;
   bay?: number;
@@ -28,12 +30,58 @@ export const DEFAULT_BRIDGE_LOAD: number = bridges.defaultLoad;
 
 type Segment = [number, number, number, number];
 
+/** A member from joint (colA, rowA) to joint (colB, rowB) on the builder's
+ *  grid: columns builder.joint voxels apart from the near bank, rows
+ *  builder.joint voxels apart up from the deck. */
+export type Member = [number, number, number, number];
+
+export const BUILDER = bridges.builder;
+
+/** Columns and rows of joints on the builder grid for a span. */
+export function jointGrid(span: number = bridges.span): { cols: number; rows: number } {
+  return { cols: Math.floor(span / BUILDER.joint) + 1, rows: BUILDER.rows + 1 };
+}
+
+/** A joint's position in voxels (x along the bridge, y up), on the deck's
+ *  top row when row is 0. The last column sits on the far end of the span. */
+export function jointAt(col: number, row: number, span: number = bridges.span): [number, number] {
+  const x = Math.min(bridges.bank + col * BUILDER.joint, bridges.bank + span - 1);
+  return [x, bridges.deck - 1 + row * BUILDER.joint];
+}
+
+/** The members with a-b added, or taken away if it is there already
+ *  (either way round). A member from a joint to itself changes nothing. */
+export function toggleMember(members: readonly Member[], a: [number, number], b: [number, number]): Member[] {
+  if (a[0] === b[0] && a[1] === b[1]) return [...members];
+  const same = (m: Member) => (m[0] === a[0] && m[1] === a[1] && m[2] === b[0] && m[3] === b[1]) || (m[0] === b[0] && m[1] === b[1] && m[2] === a[0] && m[3] === a[1]);
+  return members.some(same) ? members.filter((m) => !same(m)) : [...members, [a[0], a[1], b[0], b[1]]];
+}
+
+/** A student's design from the builder. */
+export function customDesign(joints: readonly Member[]): BridgeDesign {
+  return { id: "custom", label: BUILDER.label, type: "custom", thickness: BUILDER.thickness, joints: [...joints] };
+}
+
+/** Voxels in a design's side frames (both sides), not counting the deck:
+ *  what the builder's budget counts. */
+export function frameVoxels(d: BridgeDesign, span: number = bridges.span): number {
+  const g = bridgeGrid(d, 1, span);
+  let n = 0;
+  for (let z = 0; z < g.nz; z++) for (let y = bridges.deck; y < g.ny; y++) for (let x = 0; x < g.nx; x++) if (g.cells[x + g.nx * (y + g.ny * z)]) n++;
+  return n;
+}
+
 /** The side frame of a design, as straight members in the x-y plane
  *  (x along the span, y up from the deck's top row), and its height. */
 export function sideFrame(d: BridgeDesign, span: number = bridges.span): { members: Segment[]; height: number } {
   const { bank, deck } = bridges;
   const x0 = bank, x1 = bank + span - 1, top = deck - 1;
   const t = d.thickness ?? 2;
+  if (d.type === "custom") {
+    const m: Segment[] = (d.joints ?? []).map(([ca, ra, cb, rb]) => [...jointAt(ca, ra, span), ...jointAt(cb, rb, span)] as Segment);
+    const top = Math.max(0, ...(d.joints ?? []).flatMap((j) => [j[1], j[3]]));
+    return { members: m, height: top * BUILDER.joint + t };
+  }
   if (d.type === "walls") {
     const H = d.height ?? 8;
     return { members: wall(0, x1 + bank, top + 1, top + H), height: H };
@@ -124,6 +172,8 @@ export interface BridgeOptions {
   materialId: number;
   /** Index into BRIDGE_DESIGNS. */
   design: number;
+  /** A built design (builder); when given, design is not used. */
+  custom?: readonly Member[];
   /** kg on the cart. */
   load: number;
   /** Tests only, to run in seconds: a shorter span (voxels), a faster
@@ -149,7 +199,7 @@ export type BridgeExperiment = Experiment & { bridge: BridgeState };
 export function bridgeTest(o: BridgeOptions): BridgeExperiment {
   const { h, bank, deck, cart: c, collapse } = bridges;
   const speed = o.speed ?? c.speed, settle = o.settle ?? c.settle;
-  const design = BRIDGE_DESIGNS[o.design] ?? BRIDGE_DESIGNS[0]!;
+  const design = o.custom ? customDesign(o.custom) : BRIDGE_DESIGNS[o.design] ?? BRIDGE_DESIGNS[0]!;
   const span = o.span ?? bridges.span;
   const grid = bridgeGrid(design, o.materialId, span);
   const { nx, nz } = grid;

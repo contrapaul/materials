@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import bridges from "../../data/bridges.json";
 import { CpuSolver } from "../../src/sim/cpu";
-import { bridgeGrid, bridgeTest, BRIDGE_DESIGNS, type BridgeExperiment, type BridgeOptions } from "../../src/sim/bridge";
+import { bridgeGrid, bridgeTest, BRIDGE_DESIGNS, BUILDER, customDesign, frameVoxels, jointAt, jointGrid, toggleMember, type BridgeExperiment, type BridgeOptions, type Member } from "../../src/sim/bridge";
 import { SLOTS } from "../../src/sim/lattice";
 import { materialByName } from "../../src/sim/materials";
 
@@ -97,5 +97,50 @@ describe("bridge under a load", () => {
     expect(exp.bridge.result).toBe("crossed");
     expect(exp.done).toBe(true);
     expect(exp.bridge.cart[0]).toBeCloseTo(bridges.bank + SPAN - bridges.cart.footprint[0]! / 2, 5);
+  }, 60000);
+});
+
+describe("bridge builder", () => {
+  it("joints sit on the deck's top row and builder.joint apart; the last column ends the span", () => {
+    const { cols, rows } = jointGrid();
+    expect(jointAt(0, 0)).toEqual([bridges.bank, bridges.deck - 1]);
+    expect(jointAt(1, 2)).toEqual([bridges.bank + BUILDER.joint, bridges.deck - 1 + 2 * BUILDER.joint]);
+    expect(jointAt(cols - 1, 0)[0]).toBe(bridges.bank + bridges.span - 1);
+    expect(rows).toBe(BUILDER.rows + 1);
+  });
+
+  it("picking the ends of a member adds it, and again (either way round) takes it away", () => {
+    let m: Member[] = [];
+    m = toggleMember(m, [0, 0], [1, 1]);
+    expect(m).toEqual([[0, 0, 1, 1]]);
+    m = toggleMember(m, [2, 0], [1, 1]);
+    expect(m).toHaveLength(2);
+    m = toggleMember(m, [1, 1], [0, 0]);
+    expect(m).toEqual([[2, 0, 1, 1]]);
+    expect(toggleMember(m, [3, 1], [3, 1])).toEqual(m);
+  });
+
+  it("the budget fits the Warren truss, and nothing built is in an empty frame", () => {
+    const warren = BRIDGE_DESIGNS.find((d) => d.id === "warren")!;
+    expect(frameVoxels(warren)).toBeLessThanOrEqual(BUILDER.budget);
+    expect(frameVoxels(customDesign([]))).toBe(0);
+  });
+
+  it("a built truss is one piece with the deck, and much stiffer than the deck alone", () => {
+    // A Pratt-like truss on the test span: a top chord on row 2 with posts
+    // and diagonals down to the deck.
+    const { cols } = jointGrid(SPAN);
+    const m: Member[] = [];
+    for (let c = 0; c < cols - 1; c++) {
+      m.push([c, c === 0 ? 0 : 2, c + 1, c + 1 === cols - 1 ? 0 : 2]);
+      if (c > 0) m.push([c, 0, c, 2]);
+      m.push(c < (cols - 1) / 2 ? [c, 0, c + 1, 2] : [c, 2, c + 1, 0]);
+    }
+    const g = bridgeGrid(customDesign(m), 1, SPAN);
+    expect(g.ny).toBeGreaterThan(bridges.deck + 2 * BUILDER.joint);
+    const deck = run({ materialId: id("glass"), design: 0, load: 20, speed: 0 }, 3000, MID);
+    const built = run({ materialId: id("glass"), design: 0, custom: m, load: 20, speed: 0 }, 3000, MID);
+    expect(built.bridge.design.label).toBe(BUILDER.label);
+    expect(built.bridge.sink).toBeLessThan(deck.bridge.sink / 5);
   }, 60000);
 });

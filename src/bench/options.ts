@@ -2,7 +2,7 @@ import beams from "../../data/beams.json";
 import { BEAM_SECTIONS, sectionProperties } from "../sim/bend";
 import mechanisms from "../../data/mechanisms.json";
 import { MECHANISMS } from "../sim/mechanisms";
-import { BRIDGE_DESIGNS, BRIDGE_LOADS, DEFAULT_BRIDGE_LOAD } from "../sim/bridge";
+import { BRIDGE_DESIGNS, BRIDGE_LOADS, BUILDER, DEFAULT_BRIDGE_LOAD } from "../sim/bridge";
 // Bench options: sizes and exaggeration factors, shared by the bench and its panel.
 // Sizes: tensile/press keep the [label, params] pairs the bench reads; the P3
 // kinds carry the voxel size array directly (impact: [nx, ny, nz]; hardness:
@@ -141,5 +141,7 @@ export const MECHANISM_LOADS: readonly number[] = mechanisms.loads;
 export const DEFAULT_MECHANISM_LOAD: number = mechanisms.defaultLoad;
 
 // Bridge scene, from data/bridges.json.
-export const BRIDGE_CHOICES = BRIDGE_DESIGNS.map((d) => d.label);
+// The last choice is the student's own design from the builder.
+export const BRIDGE_CHOICES = [...BRIDGE_DESIGNS.map((d) => d.label), BUILDER.label];
+export const BUILT_DESIGN = BRIDGE_DESIGNS.length;
 export { BRIDGE_LOADS, DEFAULT_BRIDGE_LOAD };

@@ -3,6 +3,8 @@
   --ink: #f2f2f2;
   --ink-dim: #b8bec6;
   --panel: rgba(17, 20, 24, 0.8);
+  --accent: #e0a23d;
+  --warn: #e0533d;
 }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, sans-serif; }
 #view { display: block; width: 100vw; height: 100vh; }

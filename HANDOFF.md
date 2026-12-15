@@ -2,6 +2,26 @@
 
 Newest entry first.
 
+## 2026-12-15: bridge builder
+
+**Asked (Paul):** "add the bridge builder next".
+
+**Built:**
+- `src/sim/bridge.ts`: `Member` (joint to joint on a grid), `jointGrid`, `jointAt`, `toggleMember`, `customDesign` (type "custom"), `frameVoxels` (what the budget counts), `BridgeOptions.custom`. `data/bridges.json` `builder`: joints 8 voxels apart, 3 rows above the deck, members 2 thick, budget 2,400 voxels (Warren truss: 2,272), label "My design".
+- `src/bench/builder.ts` + `builder.css`: an overlay with the bridge's side as an SVG grid of joints over the deck and banks. Pick a joint, then another, to add a member; the same pair again takes it away. A guide line follows the pointer; a meter shows the budget used and refuses a member that would go over. Keys: arrows move a cursor, Enter or Space picks, Escape drops the pick or closes (keys do not reach the bench or the player). Saved in localStorage (`materials.bridge.built`).
+- Panel: "Build your own" button under Design; Done selects "My design" and rebuilds the bridge. New CSS tokens `--accent`, `--warn` in `src/game/game.css`.
+- Tests (`tests/sim/bridge.test.ts`, now 13): joint positions, toggling a member either way round, the budget fits the Warren truss, a built truss is much stiffer than the deck alone.
+
+**Checked:**
+- `npm run check`: 72 files, 661 tests passed, no em dashes, no remote fetches.
+- Browser, phone size: tapped out a 12-diagonal truss; the budget stopped the last two top-chord members. Done selected "My design" (15 members, 4,752 voxels). Desktop: oak, 500 kg: the built truss collapsed about 290 mm along, where its top chord stops. Keys: arrows, Enter, Space and Escape (twice: drops the pick, then closes; the bench stays open). No console errors.
+- Bug found and fixed on the way: picking on click lost taps, because hovering redrew the joints under the finger; now picks on press and hover only moves the guide line.
+
+**Not done:**
+- One saved design per browser, not per student or per bench; no names, no sharing, not in the notebook entry beyond "My design".
+- Members only above the deck (no deck truss or arch below), one thickness, the same frame on both sides.
+- Builder help text is placeholder wording for Paul.
+
 ## 2026-12-15: bridge scene, the first "thing in action"
 
 **Asked (Paul):** "start the bridge scene" (after the reviews: bench tests are not the endgame, things in action are).

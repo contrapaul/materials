@@ -15,5 +15,7 @@
   "defaultLoad": 10,
   "cart": {"radius": 3.5, "footprint": [4, 6], "speed": 4, "settle": 3000},
   "collapse": 0.1,
-  "damping": 0.0008
+  "damping": 0.0008,
+  "_builder": "Bridge builder: students join joints on a grid on the side of the bridge with members (both sides get the same frame; the deck is always there). joint: voxels between joints, along and up; rows: rows of joints above the deck; thickness: member thickness, voxels; budget: most voxels the frames may use, both sides together (the Warren truss uses 2,272); label: the design's name in the Design select.",
+  "builder": {"joint": 8, "rows": 3, "thickness": 2, "budget": 2400, "label": "My design"}
 }

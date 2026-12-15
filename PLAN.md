@@ -282,10 +282,18 @@ shape as well as its material (`src/sim/bridge.ts`, `src/specimen/bridge.ts`,
 - Seen in the browser: oak deck, 500 kg: cracks at the bank and drops the
   cart; oak Warren truss, 500 kg: across with 12 mm sag; glass tied arch,
   200 kg: across with 0.13 mm sag.
-- Next, to be decided with Paul: a builder (place members on a grid,
-  within a budget of voxels or grams), a load that keeps rising until
-  something breaks, the other things in action (helmet, vehicle shell,
-  furniture), stations and jobs.
+- Builder (added 2026-12-15): "Build your own" on the bridge panel opens
+  the side of the bridge as a grid of joints, 8 voxels (4 cm) apart, 4
+  rows from the deck up. Pick two joints to add a member (2 voxels thick)
+  or take it away; both sides get the same frame and the deck is always
+  there. The frames may use 2,400 voxels at most (the Warren truss uses
+  2,272), so a student has to choose where material goes. The design is
+  saved in the browser (localStorage) as "My design" and runs like the
+  others. Touch, mouse and keys (arrows, Enter or Space, Escape). Rules in
+  `src/sim/bridge.ts`, UI in `src/bench/builder.ts`.
+- Next, to be decided with Paul: a load that keeps rising until something
+  breaks, members below the deck, the other things in action (helmet,
+  vehicle shell, furniture), stations and jobs.
 
 ---
 
@@ -466,6 +474,7 @@ owned folders. P0 is lead work only.
 
 | Date | Decision |
 |---|---|
+| 2026-12-15 | Paul: "add the bridge builder next". Members between joints on the bridge's side, mirrored to both sides, with a voxel budget about a Warren truss's worth (3.9). Chosen over free voxel painting: it is how model bridges are made, it teaches triangulation, and it works with a finger. |
 | 2026-12-15 | Paul: "start the bridge scene". First "thing in action" (3.9): a scale-model bridge whose own voxel bonds break (no curve), a cart as a dead load, four designs from data. Bench `bridge-1` on bench J beside the test bed, behind the mechanical checklist. |
 | 2026-12-14 | Paul asked for the mechanisms bench next (3.8), and for two independent reviews on the V100s (inkling-2-mini through Pi). His direction: bench tests are not the endgame; seeing materials in action in things (bridges, helmets, vehicle shells, tools, furniture) is, with a playful destructive feel. Reviews in `docs/reviews/`. |
 | 2026-12-14 | Paul asked for the HL structures bending bench; built on the curve approach (3.7). Sections share one area so shape is the only change. Bench `bend-1` sits beside the impact rig on bench C, behind the mechanical checklist. |

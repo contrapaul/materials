@@ -1,0 +1,33 @@
+.bb-root {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+.bb-box {
+  width: min(900px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto;
+  background: var(--panel); border: 1px solid var(--ink-dim); border-radius: 10px;
+  padding: 10px 14px 12px; color: var(--ink);
+  font: 13px/1.4 system-ui, sans-serif; backdrop-filter: blur(6px);
+}
+.bb-box h2 { margin: 0 0 4px; font-size: 14px; }
+.bb-help { margin: 0 0 8px; color: var(--ink-dim); }
+.bb-grid { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.bb-grid:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.bb-bank { fill: var(--ink-dim); opacity: 0.35; }
+.bb-deck { fill: var(--ink-dim); }
+.bb-member { stroke: var(--accent); stroke-linecap: round; }
+.bb-ghost { stroke: var(--accent); stroke-dasharray: 1 1; opacity: 0.7; }
+.bb-joint { fill: var(--ink); }
+.bb-picked { fill: var(--accent); }
+.bb-cursor { stroke: var(--ink); stroke-width: 0.6; fill: none; r: 2.6; }
+.bb-hit { fill: transparent; cursor: pointer; }
+.bb-meter { display: flex; align-items: center; gap: 10px; margin: 8px 0; color: var(--ink-dim); }
+.bb-bar { flex: 0 0 40%; height: 8px; border: 1px solid var(--ink-dim); border-radius: 4px; overflow: hidden; }
+.bb-fill { height: 100%; width: 0; background: var(--accent); }
+.bb-warn { color: var(--warn); }
+.bb-buttons { display: flex; gap: 8px; }
+.bb-buttons button {
+  flex: 1; padding: 8px; border: 1px solid var(--ink-dim); border-radius: 6px;
+  background: var(--ink); color: var(--bg); font: inherit; cursor: pointer;
+}
+.bb-buttons button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

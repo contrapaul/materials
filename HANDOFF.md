@@ -2,6 +2,30 @@
 
 Newest entry first.
 
+## 2026-12-15: quick fixes from the two reviews
+
+**Asked (Paul):** "Yes, quick fixes", after the two inkling-2-mini reviews (`docs/reviews/2026-12-14-inkling-gpu0.md`, `-gpu1.md`; read and spot-checked 2026-12-14: most findings held; borosilicate E, acrylic and polycarbonate impact and the "dead code" in measures.ts were wrong claims).
+
+**Built:**
+- Phone: a Notebook button above Use on the touch layer (`TOUCH_BUTTONS` in `src/ui/hints.ts`); the start text, the status line and the bench prompt are worded per device (no keys on touch, no promised jump or sprint buttons). Tests in `tests/ui/hints.test.ts`.
+- Jobs board: the evidence list shows only runs that can back one of the job's needs (that bench, with that measure), the same rule `submitJob` uses (`evidenceFor` in `src/notebook/rows.ts`).
+- `data/materials.json` note: elongation is the plastic stretch; rubber's 0 is explained (its stretch is elastic; the bench reads UTS / E). The data panel never shows that column, so students never saw a wrong number; my 2026-12-14 summary said otherwise and was wrong.
+- `tests/sim/tests.test.ts`: the four tensile checks now pull the lattice itself (`latticePullTest`, new) instead of reading the curve, which made them unable to fail. All four pass against the voxels' own force.
+- Voxel budget: `buildLattice` refuses more than `maxVoxels` (40,000, `data/tuning.json`); the 32-cubed press and the biggest tensile bar fit (`tests/sim/budget.test.ts`).
+- GPU against CPU: `src/sim/parity.ts` runs a steel pull past yield and a clay press on both solvers with the same step params and compares positions, force and broken bonds, with pass bands. In the game console: `await lab.parity()`. Headless tests cover the comparison (`tests/sim/parity.test.ts`). Rule added to AGENTS.md.
+- The GPU1 review file had two em dashes (the model ignored its brief); replaced with colons so the check passes.
+
+**Checked:**
+- `npm run check`: 71 files, 648 tests passed, no em dashes, no remote fetches (the em dash check was rerun after the review fix).
+- Browser, phone size: start text "Buttons: use, notebook."; status "Stick to walk, drag to look."; the Notebook button opens the notebook and Close brings the controls back.
+- Browser, WebGPU: steel pull 5.7e-6 voxels and 7.8e-5 of the force apart after 2,000 steps; clay press 3.0e-3 voxels and 0.8%. Clay was traced: under 1e-5 until the platen yields the block, then 3.4e-3 from 3,000 steps to the end of the run (5,251 steps), flat. Read as a node or two yielding a step apart in 32-bit floats; both cases ok.
+
+**Open:**
+- Parity is not in preflight (no GPU in Vitest). A headless Chromium with WebGPU could run it; not tried.
+- Still from the reviews: no stations or jobs for the bend, mechanisms, drop, projectile, layup and smart benches; the phone bench panel still covers the rig; `?unlock=1` and `?at=` work in production.
+- Next planned: one "things in action" scene (a bridge) to prove the approach.
+- Not committed: `docs/reviews/` and the frozen review checkout `.swarm/worktrees/review-938744b` (ignored by git).
+
 ## 2026-12-14: mechanisms bench, and two reviews on the V100s
 
 **Asked (Paul):** "add the mechanisms bench next", and run independent reviews of the state of the work on both V100s (inkling-2-mini through Pi on the Linux machine), naming areas to improve. His direction: "Bench tests are not the endgame, being able to see properties and materials in action is": bridges, helmets, vehicle shells, tools, furniture, with a playful, destructive feel.

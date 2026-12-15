@@ -79,6 +79,7 @@ export function buildLattice(
   const index = new Int32Array(nx * ny * nz).fill(-1);
   let n = 0;
   for (let i = 0; i < cells.length; i++) if (cells[i]) index[i] = n++;
+  if (n > tuning.maxVoxels) throw new Error(`specimen has ${n} voxels; the budget is ${tuning.maxVoxels} (data/tuning.json maxVoxels)`);
 
   const mats = new Float32Array(MAX_MATERIALS * MAT_STRIDE);
   const kSI = new Float64Array(MAX_MATERIALS);

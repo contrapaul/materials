@@ -172,6 +172,12 @@ a container and its contents:
   values, and the rankings a student can find (stiffness, ductility,
   hardness, toughness) are the real ones (`tests/sim/curves.test.ts`, since
   2026-12-14; see 3.6). These run headless in Vitest.
+- The lattice under the curves is checked on its own: a lattice pull
+  (`latticePullTest`) reads steel's stiffness within 25%, ranks steel,
+  copper, aluminium and ABS, snaps glass near its strength and yields
+  steel (`tests/sim/tests.test.ts`). The GPU solver is checked against the
+  CPU one in the browser with `await lab.parity()` (no GPU in Vitest).
+- A lattice over `maxVoxels` (data/tuning.json, 40,000) is refused.
 - Displayed numbers round to 2 significant figures.
 
 ### 3.6 Curves for the numbers, voxels for the show (decided 2026-12-14)

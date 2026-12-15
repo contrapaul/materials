@@ -256,6 +256,16 @@ export function tensileTest(o: TensileOptions): Experiment {
   return exp;
 }
 
+/** A plain bar pulled by the lattice alone: the reading is the force the
+ *  voxels carry, not a material curve. The tensile bench reads the curve
+ *  (PLAN.md 3.6); this is what the lattice calibration tests measure. */
+export function latticePullTest(o: { materialId: number; width: number; length: number; grip?: number; h?: number; strainRate?: number; maxStrain?: number }): Experiment {
+  const grip = o.grip ?? 3;
+  const grid = boxGrid(o.width, o.length + 2 * grip, o.width, o.materialId);
+  const h = o.h ?? 0.001;
+  return pullTest("tensile", grid, o.length, o.width * o.width * h * h, { ...o, grip, h });
+}
+
 /** The tensile machine on any grid standing on the y axis: rows below
  *  grip are held, rows at the top above grip pull up. Strain is over
  *  length (the gauge), stress over area (m2). */

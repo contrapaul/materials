@@ -8,7 +8,9 @@ Rules from `~/Documents/CLAUDE.md` apply in full. Read `PLAN.md` and
 - Tuning numbers live in `data/*.json`, not in code.
 - `src/sim/` never imports three.js or the DOM. Tests run it headless.
 - `src/sim/cpu.ts` and `src/sim/solver.wgsl` are the same step: change both
-  together.
+  together. After changing either, open the game and run
+  `await lab.parity()` in the console: every case must say `ok: true`
+  (Vitest has no GPU, so this check is not in preflight).
 - Paul writes all story, names, dialogue and lesson wording: leave `[Paul]`.
 - Preflight: `.swarm/preflight.sh` (`npm run check`). Green before every
   commit. Conventional Commits.

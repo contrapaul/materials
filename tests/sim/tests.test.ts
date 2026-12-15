@@ -1,11 +1,11 @@
 import { STATE_STRIDE } from "../../src/sim/lattice";
 import { describe, expect, test } from "vitest";
 import { CpuSolver } from "../../src/sim/cpu";
-import { blockHeight, pressTest, tensileTest, type Experiment, type Sample } from "../../src/sim/experiments";
+import { blockHeight, latticePullTest, pressTest, type Experiment, type Sample } from "../../src/sim/experiments";
 import { materialByName } from "../../src/sim/materials";
 
-// The calibration checks from PLAN.md 3.4: numbers within a band of the
-// table, and the ranking always right.
+// The lattice calibration checks from PLAN.md 3.4: numbers within a band
+// of the table, and the ranking always right.
 
 function run(exp: Experiment, every = 50): Sample[] {
   const solver = new CpuSolver(exp.lattice);
@@ -19,16 +19,19 @@ function run(exp: Experiment, every = 50): Sample[] {
   return samples;
 }
 
-/** Young's modulus in GPa from a slow pull to a small strain. */
+/** Young's modulus in GPa from a slow lattice pull to a small strain. */
 function measureE(name: string): number {
   const m = materialByName(name);
   const maxStrain = 0.4 * m.yield / (m.E * 1e3);
-  const s = run(tensileTest({ materialId: m.id, width: 5, length: 24, strainRate: maxStrain / 2, maxStrain }));
+  const s = run(latticePullTest({ materialId: m.id, width: 5, length: 24, strainRate: maxStrain / 2, maxStrain }));
   const last = s[s.length - 1];
   return last.stress / last.strain / 1e3;
 }
 
-describe("tensile tester", () => {
+// These read the force the voxels themselves carry (latticePullTest), not
+// a material curve: the benches read curves (PLAN.md 3.6), so these are
+// what still proves the lattice under them behaves like the material.
+describe("lattice tensile pull", () => {
   test("steel stiffness within 25% of 200 GPa", () => {
     expect(measureE("mild steel")).toBeGreaterThan(150);
     expect(measureE("mild steel")).toBeLessThan(250);
@@ -40,7 +43,7 @@ describe("tensile tester", () => {
   });
 
   test("glass snaps cleanly near 50 MPa", () => {
-    const s = run(tensileTest({ materialId: materialByName("glass").id, width: 5, length: 24, strainRate: 0.0005, maxStrain: 0.0012 }), 20);
+    const s = run(latticePullTest({ materialId: materialByName("glass").id, width: 5, length: 24, strainRate: 0.0005, maxStrain: 0.0012 }), 20);
     const peak = Math.max(...s.map((x) => x.stress));
     expect(peak).toBeGreaterThan(37.5);
     expect(peak).toBeLessThan(62.5);
@@ -48,7 +51,7 @@ describe("tensile tester", () => {
   });
 
   test("steel yields, then keeps carrying load well past 5% strain", () => {
-    const s = run(tensileTest({ materialId: materialByName("mild steel").id, width: 5, length: 24, strainRate: 0.05, maxStrain: 0.08 }), 200);
+    const s = run(latticePullTest({ materialId: materialByName("mild steel").id, width: 5, length: 24, strainRate: 0.05, maxStrain: 0.08 }), 200);
     const at = (e: number) => s.find((x) => x.strain >= e)!.stress;
     expect(at(0.02)).toBeLessThan(200e3 * 0.02 / 5); // far below elastic: it yielded
     expect(at(0.075)).toBeGreaterThan(250);

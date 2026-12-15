@@ -67,14 +67,14 @@
 }
 .lab-btn {
   position: absolute;
-  right: 22px; bottom: 34px;
+  right: 22px; bottom: calc(34px + var(--slot, 0) * 90px);
   pointer-events: auto;
   width: 76px; height: 76px;
   border-radius: 50%;
   border: 2px solid rgba(255,255,255,0.4);
   background: var(--lab-btn);
   color: var(--lab-fg);
-  font-size: 1rem;
+  font-size: 0.85rem;
   touch-action: none;
 }
 .lab-btn:active { background: var(--lab-accent); color: #10211a}

@@ -3,6 +3,8 @@
   "dt": 0.001,
   "kFactor": 0.5,
   "massSafety": 1.0,
+  "_maxVoxels": "Hard cap on voxels in one lattice (buildLattice refuses more). The P0 spike ran the 32-cubed press (32,768 voxels) at about 9,300 steps a second on WebGPU; the cap leaves room above the biggest bench specimen and stops anything much bigger from running below the frame rate.",
+  "maxVoxels": 40000,
   "rampSteps": 1000,
   "globalDamping": 0.01,
   "bondDamping": 0.1,

@@ -1,3 +1,5 @@
+import { gpuParity } from "../sim/parity";
+import { hints, isTouchDevice } from "../ui/hints";
 import * as THREE from "three";
 import { createRenderer } from "../render/scene";
 import { createPhysics } from "../physics/world";
@@ -19,6 +21,7 @@ import { createNotebookView } from "../notebook/index";
 // Owned by the lead; roles add to their own modules, not to this file.
 // Ask in docs/requests/<role>.md if a hook is missing here.
 
+const controlHints = hints(isTouchDevice());
 const params = new URLSearchParams(location.search);
 const room: Facility = await loadRoom(params.get("room"));
 const canvas = document.getElementById("view") as HTMLCanvasElement;
@@ -92,7 +95,7 @@ const loop = startLoop({
     world.step();
     input.endStep();
     prompt.hidden = !near;
-    if (near) prompt.textContent = locked.length ? `Locked: ${near.kind} bench` : `E: use ${near.kind} bench`;
+    if (near) prompt.textContent = controlHints.bench(near.kind, locked.length > 0);
   },
   render(_dt, alpha) {
     benches.update();
@@ -105,8 +108,8 @@ const loop = startLoop({
   },
 });
 input.setReady();
-status.textContent = "Click to look around. WASD to walk, E at a bench, N for the notebook.";
+status.textContent = controlHints.status;
 handle(training.start());
 
 // Test hook, as in the spike page.
-(window as unknown as { lab: unknown }).lab = { player, benches, loop, room, input, training, notebook, hud, notebookView, facility };
+(window as unknown as { lab: unknown }).lab = { player, benches, loop, room, input, training, notebook, hud, notebookView, facility, parity: gpuParity };

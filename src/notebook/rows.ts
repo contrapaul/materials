@@ -58,7 +58,12 @@ export function needsText(need: JobNeed): string {
   return `${label} (${need.kind} bench) ${op} ${value}${unit ? ` ${unit}` : ""}`;
 }
 
-/** Entries whose subject is the picked candidate, for evidence ticks. */
-export function evidenceFor(entries: readonly NotebookEntry[], pick: string): NotebookEntry[] {
-  return entries.filter((e) => e.subject === pick).slice().reverse();
+/** Entries whose subject is the picked candidate, for evidence ticks,
+ *  newest first. Given the job's needs, only entries that can back one of
+ *  them: a run on the need's bench that recorded the need's measure (the
+ *  same rule the submit uses). */
+export function evidenceFor(entries: readonly NotebookEntry[], pick: string, needs?: readonly JobNeed[]): NotebookEntry[] {
+  const useful = (e: NotebookEntry) =>
+    !needs || needs.some((n) => "kind" in n && n.kind === e.kind && e.measures[n.measure] !== undefined);
+  return entries.filter((e) => e.subject === pick && useful(e)).slice().reverse();
 }

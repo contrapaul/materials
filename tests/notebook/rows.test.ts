@@ -76,4 +76,19 @@ describe("evidence filter", () => {
     expect(evidenceFor(es, "aluminium").map((e) => e.id)).toEqual(["c", "a"]);
     expect(evidenceFor(es, "oak")).toEqual([]);
   });
+
+  test("with the job's needs, only runs that can back one: the right bench, with the measure", () => {
+    const es = [
+      entry({ id: "press", subject: "aluminium", kind: "press", measures: { compressive: 300 } }),
+      entry({ id: "pull", subject: "aluminium", kind: "tensile", measures: { uts: 310 } }),
+      entry({ id: "bare", subject: "aluminium", kind: "tensile", measures: {} }),
+      entry({ id: "weigh", subject: "aluminium", kind: "scale", measures: { density: 2700 } }),
+    ];
+    const needs: JobNeed[] = [
+      { kind: "tensile", measure: "uts", op: ">=", value: 250 },
+      { kind: "scale", measure: "density", op: "<=", value: 3000 },
+      { data: "foodContact", op: "is", value: "yes" } as JobNeed,
+    ];
+    expect(evidenceFor(es, "aluminium", needs).map((e) => e.id).sort()).toEqual(["pull", "weigh"]);
+  });
 });

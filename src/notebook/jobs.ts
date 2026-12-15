@@ -115,7 +115,7 @@ function renderJob(
 
   function drawEvidence() {
     evidenceBox.replaceChildren();
-    const list = evidenceFor(nb.entries, pickSel.value);
+    const list = evidenceFor(nb.entries, pickSel.value, job.needs);
     const label = document.createElement("div");
     label.className = "nb-job-label";
     label.textContent = "Evidence";
@@ -145,7 +145,7 @@ function renderJob(
 
   pickSel.addEventListener("change", () => {
     st.pick = pickSel.value;
-    st.evidence = new Set([...st.evidence].filter((id) => evidenceFor(nb.entries, st.pick).some((e) => e.id === id)));
+    st.evidence = new Set([...st.evidence].filter((id) => evidenceFor(nb.entries, st.pick, job.needs).some((e) => e.id === id)));
     st.reasons = [];
     reasons.textContent = "";
     drawEvidence();

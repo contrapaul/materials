@@ -2,6 +2,7 @@ import type { Input } from "../core/input";
 import { settings as inputSettings } from "../core/input";
 import { loadSettings, saveSettings, MIN_SENS, MAX_SENS, type UiSettings } from "./settings";
 import { stickVector } from "./stick";
+import { hints, isTouchDevice, TOUCH_BUTTONS } from "./hints";
 import "./ui.css";
 
 // Start overlay, pause overlay, settings and touch controls.
@@ -35,7 +36,7 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
 
   let started = false;
   let paused = false;
-  const isTouch = "ontouchstart" in window || (navigator.maxTouchPoints ?? 0) > 0;
+  const isTouch = isTouchDevice();
 
   function overlay(parent: HTMLElement, cls: string) {
     const el = doc.createElement("div");
@@ -87,9 +88,7 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
   title.textContent = "Materials Lab";
   const controls = doc.createElement("p");
   controls.className = "lab-controls";
-  controls.textContent = isTouch
-    ? "Left side: stick to walk. Right side: drag to look. Buttons: use, jump, sprint."
-    : "WASD: walk. Shift: sprint. Space: jump. E: use. Click: grab the mouse.";
+  controls.textContent = hints(isTouch).start;
   const hint = doc.createElement("p");
   hint.className = "lab-hint";
   hint.textContent = isTouch ? "Tap to start" : "Click to start";
@@ -110,7 +109,7 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
   });
   pauseOverlay.addEventListener("click", () => input.requestLock());
 
-  // Touch controls: left half stick, right half look, Use button.
+  // Touch controls: left half stick, right half look, buttons on the right edge.
   if (isTouch) buildTouch(touchLayer);
 
   function buildTouch(layer: HTMLElement) {
@@ -124,15 +123,19 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
     stickZone.appendChild(stickBase);
     const lookZone = doc.createElement("div");
     lookZone.className = "lab-look-zone";
-    const useBtn = doc.createElement("button");
-    useBtn.className = "lab-btn";
-    useBtn.type = "button";
-    useBtn.textContent = "Use";
-    useBtn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      input.simulatePress("use");
+    const buttons = TOUCH_BUTTONS.map(({ label, action }, i) => {
+      const b = doc.createElement("button");
+      b.className = "lab-btn";
+      b.type = "button";
+      b.textContent = label;
+      b.style.setProperty("--slot", String(i)); // stacked up from the bottom
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        input.simulatePress(action);
+      });
+      return b;
     });
-    layer.append(stickZone, lookZone, useBtn);
+    layer.append(stickZone, lookZone, ...buttons);
 
     let stickId: number | null = null;
     let originX = 0, originY = 0;

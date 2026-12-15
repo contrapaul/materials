@@ -1,0 +1,262 @@
+import bridges from "../../data/bridges.json";
+import tuning from "../../data/tuning.json";
+import { smoothRamp, type Experiment } from "./experiments";
+import { buildLattice, STATE_STRIDE, type VoxelGrid } from "./lattice";
+import { materialById } from "./materials";
+import { defaultParams } from "./params";
+
+// The bridge scene (things in action, started 2026-12-15): a scale-model
+// bridge across a gap, held by the banks at both ends, and a loaded cart
+// rolled across it. Unlike the mechanical benches (curves.ts) nothing here
+// reads a curve: the voxels' own bonds bend, yield and break, so where a
+// bridge fails depends on its shape as well as its material. Pure: no DOM.
+
+export interface BridgeDesign {
+  id: string;
+  label: string;
+  type: "slab" | "walls" | "warren" | "arch";
+  height?: number;
+  thickness?: number;
+  bay?: number;
+  rise?: number;
+  hanger?: number;
+}
+
+export const BRIDGE_DESIGNS = bridges.designs as BridgeDesign[];
+export const BRIDGE_LOADS: number[] = bridges.loads;
+export const DEFAULT_BRIDGE_LOAD: number = bridges.defaultLoad;
+
+type Segment = [number, number, number, number];
+
+/** The side frame of a design, as straight members in the x-y plane
+ *  (x along the span, y up from the deck's top row), and its height. */
+export function sideFrame(d: BridgeDesign, span: number = bridges.span): { members: Segment[]; height: number } {
+  const { bank, deck } = bridges;
+  const x0 = bank, x1 = bank + span - 1, top = deck - 1;
+  const t = d.thickness ?? 2;
+  if (d.type === "walls") {
+    const H = d.height ?? 8;
+    return { members: wall(0, x1 + bank, top + 1, top + H), height: H };
+  }
+  if (d.type === "warren") {
+    const H = d.height ?? 14;
+    const bays = Math.max(1, Math.round(span / (d.bay ?? 12)));
+    const b = (x1 - x0) / bays;
+    const low = top + t / 2 - 0.5, high = top + H - t / 2 + 0.5;
+    const m: Segment[] = [];
+    for (let i = 0; i < bays; i++) {
+      const xa = x0 + i * b, xm = xa + b / 2, xb = xa + b;
+      m.push([xa, low, xm, high], [xm, high, xb, low]);
+      if (i > 0) m.push([xm - b, high, xm, high]);
+    }
+    return { members: m, height: H };
+  }
+  if (d.type === "arch") {
+    const rise = d.rise ?? 24;
+    const mid = (x0 + x1) / 2, half = (x1 - x0) / 2;
+    const yAt = (x: number) => top + t / 2 + (rise - t) * (1 - ((x - mid) / half) ** 2);
+    const m: Segment[] = [];
+    for (let x = x0; x < x1; x++) m.push([x, yAt(x), x + 1, yAt(x + 1)]);
+    // Hangers from the middle out, so the two halves match.
+    const every = d.hanger ?? 8;
+    for (let k = 0; mid + k * every <= x1 - every / 2; k++) {
+      const left = Math.floor(mid - k * every), right = x0 + x1 - left;
+      for (const x of left === right ? [left] : [left, right]) m.push([x, top, x, yAt(x)]);
+    }
+    return { members: m, height: rise };
+  }
+  return { members: [], height: 0 };
+}
+
+/** A solid wall as horizontal members, one per row. */
+function wall(x0: number, x1: number, y0: number, y1: number): Segment[] {
+  const m: Segment[] = [];
+  for (let y = y0; y <= y1; y++) m.push([x0, y, x1, y]);
+  return m;
+}
+
+/** The bridge's voxels: the deck across the whole width, and the side
+ *  frame on both edges (thickness voxels deep), raised above the deck. */
+export function bridgeGrid(d: BridgeDesign, materialId: number, span: number = bridges.span): VoxelGrid {
+  const { bank, width, deck } = bridges;
+  const nx = span + 2 * bank, nz = width;
+  const { members, height } = sideFrame(d, span);
+  const ny = deck + height;
+  const t = d.thickness ?? 2;
+  const cells = new Uint8Array(nx * ny * nz);
+  const put = (x: number, y: number) => {
+    if (x < 0 || x >= nx || y < 0 || y >= ny) return;
+    for (let z = 0; z < nz; z++) if (y < deck || z < t || z >= nz - t) cells[x + nx * (y + ny * z)] = materialId;
+  };
+  for (let x = 0; x < nx; x++) for (let y = 0; y < deck; y++) put(x, y);
+  const r = d.type === "walls" ? 0.5 : t / 2;
+  for (const [ax, ay, bx, by] of members) {
+    for (let x = Math.floor(Math.min(ax, bx) - r); x <= Math.ceil(Math.max(ax, bx) + r); x++)
+      for (let y = Math.floor(Math.min(ay, by) - r); y <= Math.ceil(Math.max(ay, by) + r); y++)
+        if (distToSegment(x, y, ax, ay, bx, by) <= r) put(x, y);
+  }
+  return { nx, ny, nz, cells };
+}
+
+function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay;
+  const L2 = dx * dx + dy * dy;
+  const u = L2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0;
+  return Math.hypot(px - ax - u * dx, py - ay - u * dy);
+}
+
+export type BridgeResult = "loading" | "rolling" | "crossed" | "collapsed";
+
+export interface BridgeState {
+  design: BridgeDesign;
+  /** kg on the cart. */
+  load: number;
+  /** The cart's wheel: [x, y, z, radius], lattice units. */
+  cart: [number, number, number, number];
+  result: BridgeResult;
+  /** Deepest the cart has sunk below where it started, mm. */
+  sink: number;
+  /** The bridge's own mass, g. */
+  mass: number;
+}
+
+export interface BridgeOptions {
+  materialId: number;
+  /** Index into BRIDGE_DESIGNS. */
+  design: number;
+  /** kg on the cart. */
+  load: number;
+  /** Tests only, to run in seconds: a shorter span (voxels), a faster
+   *  cart (voxels per s), a shorter settle (steps), another damping. */
+  span?: number;
+  speed?: number;
+  settle?: number;
+  damping?: number;
+}
+
+export type BridgeExperiment = Experiment & { bridge: BridgeState };
+
+/** The bridge, held by the banks (group 1: every voxel within bank of
+ *  either end), and a cart rolled across it. The cart's weight is a dead
+ *  load on the deck's top voxels under its wheels (cart.footprint, voxels
+ *  along and across), shared by how much of each voxel the footprint
+ *  covers, and carried by raising those voxels' gravity scale: the solver
+ *  needs nothing new. The load is eased on over cart.settle steps, then the
+ *  cart rolls to the far bank at cart.speed. It rides on the voxels it
+ *  loads, so it sinks with the deck; sunk past collapse of the span, the
+ *  bridge has failed. Samples: distance along the span, mm, against how
+ *  far the cart has sunk, mm. */
+export function bridgeTest(o: BridgeOptions): BridgeExperiment {
+  const { h, bank, deck, cart: c, collapse } = bridges;
+  const speed = o.speed ?? c.speed, settle = o.settle ?? c.settle;
+  const design = BRIDGE_DESIGNS[o.design] ?? BRIDGE_DESIGNS[0]!;
+  const span = o.span ?? bridges.span;
+  const grid = bridgeGrid(design, o.materialId, span);
+  const { nx, nz } = grid;
+  const lattice = buildLattice(grid, h, (x) => (x < bank || x >= nx - bank ? 1 : 0));
+  const params = defaultParams();
+  params.globalDamping = o.damping ?? bridges.damping;
+  const dt = params.dt;
+  const m = materialById(o.materialId);
+  const L = lattice;
+
+  const r = c.radius;
+  const [fx, fz] = c.footprint;
+  const cz = (nz - 1) / 2;
+  const x0 = bank + fx / 2, x1 = nx - bank - fx / 2;
+  const y0 = deck - 0.5 + r;
+  const weight = o.load * tuning.gravity;
+  const baseG = L.nodeF.slice();
+  // The deck's top row under the wheel track, by column.
+  const track: number[][] = Array.from({ length: nx }, () => []);
+  for (let i = 0; i < L.n; i++) {
+    const x = L.cell[i * 3]!, y = L.cell[i * 3 + 1]!, z = L.cell[i * 3 + 2]!;
+    if (y === deck - 1 && Math.abs(z - cz) < fz / 2 && L.nodeU[i * 4 + 1] === 0) track[x]!.push(i);
+  }
+
+  const detached = new Uint8Array(L.n);
+  const loaded = new Map<number, number>(); // node: how much of it the footprint covers
+  let step = 0, after = 0, vy = 0, lastStep = 0;
+  const state: BridgeState = {
+    design,
+    load: o.load,
+    cart: [x0, y0, cz, r],
+    result: "loading",
+    sink: 0,
+    mass: L.n * h ** 3 * m.density * 1000,
+  };
+
+  /** Moves the weight to the voxels under the cart at x, w newtons. */
+  function place(x: number, w: number) {
+    for (const i of loaded.keys()) L.nodeF[i * 4 + 1] = baseG[i * 4 + 1]!;
+    loaded.clear();
+    const shares: [number, number][] = [];
+    let total = 0;
+    for (let col = Math.floor(x - fx / 2); col <= Math.ceil(x + fx / 2); col++) {
+      const cover = Math.min(x + fx / 2, col + 0.5) - Math.max(x - fx / 2, col - 0.5);
+      if (cover <= 0 || !track[col]) continue;
+      for (const i of track[col]!) if (!detached[i]) { shares.push([i, cover]); total += cover; }
+    }
+    for (const [i, cover] of shares) {
+      const f = (w * cover) / total;
+      loaded.set(i, cover);
+      // gravity scale = true mass / (inertial mass h); extra f / g of mass.
+      L.nodeF[i * 4 + 1] = baseG[i * 4 + 1]! + (f / tuning.gravity) * L.nodeF[i * 4]!;
+    }
+    exp.nodeFChanged = true;
+  }
+
+  /** Where the loaded voxels are: the cart sits on them. */
+  function ride(): number | null {
+    let y = 0, total = 0;
+    for (const [i, cover] of loaded) { y += L.state[i * STATE_STRIDE + 1]! * cover; total += cover; }
+    return total > 0 ? y / total + 0.5 + r : null;
+  }
+
+  const exp: BridgeExperiment = {
+    kind: "bridge",
+    lattice: L,
+    bridge: state,
+    release: "free",
+    specimen: { area: (nx - 2 * bank) * nz * h * h, volume: L.n * h ** 3 },
+    done: false,
+    next() {
+      step++;
+      const cart = state.cart;
+      if (state.result === "loading" && step > settle) state.result = "rolling";
+      if (state.result === "rolling") {
+        cart[0] = Math.min(x1, cart[0] + speed * dt);
+        if (cart[0] >= x1) state.result = "crossed";
+      }
+      if (state.result === "crossed" && ++after > 500) exp.done = true;
+      if (state.result === "collapsed" && ++after > 1500) exp.done = true;
+      return params;
+    },
+    read() {
+      const cart = state.cart;
+      const t0 = lastStep;
+      lastStep = step;
+      const y = ride();
+      if (y === null) {
+        // Nothing under it any more: it falls with the wreck.
+        const t = (step - t0) * dt;
+        vy -= (tuning.gravity / h) * t;
+        cart[1] += vy * t;
+      } else cart[1] = y;
+      const sink = y0 - cart[1];
+      state.sink = Math.max(state.sink, sink * h * 1000);
+      if (state.result !== "collapsed" && sink > collapse * span) state.result = "collapsed";
+      if (state.result !== "collapsed" || loaded.size) place(cart[0], state.result === "collapsed" ? 0 : weight * smoothRamp(step, settle));
+      params.sphere = [0, 0, 0, 0];
+      return { strain: (cart[0] - bank) * h * 1000, stress: Math.max(0, sink * h * 1000) };
+    },
+    detach(nodes) {
+      for (const i of nodes) {
+        detached[i] = 1;
+        if (loaded.delete(i)) L.nodeF[i * 4 + 1] = baseG[i * 4 + 1]!;
+      }
+    },
+  };
+  place(x0, 0);
+  return exp;
+}

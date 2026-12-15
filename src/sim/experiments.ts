@@ -58,6 +58,7 @@ export const SAMPLE_UNITS: Record<BenchKind, { x: string; y: string }> = {
   smart: { x: "s", y: "V" },
   bend: { x: "mm", y: "N" },
   mechanism: { x: "mm", y: "mm" },
+  bridge: { x: "mm", y: "mm" },
 };
 
 import type { Island } from "./islands";
@@ -101,6 +102,9 @@ export interface Experiment {
   /** P11: read() changed lattice.nodeU (heat tags); the GPU solver must
    *  upload it again. The bench clears it after the upload. */
   nodeUChanged?: boolean;
+  /** read() changed lattice.nodeF (the bridge cart's weight); the GPU
+   *  solver must upload it again. The bench clears it after the upload. */
+  nodeFChanged?: boolean;
   /** Below this strain the bench steps in small batches, so the elastic
    *  part of the curve gets enough readings. Unset: never. */
   fineStrain?: number;

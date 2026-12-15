@@ -2,6 +2,30 @@
 
 Newest entry first.
 
+## 2026-12-15: bridge scene, the first "thing in action"
+
+**Asked (Paul):** "start the bridge scene" (after the reviews: bench tests are not the endgame, things in action are).
+
+**Built:**
+- `src/sim/bridge.ts` + `data/bridges.json`: a 48 cm scale-model bridge (96 x 12 voxels of 5 mm, deck 2 thick) clamped by two banks, in four designs built by rule (flat deck, side walls, Warren truss, tied arch). No curve: the lattice's own bonds bend, yield and break. A cart's weight rides as a dead load on the deck voxels under its wheels (their gravity scale goes up), eased on, then rolled bank to bank. Sunk past 10% of the span = collapsed; loose pieces fall as debris (`release: "free"`).
+- Lower global damping for this rig (0.0008): with mass scaling a slender deck crept for 20,000+ steps at the benches' 0.01.
+- `Experiment.nodeFChanged` and `GpuSolver.writeNodeF()`: the bench re-uploads node weights after a read, like `nodeUChanged`. The solver step is unchanged.
+- `src/specimen/bridge.ts`: banks with a stone face, the gap down to the bench top, a cart with a stack of weights sized by the load.
+- Wired as bench kind `bridge`: panel (Material, Design, Load), readouts (mass, load per gram of bridge, cart position, sag now and deepest, status), measures (sag, mass, load carried across), editor label, `rigs.json` (drawn at real size). `bridge-1` on bench J at x -2.5 beside the test bed, behind the mechanical checklist, with its own camera.
+- `tests/sim/bridge.test.ts` (9 tests, about 28 s; a 48-voxel span so they settle fast): every design is one connected piece, mirror-symmetric, with a full deck; mass from voxels; sag doubles with load; a glass truss sags under a fifth of a glass deck; glass deck collapses at 500 kg and steel holds; a cart rolls bank to bank and the run ends.
+- PLAN 3.9 and a decisions row.
+
+**Checked:**
+- `npm run check`: 72 files, 657 tests passed, no em dashes, no remote fetches.
+- Browser (WebGPU, 1280x800): oak flat deck, 500 kg: cracks at the left bank, breaks into pieces, the cart drops into the gap. Oak Warren truss, 500 kg: across, 12 mm deepest sag, the sag graph a smooth hump. Glass tied arch, 200 kg: across, 0.13 mm. No console errors. `await lab.parity()`: both cases ok.
+
+**Not checked or not right yet:**
+- Numbers are approximate: an oak deck sags about 1.8 times beam theory (a 2-voxel deck is coarse; lattice E reads about 20% low). Rankings are right. PLAN 3.9 says so.
+- "Show stress" did not visibly colour the bridge in two runs; not looked into.
+- Not tried on a phone, or on the CPU fallback (26,000 steps of 2,500 to 6,000 voxels will be slow there).
+- The tied arch is heavy (1.7 kg in glass), so "load per gram" favours the truss; the designs are not equal in material the way the bend sections are. Paul to decide whether they should be.
+- No station or job uses it yet. Student-facing wording (design labels, status words) is placeholder UI text; Paul may want to rewrite it.
+
 ## 2026-12-15: quick fixes from the two reviews
 
 **Asked (Paul):** "Yes, quick fixes", after the two inkling-2-mini reviews (`docs/reviews/2026-12-14-inkling-gpu0.md`, `-gpu1.md`; read and spot-checked 2026-12-14: most findings held; borosilicate E, acrylic and polycarbonate impact and the "dead code" in measures.ts were wrong claims).

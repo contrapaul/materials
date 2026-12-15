@@ -24,6 +24,8 @@ import { createTensileRig } from "./tensile";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
 import { createLauncherRig, type LauncherRig } from "./launcher";
 import { createMechanismRig, type MechanismRig } from "./mechanisms";
+import { createBridgeRig, type BridgeRig } from "./bridge";
+import type { BridgeExperiment } from "../sim/bridge";
 import type { MechanismExperiment } from "../sim/mechanisms";
 import type { ProjectileExperiment } from "../sim/experiments";
 
@@ -116,6 +118,7 @@ export function createRigView(exp: Experiment): RigView {
   const sm: SmartExperiment["smart"] | null = isSmart ? (exp as SmartExperiment).smart : null;
   let smartRig: SmartRig | null = null;
   let mechRig: MechanismRig | null = null;
+  let bridgeRig: BridgeRig | null = null;
 
   if (exp.kind === "tensile" || exp.kind === "layup") {
     // Held rows run up from y = 0, so the grip is the highest held row + 1.
@@ -166,6 +169,8 @@ export function createRigView(exp: Experiment): RigView {
     smartRig = createSmartRig(exp as SmartExperiment, { maxX, maxY, maxZ });
   } else if (exp.kind === "mechanism") {
     mechRig = createMechanismRig(exp as MechanismExperiment);
+  } else if (exp.kind === "bridge") {
+    bridgeRig = createBridgeRig(exp as BridgeExperiment);
   } else {
     scaleRig = createScaleMachine({ size: maxX });
   }
@@ -175,7 +180,11 @@ export function createRigView(exp: Experiment): RigView {
   else if (hotplateRig) mesh.position.y = 0.62;
   else if (multimeterRig) mesh.position.y = 0.86;
 
-  if (mechRig) {
+  if (bridgeRig) {
+    // The bridge spans the gap at the top of its banks.
+    mesh.position.y = bridgeRig.lift;
+    group.add(bridgeRig.group);
+  } else if (mechRig) {
     // The base slab sits a little under y 0: lift the rig and the crate together.
     const below = Math.max(0, -new THREE.Box3().setFromObject(mechRig.group).min.y);
     mechRig.group.position.y = below;
@@ -496,6 +505,7 @@ export function createRigView(exp: Experiment): RigView {
     if (launcherRig) launcherRig.update((exp as ProjectileExperiment).projectile.ball);
     if (smartRig) smartRig.update(maxTop);
     if (mechRig) mechRig.update();
+    if (bridgeRig) bridgeRig.update();
 
     if (container && contentsMesh && containerRig) {
       // Contents box: inside the walls, from the cavity floor to the level.
@@ -570,7 +580,7 @@ export function createRigView(exp: Experiment): RigView {
       geo.dispose(); mat.dispose();
       tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();
       furnaceRig?.dispose(); expansionRig?.dispose(); hotplateRig?.dispose(); multimeterRig?.dispose();
-      testbedRig?.dispose(); dropRig?.dispose(); launcherRig?.dispose(); containerRig?.dispose(); smartRig?.dispose(); mechRig?.dispose();
+      testbedRig?.dispose(); dropRig?.dispose(); launcherRig?.dispose(); containerRig?.dispose(); smartRig?.dispose(); mechRig?.dispose(); bridgeRig?.dispose();
       contentsMesh?.geometry.dispose(); contentsMat?.dispose();
       streamMesh?.geometry.dispose(); streamMat?.dispose();
       dustMesh?.geometry.dispose(); dustMat?.dispose();

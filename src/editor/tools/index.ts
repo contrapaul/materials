@@ -84,6 +84,7 @@ const BENCH_LABELS: Record<BenchKind, string> = {
   projectile: "Projectile bench",
   bend: "Bending bench",
   mechanism: "Mechanisms bench",
+  bridge: "Bridge scene",
 };
 
 function placeBench(kind: BenchKind): Tool {

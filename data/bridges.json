@@ -1,0 +1,19 @@
+{
+  "_note": "Bridge scene (things in action, started 2026-12-15): a scale-model bridge across a gap, a loaded cart rolled over it. Unlike the mechanical benches the lattice is not cut by a curve: the voxels' own bonds bend, yield and break. h: voxel size, m. span: voxels between the banks; bank: voxels at each end held by the banks; width: voxels across; deck: deck thickness, voxels. Designs are built by type from these numbers: slab (the deck alone), walls (a side wall on each edge, height and thickness), warren (a truss on each side: top chord at height, diagonals of thickness, bays of length bay), arch (a tied arch on each side rising rise above the deck, hangers every hanger voxels). loads: kg on the cart. cart: wheel radius, voxels (drawn); footprint, voxels along and across the deck that carry its weight; speed, voxels per simulated second; settle, steps the load is eased on before the cart rolls. collapse: the cart has fallen through when it sinks this fraction of the span. damping: the solver's global damping for this rig, lower than the benches' (tuning.json) so a long, slender deck settles in a few thousand steps instead of creeping for tens of thousands (with mass scaling its slowest bend takes about 14,000 steps to swing; at 0.0008 an oak deck settles in about 8,000).",
+  "h": 0.005,
+  "span": 96,
+  "bank": 4,
+  "width": 12,
+  "deck": 2,
+  "designs": [
+    {"id": "slab", "label": "Flat deck", "type": "slab"},
+    {"id": "walls", "label": "Deck with side walls", "type": "walls", "height": 8, "thickness": 2},
+    {"id": "warren", "label": "Warren truss", "type": "warren", "height": 14, "thickness": 2, "bay": 12},
+    {"id": "arch", "label": "Tied arch", "type": "arch", "rise": 24, "thickness": 2, "hanger": 8}
+  ],
+  "loads": [1, 5, 10, 20, 50, 100, 200, 500],
+  "defaultLoad": 10,
+  "cart": {"radius": 3.5, "footprint": [4, 6], "speed": 4, "settle": 3000},
+  "collapse": 0.1,
+  "damping": 0.0008
+}

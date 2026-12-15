@@ -1,7 +1,7 @@
 import { BENCH_MATERIALS, FAMILIES, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
-import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, HOTPLATE_TEMPS, DEFAULT_HOTPLATE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, PROJECTILE_SPEEDS, DEFAULT_PROJECTILE_SPEED, BEAM_CHOICES, WORKING_LOADS, DEFAULT_WORKING_LOAD, MECHANISM_CHOICES, MECHANISM_LOADS, DEFAULT_MECHANISM_LOAD } from "./options";
+import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, HOTPLATE_TEMPS, DEFAULT_HOTPLATE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, PROJECTILE_SPEEDS, DEFAULT_PROJECTILE_SPEED, BEAM_CHOICES, WORKING_LOADS, DEFAULT_WORKING_LOAD, MECHANISM_CHOICES, MECHANISM_LOADS, DEFAULT_MECHANISM_LOAD, BRIDGE_CHOICES, BRIDGE_LOADS, DEFAULT_BRIDGE_LOAD } from "./options";
 import type { Behaviour } from "../sim/smart";
 import type { Layup } from "../sim/experiments";
 import type { BenchKind } from "../core/types";
@@ -27,6 +27,8 @@ export interface PanelCallbacks {
   /** Mechanisms bench: index into MECHANISMS, load in kg. */
   onMechanism?(index: number): void;
   onLoad?(kg: number): void;
+  /** Bridge scene: index into BRIDGE_DESIGNS (the load is onLoad). */
+  onDesign?(index: number): void;
   onFoundation?(id: string): void;
   onPressure?(kPa: number): void;
   onHeight?(m: number): void;
@@ -170,7 +172,23 @@ export class BenchPanel {
     size.value = String(defaultSize);
     size.addEventListener("change", () => cb.onSize(Number(size.value)));
     sizeLabel.append(size);
-    if (kind !== "smart" && kind !== "bend" && kind !== "mechanism") el.append(sizeLabel);
+    if (kind !== "smart" && kind !== "bend" && kind !== "mechanism" && kind !== "bridge") el.append(sizeLabel);
+
+    if (kind === "bridge") {
+      const dLabel = label("Design");
+      const design = selectbox();
+      BRIDGE_CHOICES.forEach((text, i) => design.add(option(text, String(i))));
+      design.addEventListener("change", () => cb.onDesign?.(Number(design.value)));
+      dLabel.append(design);
+      el.append(dLabel);
+      const lLabel = label("Load");
+      const l = selectbox();
+      for (const v of BRIDGE_LOADS) l.add(option(`${v} kg`, String(v)));
+      l.value = String(DEFAULT_BRIDGE_LOAD);
+      l.addEventListener("change", () => cb.onLoad?.(Number(l.value)));
+      lLabel.append(l);
+      el.append(lLabel);
+    }
 
     if (kind === "mechanism") {
       const mLabel = label("Mechanism");
@@ -479,6 +497,7 @@ const TITLES: Record<BenchKind, string> = {
   projectile: "Projectile",
   bend: "Bending test",
   mechanism: "Mechanisms",
+  bridge: "Bridge",
   container: "Container",
   layup: "Lay-up test",
   smart: "Smart materials",

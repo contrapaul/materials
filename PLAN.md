@@ -249,6 +249,44 @@ the rule and the machine is drawn around it (`src/sim/mechanisms.ts`,
 - Not yet: friction that changes with load, a lever or gear made of a
   bench material that bends or snaps when overloaded, linkages.
 
+### 3.9 Bridge scene: the first "thing in action" (started 2026-12-15)
+
+A scale-model bridge (48 cm span, 5 mm voxels) across a gap between two
+banks, and a cart carrying the chosen load rolled from bank to bank. This
+is the first rig where the numbers are **not** from a curve: the voxels'
+own bonds bend, yield and break, so where a bridge fails depends on its
+shape as well as its material (`src/sim/bridge.ts`, `src/specimen/bridge.ts`,
+`data/bridges.json`). It follows 3.3: big structures are scale models.
+
+- Designs, built by rule from data: flat deck, deck with side walls,
+  Warren truss, tied arch. A new design of an existing type is data only.
+- The banks hold every voxel within 4 of either end (clamped ends). The
+  cart's weight is a dead load on the deck voxels under its wheels, carried
+  by raising their gravity scale; the solver step is unchanged. The cart
+  rides on those voxels; sunk past 10% of the span, the bridge has failed
+  and the pieces that come loose fall as debris.
+- Readouts: bridge mass, load per gram of bridge (the measure model-bridge
+  contests use), sag now and at worst, how the run went. Graph: sag under
+  the cart along the span. Measures: deepest sag, mass, load carried across.
+- Timing: with mass scaling a long, slender deck is slow (its slowest bend
+  takes about 14,000 steps to swing), so this rig runs with lower global
+  damping (0.0008, `data/bridges.json`) and the cart crosses in about
+  26,000 steps: about 8 s on WebGPU at 120 steps a frame (seen in the
+  browser pane).
+- Honesty: the lattice is not calibrated for bending. An oak deck sags
+  about 1.8 times beam theory under a still load (a 2-voxel deck is
+  coarse, and the lattice reads E about 20% low), and a glass deck broke
+  between 100 and 500 kg where theory says 170 kg. Shapes and materials
+  rank correctly, which is what the scene is for: say "about" in any lesson
+  that quotes its numbers.
+- Seen in the browser: oak deck, 500 kg: cracks at the bank and drops the
+  cart; oak Warren truss, 500 kg: across with 12 mm sag; glass tied arch,
+  200 kg: across with 0.13 mm sag.
+- Next, to be decided with Paul: a builder (place members on a grid,
+  within a budget of voxels or grams), a load that keeps rising until
+  something breaks, the other things in action (helmet, vehicle shell,
+  furniture), stations and jobs.
+
 ---
 
 ## 4. Curriculum coverage
@@ -428,6 +466,7 @@ owned folders. P0 is lead work only.
 
 | Date | Decision |
 |---|---|
+| 2026-12-15 | Paul: "start the bridge scene". First "thing in action" (3.9): a scale-model bridge whose own voxel bonds break (no curve), a cart as a dead load, four designs from data. Bench `bridge-1` on bench J beside the test bed, behind the mechanical checklist. |
 | 2026-12-14 | Paul asked for the mechanisms bench next (3.8), and for two independent reviews on the V100s (inkling-2-mini through Pi). His direction: bench tests are not the endgame; seeing materials in action in things (bridges, helmets, vehicle shells, tools, furniture) is, with a playful destructive feel. Reviews in `docs/reviews/`. |
 | 2026-12-14 | Paul asked for the HL structures bending bench; built on the curve approach (3.7). Sections share one area so shape is the only change. Bench `bend-1` sits beside the impact rig on bench C, behind the mechanical checklist. |
 | 2026-12-14 | Paul: tensile, press, impact and hardness readings come from material curves, not the lattice; the lattice shows the motion and is cut where the curve breaks (3.6). |

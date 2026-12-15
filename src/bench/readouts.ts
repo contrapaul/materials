@@ -1,6 +1,7 @@
 // Pure helpers for the bench panel's numeric readouts.
 import type { BendExperiment } from "../sim/bend";
 import type { MechanismExperiment } from "../sim/mechanisms";
+import type { BridgeExperiment } from "../sim/bridge";
 import type { BenchKind } from "../core/types";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
 import { compressiveStrength, elasticSlope } from "../training/measures";
@@ -126,6 +127,7 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
   if (kind === "projectile") return projectileReadoutRows(input, exp);
   if (kind === "bend") return bendReadoutRows(input, exp);
   if (kind === "mechanism") return mechanismReadoutRows(input, exp);
+  if (kind === "bridge") return bridgeReadoutRows(input, exp);
   if (kind === "container") return containerReadoutRows(input, exp);
   if (kind === "layup") return layupReadoutRows(input);
   if (kind === "smart") return smartReadoutRows(input, exp);
@@ -473,4 +475,25 @@ export function mechanismReadoutRows(input: ReadoutInput, exp: Experiment): [str
   }
   rows.push(["Status", m.status]);
   return rows;
+}
+
+const BRIDGE_STATUS = { loading: "loading the cart", rolling: "rolling across", crossed: "made it across", collapsed: "collapsed" };
+
+/** Bridge scene: the bridge's mass and the load, where the cart is, how
+ *  far it has sunk now and at worst, the load for each gram of bridge, and
+ *  how the crossing went. */
+export function bridgeReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const b = (exp as BridgeExperiment).bridge;
+  const last = input.samples[input.samples.length - 1];
+  return [
+    ["Solver", input.solver],
+    ["Design", b.design.label],
+    ["Bridge mass", `${fmt(b.mass)} g`],
+    ["Load", `${fmt(b.load)} kg`],
+    ["Load per gram of bridge", `${fmt((b.load * 1000) / b.mass)} g`],
+    ["Cart at", `${fmt(last?.strain ?? 0)} mm`],
+    ["Sag now", `${fmt(last?.stress ?? 0)} mm`],
+    ["Deepest sag", `${fmt(b.sink)} mm`],
+    ["Status", BRIDGE_STATUS[b.result]],
+  ];
 }

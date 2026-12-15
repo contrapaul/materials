@@ -9,6 +9,7 @@ import { hexToRgb } from "../specimen/maths";
 import type { BenchDef, BenchSession, Prim } from "../core/types";
 import { bendTest } from "../sim/bend";
 import { mechanismTest, MECHANISMS } from "../sim/mechanisms";
+import { bridgeTest } from "../sim/bridge";
 import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, projectileTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
 import { smartTest } from "../sim/smart";
@@ -17,7 +18,7 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD } from "./options";
+import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD, DEFAULT_BRIDGE_LOAD } from "./options";
 import type { Layup } from "../sim/experiments";
 import { scratchTest } from "../sim/scratch";
 import type { Behaviour } from "../sim/smart";
@@ -61,6 +62,9 @@ export interface ActiveBench extends BenchSession {
   /** Mechanisms bench: index into MECHANISMS, load in kg. */
   mechSetup: number;
   mechLoad: number;
+  /** Bridge scene: index into BRIDGE_DESIGNS, load on the cart in kg. */
+  bridgeDesign: number;
+  bridgeLoad: number;
   foundation: string;
   pressure: number;
   dropHeight: number;
@@ -175,7 +179,12 @@ export class Benches {
         onSection: (i) => { this.active && (this.active.beamSection = i); this.rebuild(); },
         onWorkingLoad: (n) => { this.active && (this.active.workingLoad = n); this.rebuild(); },
         onMechanism: (i) => { this.active && (this.active.mechSetup = i); this.rebuild(); },
-        onLoad: (kg) => { this.active && (this.active.mechLoad = kg); this.rebuild(); },
+        onLoad: (kg) => {
+          if (this.active?.def.kind === "bridge") this.active.bridgeLoad = kg;
+          else if (this.active) this.active.mechLoad = kg;
+          this.rebuild();
+        },
+        onDesign: (i) => { this.active && (this.active.bridgeDesign = i); this.rebuild(); },
         onFoundation: (id) => { this.active && (this.active.foundation = id); this.rebuild(); },
         onPressure: (kPa) => { this.active && (this.active.pressure = kPa); this.rebuild(); },
         onHeight: (m) => { this.active && (this.active.dropHeight = m); this.rebuild(); },
@@ -226,6 +235,8 @@ export class Benches {
       workingLoad: DEFAULT_WORKING_LOAD,
       mechSetup: 0,
       mechLoad: DEFAULT_MECHANISM_LOAD,
+      bridgeDesign: 0,
+      bridgeLoad: DEFAULT_BRIDGE_LOAD,
       foundation: DEFAULT_TESTBED_FOUNDATION,
       pressure: DEFAULT_TESTBED_PRESSURE,
       dropHeight: DEFAULT_DROP_HEIGHT,
@@ -448,6 +459,7 @@ export class Benches {
       if (this.active !== a) return;
       a.samples.push(a.exp.read(a.exp.lattice.out));
       if (a.exp.nodeUChanged) { a.gpu!.writeNodeU(); a.exp.nodeUChanged = false; }
+      if (a.exp.nodeFChanged) { a.gpu!.writeNodeF(); a.exp.nodeFChanged = false; }
       // The curve broke the specimen: cut the same bonds in the GPU's copy,
       // keeping any the GPU has broken on its own.
       const cuts = a.exp.cuts?.splice(0) ?? [];
@@ -496,6 +508,7 @@ export class Benches {
       const ball = PROJECTILE_BALLS[opts?.ballIndex ?? DEFAULT_PROJECTILE_BALL] ?? PROJECTILE_BALLS[DEFAULT_PROJECTILE_BALL];
       return projectileTest({ materialId, thickness: pick[1][0], radius: ball.radius, mass: ball.mass, speed: opts?.ballSpeed ?? DEFAULT_PROJECTILE_SPEED });
     }
+    if (def.kind === "bridge") return bridgeTest({ materialId, design: opts?.bridgeDesign ?? 0, load: opts?.bridgeLoad ?? DEFAULT_BRIDGE_LOAD });
     if (def.kind === "mechanism") return mechanismTest({ setup: opts?.mechSetup ?? 0, load: opts?.mechLoad ?? DEFAULT_MECHANISM_LOAD });
     if (def.kind === "bend") return bendTest({ materialId, section: opts?.beamSection ?? 0, workingLoad: opts?.workingLoad ?? DEFAULT_WORKING_LOAD });
     if (def.kind === "hotplate") {

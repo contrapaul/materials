@@ -2,6 +2,7 @@ import beams from "../../data/beams.json";
 import { BEAM_SECTIONS, sectionProperties } from "../sim/bend";
 import mechanisms from "../../data/mechanisms.json";
 import { MECHANISMS } from "../sim/mechanisms";
+import { BRIDGE_DESIGNS, BRIDGE_LOADS, DEFAULT_BRIDGE_LOAD } from "../sim/bridge";
 // Bench options: sizes and exaggeration factors, shared by the bench and its panel.
 // Sizes: tensile/press keep the [label, params] pairs the bench reads; the P3
 // kinds carry the voxel size array directly (impact: [nx, ny, nz]; hardness:
@@ -30,6 +31,8 @@ export const SIZES = {
   bend: [["16 cm span", [32]]],
   // The mechanisms bench has no size; its Mechanism select picks the rig.
   mechanism: [["one size", [1]]],
+  // The bridge has one span; its Design select picks the bridge.
+  bridge: [["48 cm span", [96]]],
 } as const;
 
 export const EXAGERATIONS = [1, 10, 100] as const;
@@ -136,3 +139,7 @@ function fmtMm(m: number) {
 export const MECHANISM_CHOICES = MECHANISMS.map((m) => m.label);
 export const MECHANISM_LOADS: readonly number[] = mechanisms.loads;
 export const DEFAULT_MECHANISM_LOAD: number = mechanisms.defaultLoad;
+
+// Bridge scene, from data/bridges.json.
+export const BRIDGE_CHOICES = BRIDGE_DESIGNS.map((d) => d.label);
+export { BRIDGE_LOADS, DEFAULT_BRIDGE_LOAD };

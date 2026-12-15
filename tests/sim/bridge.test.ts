@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import bridges from "../../data/bridges.json";
+import { CpuSolver } from "../../src/sim/cpu";
+import { bridgeGrid, bridgeTest, BRIDGE_DESIGNS, type BridgeExperiment, type BridgeOptions } from "../../src/sim/bridge";
+import { SLOTS } from "../../src/sim/lattice";
+import { materialByName } from "../../src/sim/materials";
+
+// The bridge scene reads the lattice's own bonds, so these run the solver.
+// A half-length span (48 voxels) settles about four times faster than the
+// real one (a bend's slowest swing goes as the span squared), so each run
+// takes seconds.
+const SPAN = 48;
+const id = (name: string) => materialByName(name).id;
+
+function run(o: Partial<BridgeOptions> & { materialId: number; design: number; load: number }, maxSteps: number, holdAt?: number): BridgeExperiment {
+  const exp = bridgeTest({ span: SPAN, settle: 1000, speed: 20, ...o });
+  if (holdAt !== undefined) exp.bridge.cart[0] = holdAt;
+  const solver = new CpuSolver(exp.lattice);
+  let steps = 0;
+  while (!exp.done && steps < maxSteps) {
+    for (let i = 0; i < 25 && !exp.done; i++) { solver.step(exp.next()); steps++; }
+    exp.read(exp.lattice.out);
+  }
+  return exp;
+}
+
+const MID = bridges.bank + SPAN / 2;
+const designIndex = (d: string) => BRIDGE_DESIGNS.findIndex((x) => x.id === d);
+
+describe("bridge shapes", () => {
+  for (const d of BRIDGE_DESIGNS) {
+    it(`${d.label}: every voxel joins the banks, and the halves match`, () => {
+      const g = bridgeGrid(d, 1);
+      const at = (x: number, y: number, z: number) => g.cells[x + g.nx * (y + g.ny * z)]!;
+      // Flood from the left bank along the lattice's 18 bonds.
+      const seen = new Uint8Array(g.cells.length);
+      const queue: number[] = [];
+      for (let y = 0; y < g.ny; y++) for (let z = 0; z < g.nz; z++) if (at(0, y, z)) { const k = g.nx * (y + g.ny * z); seen[k] = 1; queue.push(k); }
+      while (queue.length) {
+        const k = queue.pop()!;
+        const x = k % g.nx, y = Math.floor(k / g.nx) % g.ny, z = Math.floor(k / (g.nx * g.ny));
+        for (const [dx, dy, dz] of SLOTS) {
+          const X = x + dx, Y = y + dy, Z = z + dz;
+          if (X < 0 || Y < 0 || Z < 0 || X >= g.nx || Y >= g.ny || Z >= g.nz || !at(X, Y, Z)) continue;
+          const j = X + g.nx * (Y + g.ny * Z);
+          if (!seen[j]) { seen[j] = 1; queue.push(j); }
+        }
+      }
+      let filled = 0, reached = 0, mirrored = 0;
+      for (let k = 0; k < g.cells.length; k++) {
+        if (!g.cells[k]) continue;
+        filled++;
+        if (seen[k]) reached++;
+        const x = k % g.nx, rest = Math.floor(k / g.nx);
+        if (g.cells[g.nx - 1 - x + g.nx * rest]) mirrored++;
+      }
+      expect(reached).toBe(filled);
+      expect(mirrored / filled).toBeGreaterThan(0.97);
+      // The deck runs the whole length and width, so the cart has a road.
+      for (let x = 0; x < g.nx; x++) for (let z = 0; z < g.nz; z++) expect(at(x, bridges.deck - 1, z)).toBeGreaterThan(0);
+    });
+  }
+
+  it("the bridge's mass is its voxels times the material's density", () => {
+    const exp = bridgeTest({ materialId: id("oak"), design: 0, load: 1 });
+    const oak = materialByName("oak");
+    expect(exp.bridge.mass).toBeCloseTo(exp.lattice.n * bridges.h ** 3 * oak.density * 1000, 6);
+  });
+});
+
+describe("bridge under a load", () => {
+  it("the cart's weight goes onto the deck: twice the load, twice the sag (elastic)", () => {
+    // Read both at the same moment: the response is linear, settled or not.
+    // Loads well above the deck's own weight (1.3 kg), which sags it too.
+    const a = run({ materialId: id("mild steel"), design: 0, load: 100, speed: 0 }, 2000, MID);
+    const b = run({ materialId: id("mild steel"), design: 0, load: 200, speed: 0 }, 2000, MID);
+    expect(a.bridge.sink).toBeGreaterThan(0);
+    expect(b.bridge.sink / a.bridge.sink).toBeCloseTo(2, 1);
+  }, 60000);
+
+  it("shape matters: a glass truss sags a fraction of a glass deck under the same load", () => {
+    const deck = run({ materialId: id("glass"), design: 0, load: 20, speed: 0 }, 3000, MID);
+    const truss = run({ materialId: id("glass"), design: designIndex("warren"), load: 20, speed: 0 }, 3000, MID);
+    expect(deck.bridge.result).not.toBe("collapsed");
+    expect(truss.bridge.sink).toBeLessThan(deck.bridge.sink / 5);
+  }, 60000);
+
+  it("a glass deck breaks under 500 kg and the cart falls; a steel one bends and holds", () => {
+    const glass = run({ materialId: id("glass"), design: 0, load: 500, speed: 0 }, 6000, MID);
+    expect(glass.bridge.result).toBe("collapsed");
+    const steel = run({ materialId: id("mild steel"), design: 0, load: 500, speed: 0 }, 3000, MID);
+    expect(steel.bridge.result).not.toBe("collapsed");
+  }, 60000);
+
+  it("a cart rolls from bank to bank and the run ends", () => {
+    const exp = run({ materialId: id("mild steel"), design: designIndex("warren"), load: 10 }, 8000);
+    expect(exp.bridge.result).toBe("crossed");
+    expect(exp.done).toBe(true);
+    expect(exp.bridge.cart[0]).toBeCloseTo(bridges.bank + SPAN - bridges.cart.footprint[0]! / 2, 5);
+  }, 60000);
+});

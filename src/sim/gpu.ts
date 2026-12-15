@@ -32,6 +32,7 @@ export class GpuSolver {
   private buffers: GPUBuffer[] = [];
   private nbr: GPUBuffer;
   private nodeU: GPUBuffer;
+  private nodeF: GPUBuffer;
 
   constructor(private device: GPUDevice, readonly lattice: Lattice) {
     const L = lattice;
@@ -50,6 +51,7 @@ export class GpuSolver {
     const nodeU = upload(L.nodeU, storage);
     this.nodeU = nodeU;
     const nodeF = upload(L.nodeF, storage);
+    this.nodeF = nodeF;
     this.out = upload(L.out, storage);
     const mats = upload(L.mats, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
     this.params = device.createBuffer({ size: this.paramData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -133,6 +135,12 @@ export class GpuSolver {
    *  the bar as the bottom melts). Queued behind any batch in flight. */
   writeNodeU() {
     this.device.queue.writeBuffer(this.nodeU, 0, this.lattice.nodeU);
+  }
+
+  /** Uploads lattice.nodeF again (the bridge's cart: its weight rides on
+   *  the gravity scale of the voxels under the wheel). */
+  writeNodeF() {
+    this.device.queue.writeBuffer(this.nodeF, 0, this.lattice.nodeF);
   }
 
   /** Copies the bond list back into the lattice (P11: finding the pieces

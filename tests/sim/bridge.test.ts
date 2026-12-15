@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import bridges from "../../data/bridges.json";
 import { CpuSolver } from "../../src/sim/cpu";
-import { bridgeGrid, bridgeTest, BRIDGE_DESIGNS, BUILDER, customDesign, frameVoxels, jointAt, jointGrid, toggleMember, type BridgeExperiment, type BridgeOptions, type Member } from "../../src/sim/bridge";
+import { bridgeGrid, bridgeTest, BRIDGE_DESIGNS, BUILDER, customDesign, frameVoxels, jointAt, jointGrid, RISING, toggleMember, type BridgeExperiment, type BridgeOptions, type Member } from "../../src/sim/bridge";
 import { SLOTS } from "../../src/sim/lattice";
 import { materialByName } from "../../src/sim/materials";
+import { measuresOf } from "../../src/training/measures";
 
 // The bridge scene reads the lattice's own bonds, so these run the solver.
 // A half-length span (48 voxels) settles about four times faster than the
@@ -143,4 +144,41 @@ describe("bridge builder", () => {
     expect(built.bridge.design.label).toBe(BUILDER.label);
     expect(built.bridge.sink).toBeLessThan(deck.bridge.sink / 5);
   }, 60000);
+});
+
+describe("rising load", () => {
+  it("the load grows at mid-span until the bridge breaks, and the run reports what broke it", () => {
+    const exp = bridgeTest({ materialId: id("glass"), design: 0, load: 0, rising: true, span: SPAN, settle: 1000 });
+    const solver = new CpuSolver(exp.lattice);
+    const samples: { strain: number; stress: number }[] = [];
+    while (!exp.done && samples.length < 4000) {
+      for (let i = 0; i < 25 && !exp.done; i++) solver.step(exp.next());
+      samples.push(exp.read(exp.lattice.out));
+    }
+    const b = exp.bridge;
+    expect(b.result).toBe("collapsed");
+    expect(exp.units).toEqual({ x: "mm", y: "kg" });
+    // The graph: the load only climbs, up to the one that broke it, then 0.
+    const up = samples.filter((s) => s.stress > 0).map((s) => s.stress);
+    for (let i = 1; i < up.length; i++) expect(up[i]!).toBeGreaterThanOrEqual(up[i - 1]!);
+    expect(samples.at(-1)!.stress).toBe(0);
+    expect(b.load).toBeGreaterThan(50);
+    // It waits while the cracked deck falls: no higher than when it cracked.
+    const cracked = samples.find((x) => x.strain > 2)!;
+    expect(b.load / cracked.stress).toBeLessThan(1.03);
+    expect(b.load).toBeGreaterThanOrEqual(up.at(-1)!);
+    const measured = measuresOf(exp, samples);
+    expect(measured.breakLoad).toBeCloseTo(b.load, 6);
+    expect(measured.loadPerGram).toBeCloseTo((b.load * 1000) / b.mass, 6);
+    expect(measured.carried).toBeUndefined();
+  }, 120000);
+
+  it("a bridge that never breaks ends the run at the most the rig can load", () => {
+    // The load alone, no solver: the bridge stays where it is.
+    const exp = bridgeTest({ materialId: id("mild steel"), design: 0, load: 0, rising: true, span: SPAN, settle: 100 });
+    let steps = 0;
+    while (!exp.done && steps < 1e6) { exp.next(); if (++steps % 100 === 0) exp.read(exp.lattice.out); }
+    expect(exp.bridge.result).toBe("held");
+    expect(exp.bridge.load).toBe(RISING.most);
+  });
 });

@@ -477,11 +477,12 @@ export function mechanismReadoutRows(input: ReadoutInput, exp: Experiment): [str
   return rows;
 }
 
-const BRIDGE_STATUS = { loading: "loading the cart", rolling: "rolling across", crossed: "made it across", collapsed: "collapsed" };
+const BRIDGE_STATUS = { loading: "loading the cart", rolling: "rolling across", crossed: "made it across", rising: "load rising", held: "held the most this rig can load", collapsed: "collapsed" };
 
 /** Bridge scene: the bridge's mass and the load, where the cart is, how
  *  far it has sunk now and at worst, the load for each gram of bridge, and
- *  how the crossing went. */
+ *  how the crossing went. With a rising load: the load now, or the one
+ *  that broke it, and no cart position. */
 export function bridgeReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
   const b = (exp as BridgeExperiment).bridge;
   const last = input.samples[input.samples.length - 1];
@@ -489,10 +490,10 @@ export function bridgeReadoutRows(input: ReadoutInput, exp: Experiment): [string
     ["Solver", input.solver],
     ["Design", b.design.label],
     ["Bridge mass", `${fmt(b.mass)} g`],
-    ["Load", `${fmt(b.load)} kg`],
+    [b.rising && b.result === "collapsed" ? "Broke at" : "Load", `${fmt(b.load)} kg`],
     ["Load per gram of bridge", `${fmt((b.load * 1000) / b.mass)} g`],
-    ["Cart at", `${fmt(last?.strain ?? 0)} mm`],
-    ["Sag now", `${fmt(last?.stress ?? 0)} mm`],
+    ...(b.rising ? [] : [["Cart at", `${fmt(last?.strain ?? 0)} mm`] as [string, string]]),
+    ["Sag now", `${fmt((b.rising ? last?.strain : last?.stress) ?? 0)} mm`],
     ["Deepest sag", `${fmt(b.sink)} mm`],
     ["Status", BRIDGE_STATUS[b.result]],
   ];

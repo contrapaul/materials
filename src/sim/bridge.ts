@@ -27,6 +27,7 @@ export interface BridgeDesign {
 export const BRIDGE_DESIGNS = bridges.designs as BridgeDesign[];
 export const BRIDGE_LOADS: number[] = bridges.loads;
 export const DEFAULT_BRIDGE_LOAD: number = bridges.defaultLoad;
+export const RISING = bridges.rising;
 
 type Segment = [number, number, number, number];
 
@@ -153,12 +154,15 @@ function distToSegment(px: number, py: number, ax: number, ay: number, bx: numbe
   return Math.hypot(px - ax - u * dx, py - ay - u * dy);
 }
 
-export type BridgeResult = "loading" | "rolling" | "crossed" | "collapsed";
+export type BridgeResult = "loading" | "rolling" | "crossed" | "rising" | "held" | "collapsed";
 
 export interface BridgeState {
   design: BridgeDesign;
-  /** kg on the cart. */
+  /** kg on the cart. A rising load: now, and once the bridge has collapsed,
+   *  what it took to break it. */
   load: number;
+  /** The load rises at mid-span until the bridge breaks; no crossing. */
+  rising: boolean;
   /** The cart's wheel: [x, y, z, radius], lattice units. */
   cart: [number, number, number, number];
   result: BridgeResult;
@@ -174,8 +178,10 @@ export interface BridgeOptions {
   design: number;
   /** A built design (builder); when given, design is not used. */
   custom?: readonly Member[];
-  /** kg on the cart. */
+  /** kg on the cart; not used when rising. */
   load: number;
+  /** Park the cart at mid-span and raise its load until the bridge breaks. */
+  rising?: boolean;
   /** Tests only, to run in seconds: a shorter span (voxels), a faster
    *  cart (voxels per s), a shorter settle (steps), another damping. */
   span?: number;
@@ -195,7 +201,13 @@ export type BridgeExperiment = Experiment & { bridge: BridgeState };
  *  cart rolls to the far bank at cart.speed. It rides on the voxels it
  *  loads, so it sinks with the deck; sunk past collapse of the span, the
  *  bridge has failed. Samples: distance along the span, mm, against how
- *  far the cart has sunk, mm. */
+ *  far the cart has sunk, mm.
+ *
+ *  Rising: the cart starts at mid-span and stays there, and the load grows
+ *  from the bridge's own weight, doubling every rising.double steps, until
+ *  the bridge collapses or holds rising.most. It waits while the bridge is
+ *  giving way, so the load at the collapse is the one that broke it. Samples: how far the cart has sunk, mm, against the load,
+ *  kg; the load drops to 0 at the collapse. */
 export function bridgeTest(o: BridgeOptions): BridgeExperiment {
   const { h, bank, deck, cart: c, collapse } = bridges;
   const speed = o.speed ?? c.speed, settle = o.settle ?? c.settle;
@@ -215,7 +227,7 @@ export function bridgeTest(o: BridgeOptions): BridgeExperiment {
   const cz = (nz - 1) / 2;
   const x0 = bank + fx / 2, x1 = nx - bank - fx / 2;
   const y0 = deck - 0.5 + r;
-  const weight = o.load * tuning.gravity;
+  const rising = o.rising ?? false;
   const baseG = L.nodeF.slice();
   // The deck's top row under the wheel track, by column.
   const track: number[][] = Array.from({ length: nx }, () => []);
@@ -226,11 +238,13 @@ export function bridgeTest(o: BridgeOptions): BridgeExperiment {
 
   const detached = new Uint8Array(L.n);
   const loaded = new Map<number, number>(); // node: how much of it the footprint covers
-  let step = 0, after = 0, vy = 0, lastStep = 0;
+  let step = 0, after = 0, vy = 0, lastStep = 0, brokeAt = 0, lastSink = 0;
+  let waiting = false; // rising: the bridge is giving way, hold the load
   const state: BridgeState = {
     design,
-    load: o.load,
-    cart: [x0, y0, cz, r],
+    load: rising ? RISING.start * L.n * h ** 3 * m.density : o.load,
+    rising,
+    cart: [rising ? (nx - 1) / 2 : x0, y0, cz, r],
     result: "loading",
     sink: 0,
     mass: L.n * h ** 3 * m.density * 1000,
@@ -268,17 +282,22 @@ export function bridgeTest(o: BridgeOptions): BridgeExperiment {
     lattice: L,
     bridge: state,
     release: "free",
+    units: rising ? { x: "mm", y: "kg" } : undefined,
     specimen: { area: (nx - 2 * bank) * nz * h * h, volume: L.n * h ** 3 },
     done: false,
     next() {
       step++;
       const cart = state.cart;
-      if (state.result === "loading" && step > settle) state.result = "rolling";
+      if (state.result === "loading" && step > settle) state.result = rising ? "rising" : "rolling";
+      if (state.result === "rising") {
+        if (!waiting) state.load = Math.min(RISING.most, state.load * 2 ** (1 / RISING.double));
+        if (state.load >= RISING.most) state.result = "held";
+      }
       if (state.result === "rolling") {
         cart[0] = Math.min(x1, cart[0] + speed * dt);
         if (cart[0] >= x1) state.result = "crossed";
       }
-      if (state.result === "crossed" && ++after > 500) exp.done = true;
+      if ((state.result === "crossed" || state.result === "held") && ++after > 500) exp.done = true;
       if (state.result === "collapsed" && ++after > 1500) exp.done = true;
       return params;
     },
@@ -295,9 +314,19 @@ export function bridgeTest(o: BridgeOptions): BridgeExperiment {
       } else cart[1] = y;
       const sink = y0 - cart[1];
       state.sink = Math.max(state.sink, sink * h * 1000);
-      if (state.result !== "collapsed" && sink > collapse * span) state.result = "collapsed";
-      if (state.result !== "collapsed" || loaded.size) place(cart[0], state.result === "collapsed" ? 0 : weight * smoothRamp(step, settle));
+      if (state.result === "rising" && step > t0 && sink > 0) {
+        // How fast the sag grows, against how fast the load does.
+        const pace = (sink - lastSink) / sink / (step - t0) / (Math.LN2 / RISING.double);
+        waiting = sink > RISING.ignore * span && pace > (waiting ? RISING.steady : RISING.givingWay);
+      }
+      lastSink = sink;
+      if (state.result !== "collapsed" && sink > collapse * span) { state.result = "collapsed"; brokeAt = sink; after = 0; }
+      if (state.result !== "collapsed" || loaded.size) place(cart[0], state.result === "collapsed" ? 0 : state.load * tuning.gravity * smoothRamp(step, settle));
       params.sphere = [0, 0, 0, 0];
+      if (rising) {
+        const broken = state.result === "collapsed";
+        return { strain: Math.max(0, (broken ? brokeAt : sink) * h * 1000), stress: broken ? 0 : state.load * smoothRamp(step, settle) };
+      }
       return { strain: (cart[0] - bank) * h * 1000, stress: Math.max(0, sink * h * 1000) };
     },
     detach(nodes) {
@@ -307,6 +336,6 @@ export function bridgeTest(o: BridgeOptions): BridgeExperiment {
       }
     },
   };
-  place(x0, 0);
+  place(state.cart[0], 0);
   return exp;
 }

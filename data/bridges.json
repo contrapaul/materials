@@ -14,6 +14,8 @@
   "loads": [1, 5, 10, 20, 50, 100, 200, 500],
   "defaultLoad": 10,
   "cart": {"radius": 3.5, "footprint": [4, 6], "speed": 4, "settle": 3000},
+  "_rising": "Rising load: the cart parks at mid-span and its load grows until the bridge breaks. start: the first load, times the bridge's own mass, eased on over cart.settle steps; double: steps for the load to double (the same share each second, so weak and strong bridges both take a sensible time, and the sag keeps up with the load). givingWay and steady: the load waits while the sag grows more than givingWay times faster than the load would (each as a share of itself), until it slows to steady times, and never while the sag is under ignore of the span (a fresh deck settling under its own weight): a cracked bridge takes a while to fall, and the load that broke it must not climb on the way down. An elastic bridge sits near 1, a yielding one near 2, a breaking one above 7. most: kg, where the rise stops and the bridge has held; label: its name in the Load select.",
+  "rising": {"start": 1, "double": 8000, "givingWay": 5, "steady": 1, "ignore": 0.002, "most": 50000, "label": "Rising until it breaks"},
   "collapse": 0.1,
   "damping": 0.0008,
   "_builder": "Bridge builder: students join joints on a grid on the side of the bridge with members (both sides get the same frame; the deck is always there). joint: voxels between joints, along and up; rows: rows of joints above the deck; thickness: member thickness, voxels; budget: most voxels the frames may use, both sides together (the Warren truss uses 2,272); label: the design's name in the Design select.",

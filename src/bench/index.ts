@@ -19,7 +19,7 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD, DEFAULT_BRIDGE_LOAD, BUILT_DESIGN } from "./options";
+import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD, DEFAULT_BRIDGE_LOAD, BUILT_DESIGN, RISING_LOAD } from "./options";
 import type { Layup } from "../sim/experiments";
 import { scratchTest } from "../sim/scratch";
 import type { Behaviour } from "../sim/smart";
@@ -63,7 +63,7 @@ export interface ActiveBench extends BenchSession {
   /** Mechanisms bench: index into MECHANISMS, load in kg. */
   mechSetup: number;
   mechLoad: number;
-  /** Bridge scene: index into BRIDGE_DESIGNS, load on the cart in kg. */
+  /** Bridge scene: index into BRIDGE_DESIGNS, load on the cart in kg (RISING_LOAD: rises until it breaks). */
   bridgeDesign: number;
   bridgeLoad: number;
   foundation: string;
@@ -518,7 +518,8 @@ export class Benches {
     }
     if (def.kind === "bridge") {
       const design = opts?.bridgeDesign ?? 0;
-      return bridgeTest({ materialId, design, custom: design === BUILT_DESIGN ? loadBuilt() : undefined, load: opts?.bridgeLoad ?? DEFAULT_BRIDGE_LOAD });
+      const load = opts?.bridgeLoad ?? DEFAULT_BRIDGE_LOAD;
+      return bridgeTest({ materialId, design, custom: design === BUILT_DESIGN ? loadBuilt() : undefined, load, rising: load === RISING_LOAD });
     }
     if (def.kind === "mechanism") return mechanismTest({ setup: opts?.mechSetup ?? 0, load: opts?.mechLoad ?? DEFAULT_MECHANISM_LOAD });
     if (def.kind === "bend") return bendTest({ materialId, section: opts?.beamSection ?? 0, workingLoad: opts?.workingLoad ?? DEFAULT_WORKING_LOAD });

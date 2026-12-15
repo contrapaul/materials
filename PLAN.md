@@ -291,8 +291,17 @@ shape as well as its material (`src/sim/bridge.ts`, `src/specimen/bridge.ts`,
   saved in the browser (localStorage) as "My design" and runs like the
   others. Touch, mouse and keys (arrows, Enter or Space, Escape). Rules in
   `src/sim/bridge.ts`, UI in `src/bench/builder.ts`.
-- Next, to be decided with Paul: a load that keeps rising until something
-  breaks, members below the deck, the other things in action (helmet,
+- Rising load (added 2026-12-15): "Rising until it breaks" in the Load
+  select parks the cart at mid-span. The load starts at the bridge's own
+  weight and doubles every 8,000 steps, so weak and strong bridges both
+  take a sensible time (about 13 s at 60 frames a second for an oak deck).
+  It waits while the bridge is giving way, because a cracked bridge falls
+  slowly here and the load must not climb on the way down. The graph is
+  load against sag; the run reports the load that broke it and that load
+  per gram of bridge. "Broke" is the same rule as a crossing: the cart has
+  sunk a tenth of the span. The rise stops at 50 t. Numbers in
+  `data/bridges.json` `rising`.
+- Next, to be decided with Paul: members below the deck, the other things in action (helmet,
   vehicle shell, furniture), stations and jobs.
 
 ---
@@ -474,6 +483,7 @@ owned folders. P0 is lead work only.
 
 | Date | Decision |
 |---|---|
+| 2026-12-15 | Paul: "add a load that keeps rising until it breaks". Parked at mid-span, as a model bridge contest does it, so designs compare on one number (3.9). A weak spot elsewhere only shows in a crossing. |
 | 2026-12-15 | Paul: "add the bridge builder next". Members between joints on the bridge's side, mirrored to both sides, with a voxel budget about a Warren truss's worth (3.9). Chosen over free voxel painting: it is how model bridges are made, it teaches triangulation, and it works with a finger. |
 | 2026-12-15 | Paul: "start the bridge scene". First "thing in action" (3.9): a scale-model bridge whose own voxel bonds break (no curve), a cart as a dead load, four designs from data. Bench `bridge-1` on bench J beside the test bed, behind the mechanical checklist. |
 | 2026-12-14 | Paul asked for the mechanisms bench next (3.8), and for two independent reviews on the V100s (inkling-2-mini through Pi). His direction: bench tests are not the endgame; seeing materials in action in things (bridges, helmets, vehicle shells, tools, furniture) is, with a playful destructive feel. Reviews in `docs/reviews/`. |

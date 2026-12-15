@@ -12,6 +12,9 @@ const body = new THREE.MeshStandardMaterial({ color: "#e0a23d", roughness: 0.6 }
 const tyre = new THREE.MeshStandardMaterial({ color: "#26292d", roughness: 0.9 });
 const weightMat = new THREE.MeshStandardMaterial({ color: "#5c636b", roughness: 0.5, metalness: 0.5 });
 
+/** Tallest the cart's weights are drawn, voxels. */
+const MAX_STACK = 24;
+
 export interface BridgeRig {
   group: THREE.Group;
   /** How far the view lifts the bridge, voxels: the banks' height. */
@@ -59,14 +62,17 @@ export function createBridgeRig(exp: BridgeExperiment): BridgeRig {
     cart.add(wheel);
     meshes.push(wheel);
   }
-  // Weights: a stack whose height grows with the cube root of the load.
-  const stack = Math.max(0.6, 1.4 * Math.cbrt(b.load));
-  box(bodyL - 1.2, stack, bodyW - 1.2, weightMat, 0, wheelR + 1.9 + stack / 2, 0, cart);
+  // Weights: a stack whose height grows with the cube root of the load, up
+  // to MAX_STACK (a rising load can reach tonnes).
+  const weights = box(bodyL - 1.2, 1, bodyW - 1.2, weightMat, 0, 0, 0, cart);
 
   function update() {
     const [x, y, z, r] = b.cart;
     // The cart's state is its old wheel centre: the deck's top face is r below.
     cart.position.set(x, y - r + lift + 0.5, z);
+    const stack = Math.min(MAX_STACK, Math.max(0.6, 1.4 * Math.cbrt(b.load)));
+    weights.scale.y = stack;
+    weights.position.y = wheelR + 1.9 + stack / 2;
   }
   update();
 

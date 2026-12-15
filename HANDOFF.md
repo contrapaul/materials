@@ -2,6 +2,30 @@
 
 Newest entry first.
 
+## 2026-12-15: rising load on the bridge
+
+**Asked (Paul):** "add a load that keeps rising until it breaks".
+
+**Built:**
+- `src/sim/bridge.ts` `BridgeOptions.rising`: the cart parks at mid-span and the load doubles every `rising.double` steps from the bridge's own weight, until the bridge collapses (or holds 50 t, status "held"). The load waits while the sag grows more than 5 times faster than the load does. Numbers in `data/bridges.json` `rising`. No solver change.
+- Load select: "Rising until it breaks", for every design and "My design". Graph: kg against mm of sag. Readouts: "Broke at", load per gram of bridge. The weights on the cart grow with the load.
+- Notebook measures `breakLoad` (kg) and `loadPerGram` (g), usable as job evidence; a rising run records no `carried`.
+- Two new tests (`tests/sim/bridge.test.ts`, now 15).
+
+**Checked:**
+- `npm run check`: 72 files, 663 tests passed, no em dashes, no remote fetches.
+- Headless, full span, flat deck: foam 1.8 kg, rubber 5.6, glass 122, oak 325, mild steel 7,155. Warren truss: oak 568, glass 1,007. (Before the small-sag rule below; oak re-run in the browser gave the same 325.)
+- Why the load waits: without it the glass deck read 184 kg though it cracked at about 125. Oak was 344, against 326 when the load rose half as fast; with the wait it reads 325.
+- Hand check: an oak deck held at both ends should yield right through at about 230 kg in bending, then carry more as it sags and pulls tight; 325 is in keeping.
+- Browser, WebGPU, 1280x800: oak deck broke at 325 kg, glass Warren at 1,021, oak "My design" at 754; notebook entries right; no console errors. Phone size: the panel and the start of a run. The pane was hidden, which slows its frames, so these runs were driven by calling `lab.benches.update()` directly; 1.8 ms a batch.
+- Found and fixed there: a deck settling under its own weight made the load wait at the start; sags under 0.2% of the span (about 1 mm) no longer count.
+
+**Not done:**
+- The load is at mid-span only. "My design" in oak holds 754 kg there, yet a 500 kg cart crossing it fell through near the far end, where its top chord is missing.
+- The foam and rubber decks sag a tenth of the span rather than snap; they still read "collapsed".
+- Not timed on a school laptop or a phone, or on the CPU fallback, where a run takes minutes.
+- Wording is a placeholder for Paul.
+
 ## 2026-12-15: bridge builder
 
 **Asked (Paul):** "add the bridge builder next".

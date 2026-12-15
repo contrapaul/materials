@@ -77,6 +77,8 @@ export const MEASURES: Record<BenchKind, MeasureDef[]> = {
     { id: "sag", label: "Deepest sag", unit: "mm" },
     { id: "mass", label: "Bridge mass", unit: "g" },
     { id: "carried", label: "Load carried across", unit: "kg" },
+    { id: "breakLoad", label: "Load that broke it", unit: "kg" },
+    { id: "loadPerGram", label: "Breaking load per gram of bridge", unit: "g" },
   ],
   bend: [
     { id: "stiffness", label: "Stiffness", unit: "N/mm" },
@@ -184,7 +186,11 @@ export function measuresOf(exp: Experiment, samples: readonly Sample[]): Record<
       const b = (exp as BridgeExperiment).bridge;
       put("sag", b.sink);
       put("mass", b.mass);
-      put("carried", b.result === "crossed" ? b.load : 0);
+      if (!b.rising) put("carried", b.result === "crossed" ? b.load : 0);
+      else if (b.result === "collapsed") {
+        put("breakLoad", b.load);
+        put("loadPerGram", (b.load * 1000) / b.mass);
+      }
       break;
     }
     case "mechanism": {

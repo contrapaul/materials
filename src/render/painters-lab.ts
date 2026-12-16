@@ -98,21 +98,33 @@ function paintLaminate(img: CanvasImage, rng: Rng) {
   noise(rng, img, 5);
 }
 
-// Rubber mat: dark with a fine dot grid.
-function paintRubberMat(img: CanvasImage, rng: Rng) {
-  fill(img, 96);
-  const d = 16;
-  for (let y = d / 2; y < img.height; y += d) {
-    for (let x = d / 2; x < img.width; x += d) {
-      const r = 3;
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        if (dx * dx + dy * dy <= r * r) {
-          setPx(img, (x + dx + img.width) % img.width, (y + dy + img.height) % img.height, 60 + Math.round(rng() * 40));
-        }
-      }
+// Wood top: boards running left to right, each with its own shade and long
+// wavy grain, with a dark line where two boards meet.
+function paintWoodTop(img: CanvasImage, rng: Rng) {
+  const boards = 8, bh = img.height / boards;
+  for (let b = 0; b < boards; b++) {
+    const shade = 196 + rng() * 34, phase = rng() * Math.PI * 2, bend = 1 + rng() * 2;
+    const grain = Array.from({ length: Math.ceil(bh) + 8 }, () => (rng() - 0.5) * 34);
+    const top = Math.round(b * bh), end = Math.round((b + 1) * bh);
+    for (let y = top; y < end; y++) for (let x = 0; x < img.width; x++) {
+      const wave = Math.sin((x / img.width) * Math.PI * 2 + phase) * bend + bend;
+      const g = y - top + wave, k = Math.floor(g), f = g - k;
+      setPx(img, x, y, y === top ? 118 : shade + grain[k]! * (1 - f) + grain[k + 1]! * f);
     }
   }
-  noise(rng, img, 10);
+  noise(rng, img, 5);
+}
+
+// Rubber mat: flat, with a grid of raised round studs, each lit on its
+// upper edge and dark on its lower one.
+function paintRubberMat(img: CanvasImage, rng: Rng) {
+  fill(img, 176);
+  const d = img.width / 16, r = d * 0.32;
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    const dx = (x % d) - d / 2 + 0.5, dy = (y % d) - d / 2 + 0.5, q = Math.hypot(dx, dy) / r;
+    if (q <= 1) setPx(img, x, y, 205 - (q > 0.6 ? (dy / r) * 45 : 0));
+  }
+  noise(rng, img, 8);
 }
 
 export const LAB_PAINTERS: Record<string, (img: CanvasImage, rng: Rng) => void> = {
@@ -121,5 +133,6 @@ export const LAB_PAINTERS: Record<string, (img: CanvasImage, rng: Rng) => void> 
   "painted-wall": paintPaintedWall,
   "brushed-steel": paintBrushedSteel,
   "laminate": paintLaminate,
+  "wood-top": paintWoodTop,
   "rubber-mat": paintRubberMat,
 };

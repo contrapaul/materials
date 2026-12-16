@@ -11,6 +11,12 @@ export interface SurfaceSpec {
   label: string;
   /** Metres one repeat of the texture covers. */
   scale: number;
+  /** Texture keeps its real size on a box (boxGeometry below). */
+  metres?: boolean;
+  /** 0 mirror to 1 fully matt; 0.9 if left out. */
+  roughness?: number;
+  /** Share of the usual mirror reflection, 0 to 1; 1 if left out. */
+  specular?: number;
 }
 
 export const SURFACES = (surfaceData as { surfaces: Record<string, SurfaceSpec> }).surfaces;
@@ -104,14 +110,22 @@ export function surfaceMaterial(surface: string | undefined, colour: string | nu
   if (!m) {
     const spec = surface ? SURFACES[surface] : undefined;
     const map = surface && spec ? surfaceTexture(surface) : null;
-    m = new THREE.MeshStandardMaterial({
-      color: colour,
-      roughness: 0.9,
-      ...(map ? { map } : {}),
-    });
+    const look = { color: colour, roughness: spec?.roughness ?? 0.9, ...(map ? { map } : {}) };
+    // Only the physical material can turn the mirror reflection down.
+    m = spec?.specular === undefined
+      ? new THREE.MeshStandardMaterial(look)
+      : new THREE.MeshPhysicalMaterial({ ...look, specularIntensity: spec.specular });
     cache.set(key, m);
   }
   return m;
+}
+
+/** A box for a surface, its texture at real size if the surface asks. The
+ *  sizes are the box's own, so wood grain turns with a turned box. */
+export function boxGeometry(size: [number, number, number], surface: string | undefined): THREE.BufferGeometry {
+  const geo = new THREE.BoxGeometry(...size);
+  const spec = surface ? SURFACES[surface] : undefined;
+  return spec?.metres ? worldUVs(geo, new THREE.Matrix4(), spec.scale) : geo;
 }
 
 /** World-space UVs: box-projects every triangle on its dominant normal

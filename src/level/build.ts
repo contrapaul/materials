@@ -7,7 +7,7 @@ import type { Mesher } from "../voxel/mesher";
 import { MesherPool } from "../voxel/mesher-pool";
 import { VoxelVolume } from "../voxel/chunk";
 import { VolumeMesh } from "../voxel/volume-mesh";
-import { surfaceMaterial } from "../render/surfaces";
+import { boxGeometry, surfaceMaterial } from "../render/surfaces";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { modelReady, modelTriangles, placeModel } from "../model/index";
 import { createDoorView, type DoorView } from "../doors/index";
@@ -57,7 +57,7 @@ export function buildFacility(
     const colour = p.colour;
     const mesh = p.shape === "cylinder"
       ? new THREE.Mesh(new THREE.CylinderGeometry(p.size[0] / 2, p.size[0] / 2, p.size[1], 20), surfaceMaterial(p.surface, colour))
-      : new THREE.Mesh(new THREE.BoxGeometry(...p.size), surfaceMaterial(p.surface, colour));
+      : new THREE.Mesh(boxGeometry(p.size, p.surface), surfaceMaterial(p.surface, colour));
     mesh.userData.entry = { kind: "prim", id: p.id };
     mesh.position.set(...p.pos);
     if (p.rot) mesh.quaternion.copy(quatFromRot(p.rot));

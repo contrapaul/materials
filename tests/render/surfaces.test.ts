@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { drawSurface, surfaceMaterial, isSurface, SURFACE_NAMES } from "../../src/render/surfaces";
+import * as THREE from "three";
+import { boxGeometry, drawSurface, surfaceMaterial, isSurface, SURFACE_NAMES } from "../../src/render/surfaces";
 
 describe("drawSurface", () => {
   it("is deterministic for the same surface and size", () => {
@@ -34,6 +35,27 @@ describe("surfaceMaterial", () => {
     expect(unknown.color.getHexString()).toBe("ff0000");
     // headless: no canvas, so no map either
     expect(plain.map).toBeFalsy();
+  });
+
+  it("wood and rubber tops reflect far less than the laminate one", () => {
+    const laminate = surfaceMaterial("laminate", "#808080");
+    expect(laminate).not.toBeInstanceOf(THREE.MeshPhysicalMaterial); // full mirror share
+    for (const name of ["wood-top", "rubber-mat"]) {
+      const m = surfaceMaterial(name, "#808080") as THREE.MeshPhysicalMaterial;
+      expect(m.roughness).toBeGreaterThan(laminate.roughness);
+      expect(m.specularIntensity).toBeLessThan(0.5);
+    }
+  });
+
+  it("keeps a surface in metres the same size on a long box and a short one", () => {
+    const repeats = (w: number) => {
+      const uv = boxGeometry([w, 0.08, 0.9], "wood-top").getAttribute("uv");
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < uv.count; i++) { lo = Math.min(lo, uv.getX(i)); hi = Math.max(hi, uv.getX(i)); }
+      return hi - lo;
+    };
+    expect(repeats(2.4)).toBeCloseTo(2);
+    expect(repeats(1.2)).toBeCloseTo(1);
   });
 
   it("caches materials per (surface, colour)", () => {

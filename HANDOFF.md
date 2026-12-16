@@ -2,6 +2,22 @@
 
 Newest entry first.
 
+## 2026-12-16: wood and rubber mat benches
+
+**Asked (Paul):** before changing the bench lighting, a few bench variants, including wood tops and a green anti-slip rubber mat on a steel bench, both far less reflective than the default.
+
+**Built:**
+- `data/surfaces.json`: a surface can now set `roughness`, `specular` (share of the usual mirror reflection) and `metres` (texture at real size). All surfaces shared one roughness before. The old ones are unchanged.
+- New `wood-top` surface; `rubber-mat` (not used by any room until now) redrawn with raised studs.
+- Training room: bench J (test bed, bridge) has a wood top, bench K (drop, helmet, projectile) is steel with a 5 mm mat. The mat's top is at the old bench height, so the rigs did not move.
+- `benchTopFor` picks the box nearest the bench's height, so broken pieces land on the mat, not in it.
+
+**Checked:** in the browser, with each top's own colour blacked out so only mirror reflection is left (0 to 255, from eye height): laminate 17.6, wood 1.6, mat 0. No console errors. `npm run check`: see the last line of this entry.
+
+**Not done:** lighting untouched, so pale grounds still wash out. The editor's bench tool still places a laminate top; change its surface and colour in the inspector, and add a thin box for a mat. Pieces landing on the mat were tested headless, not watched. Not timed on a phone.
+
+`npm run check`: green, 675 passed.
+
 ## 2026-12-16: a softer clay for the test bed
 
 **Asked (Paul):** "Sink, use softer clay": soft clay should sink under a 50 kPa building, so it differs from sand. This replaces "holds 50" in the entry below.

@@ -6,6 +6,11 @@ const def = { id: "b", kind: "impact", pos: [-4.2, 0.92, 3.8], facing: Math.PI }
 const top: Prim = { id: "top", shape: "box", pos: [-4.2, 0.88, 3.8], size: [2.4, 0.08, 0.9], colour: "#000", behaviour: "solid" };
 
 describe("benchTopFor (P11 debris)", () => {
+  test("picks a mat over the top it lies on, whichever comes first", () => {
+    const steel = { ...top, pos: [-4.2, 0.875, 3.8] as Prim["pos"] };
+    const mat = { ...top, id: "mat", pos: [-4.2, 0.9175, 3.8] as Prim["pos"], size: [2.32, 0.005, 0.82] as Prim["size"] };
+    for (const prims of [[steel, mat], [mat, steel]]) expect(benchTopFor(def, prims).size).toEqual(mat.size);
+  });
   test("uses the solid prim the bench stands on", () => {
     expect(benchTopFor(def, [top])).toEqual({ centre: [-4.2, 0.88, 3.8], size: [2.4, 0.08, 0.9], rotY: 0 });
   });

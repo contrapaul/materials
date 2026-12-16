@@ -2,6 +2,32 @@
 
 Newest entry first.
 
+## 2026-12-16: vehicle shell scene
+
+**Asked (Paul):** "start the vehicle shell scene next".
+
+**Built (PLAN 3.11), in the worktree `materials-vehicle`, branch `feat/vehicle-shell`:**
+- `src/sim/vehicle.ts`, `data/vehicle.json`: the car (nose, cabin with window openings, engine), sheet materials, the crash. Bench kind `vehicle`, `vehicle-1` at [4.95, 0.92, 3.8], behind the mechanical group.
+- `src/specimen/vehicle.ts`: wall, floor plate, wheels, crash dummy, the drive up. "Cut in half" works here too.
+- `src/sim/materials.ts`: `SHEET_IDS` (60 to 62) and `setSheetMaterial`. They are replaced each time a car is built, so only one car can be drawn at a time.
+- Panel: Body, Crumple zone, Cabin, Speed. Readouts: peak, the 40 g limit, cabin length lost, stopping distance, verdict. Notebook measures `peak`, `cabinLost`, `stopping`, `mass`.
+- The solvers are unchanged. New parity case "small car".
+- Tests: `tests/sim/vehicle.test.ts` (11), on a car of 10 cm voxels.
+
+**Decided:**
+- Read the load at the wall, not at the tail: more than half of the first reading was the solver's damping. Half the push speed now changes the peak by under 15% (a test holds that; 8% at full size).
+- Bulkhead that breaks off counts as cabin lost (a shattered glass car had read 7%).
+
+**Checked:**
+- `npm run check` on top of e013ea4: 74 files, 687 tests passed, no em dashes, no remote fetches.
+- `await lab.parity()`: all four cases `ok: true`.
+- Browser, WebGPU, phone size and 1280x800: panel, view, graph, verdicts; steel, aluminium, titanium and glass; 50 and 100 km/h. Same figures as the CPU solver. No console errors.
+
+**Not verified:**
+- A run at normal speed: the pane was throttled to 2 frames a second, so frames were driven by hand. At one batch a frame, 60 frames a second should give about 4 s for the default car and 15 s for one that shatters.
+- Phone, school laptop, and the CPU fallback (about 1.5 minutes or more a run).
+- Panel wording is a placeholder for Paul.
+
 ## 2026-12-16: bench lighting
 
 **Asked (Paul):** fix the bench lighting, which washed out pale materials.

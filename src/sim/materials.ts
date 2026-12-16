@@ -103,6 +103,14 @@ export function materialById(id: number): Material {
   return m;
 }
 
+/** Ids kept for sheet materials (vehicle scene): a made-up entry that only
+ *  the rig's own lattice uses, replaced each time the rig is built. */
+export const SHEET_IDS = [60, 61, 62] as const;
+
+export function setSheetMaterial(id: (typeof SHEET_IDS)[number], m: Material) {
+  byId.set(id, { ...m, id });
+}
+
 export function materialByName(name: string): Material {
   const m = byName.get(name);
   if (!m) throw new Error(`unknown material ${name}`);

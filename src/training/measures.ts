@@ -2,6 +2,7 @@ import type { BendExperiment } from "../sim/bend";
 import type { MechanismExperiment } from "../sim/mechanisms";
 import type { BridgeExperiment } from "../sim/bridge";
 import type { HelmetExperiment } from "../sim/helmet";
+import type { VehicleExperiment } from "../sim/vehicle";
 import type { BenchKind } from "../core/types";
 import { meltedFraction, type ContainerExperiment, type DropExperiment, type Experiment, type ProjectileExperiment, type Sample, type TestbedExperiment } from "../sim/experiments";
 import {
@@ -85,6 +86,12 @@ export const MEASURES: Record<BenchKind, MeasureDef[]> = {
     { id: "peak", label: "Peak on the head", unit: "g-force" },
     { id: "stopping", label: "Stopping distance", unit: "mm" },
     { id: "mass", label: "Helmet mass", unit: "g" },
+  ],
+  vehicle: [
+    { id: "peak", label: "Peak on the driver", unit: "g-force" },
+    { id: "cabinLost", label: "Cabin length lost", unit: "%" },
+    { id: "stopping", label: "Stopping distance", unit: "mm" },
+    { id: "mass", label: "Body mass", unit: "kg" },
   ],
   bend: [
     { id: "stiffness", label: "Stiffness", unit: "N/mm" },
@@ -193,6 +200,14 @@ export function measuresOf(exp: Experiment, samples: readonly Sample[]): Record<
       put("peak", s.peak);
       put("stopping", s.stopping);
       put("mass", s.mass);
+      break;
+    }
+    case "vehicle": {
+      const s = (exp as VehicleExperiment).vehicle;
+      put("peak", s.peak);
+      put("cabinLost", s.intrusion * 100);
+      put("stopping", s.stopping);
+      put("mass", s.shellMass);
       break;
     }
     case "bridge": {

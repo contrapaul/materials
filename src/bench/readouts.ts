@@ -2,6 +2,7 @@
 import type { BendExperiment } from "../sim/bend";
 import type { MechanismExperiment } from "../sim/mechanisms";
 import type { BridgeExperiment } from "../sim/bridge";
+import { HELMET, type HelmetExperiment } from "../sim/helmet";
 import type { BenchKind } from "../core/types";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
 import { compressiveStrength, elasticSlope } from "../training/measures";
@@ -128,6 +129,7 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
   if (kind === "bend") return bendReadoutRows(input, exp);
   if (kind === "mechanism") return mechanismReadoutRows(input, exp);
   if (kind === "bridge") return bridgeReadoutRows(input, exp);
+  if (kind === "helmet") return helmetReadoutRows(input, exp);
   if (kind === "container") return containerReadoutRows(input, exp);
   if (kind === "layup") return layupReadoutRows(input);
   if (kind === "smart") return smartReadoutRows(input, exp);
@@ -475,6 +477,24 @@ export function mechanismReadoutRows(input: ReadoutInput, exp: Experiment): [str
   }
   rows.push(["Status", m.status]);
   return rows;
+}
+
+/** Helmet scene: the worst deceleration the head took against the limit and
+ *  against the same drop bare-headed, how far it took to stop, and how it
+ *  went. */
+export function helmetReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const s = (exp as HelmetExperiment).helmet;
+  const stopped = s.result === "stopped";
+  return [
+    ["Solver", input.solver],
+    ["Helmet mass", `${fmt(s.mass)} g`],
+    ["Landing speed", `${fmt(Math.sqrt((2 * s.energy) / HELMET.head.mass))} m/s`],
+    ["Peak on the head", `${fmt(s.peak, 3)} g-force`],
+    ["Safety limit", `${HELMET.limit} g-force`],
+    ["With no helmet", `${fmt(s.bare, 3)} g-force`],
+    ["Stopping distance", `${fmt(s.stopping)} mm`],
+    ["Status", !stopped ? (s.stopping > 0 ? "stopping the head" : "ready to drop") : `${s.peak <= HELMET.limit ? "under the limit" : "over the limit"}${s.bottomed ? ", crushed right through" : ""}`],
+  ];
 }
 
 const BRIDGE_STATUS = { loading: "loading the cart", rolling: "rolling across", crossed: "made it across", rising: "load rising", held: "held the most this rig can load", collapsed: "collapsed" };

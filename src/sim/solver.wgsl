@@ -108,19 +108,22 @@ fn step(@builtin(global_invocation_id) gid: vec3u) {
     let warm = min(1.0, max(0.01, 1.0 - (Tb - P.refT) / (melt - P.refT)));
     let soften = max(mB.w, jB.w) * max(posI.w, posJ.w);
     let vr = (1.0 + P.variation * (2.0 * bondNoise(i, j) - 1.0)) * max(0.1, 1.0 - soften);
-    let bT = min(mA.w, jA.w);
+    // Between two materials the lower stress decides, see cpu.ts.
+    let kL = min(mA.x, jA.x);
+    let ri = mA.x / kL;
+    let rj = jA.x / kL;
+    let bT = min(mA.w * ri, jA.w * rj);
     let sq = P.squeeze * max(0.0, 0.5 * (sqI + cur[j * 3u + 2u].x) - bT);
     let breakT = (bT + sq) * vr;
-    let breakC = min(mB.y, jB.y) * vr;
+    let breakC = min(mB.y * ri, jB.y * rj) * vr;
     let e = (len - rest) / rest;
     if (e > breakT || e < -breakC || Tb >= melt) {
       nbr[k] = -1;
       continue;
     }
-    let kL = min(mA.x, jA.x);
-    let y0 = min(mA.y, jA.y) * warm;
+    let y0 = min(mA.y * ri, jA.y * rj) * warm;
     let hard = min(mA.z, jA.z);
-    let yC = min(mB.x, jB.x) * warm;
+    let yC = min(mB.x * ri, jB.x * rj) * warm;
     let pl = yieldBond(e, plastic[k], y0, yC, hard);
     plastic[k] = pl;
     let ee = e - pl;

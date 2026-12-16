@@ -52,8 +52,9 @@ export interface Material {
    *  (bench materials only). The impact bench reads it (curves.ts). */
   impact?: number;
   /** Set for materials used on one bench only (P6): "layup" for the
-   *  epoxy and fibres, "smart" for the smart bench's specimens. */
-  only?: "layup" | "smart";
+   *  epoxy and fibres, "smart" for the smart bench's specimens,
+   *  "helmet" for the helmet scene's liner foam. */
+  only?: "layup" | "smart" | "helmet";
 }
 
 /** Bond rules for one material, all as strains except kSI and density. */

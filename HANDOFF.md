@@ -2,6 +2,32 @@
 
 Newest entry first.
 
+## 2026-12-16: helmet scene
+
+**Asked (Paul):** "start the helmet scene next".
+
+**Built (PLAN 3.10):**
+- `src/sim/helmet.ts`, `data/helmet.json`: the helmet (shell, liner, open at the top), the drop, foam bond rules. Bench kind `helmet`, `helmet-1` at [3.2, 0.92, 0.6], behind the mechanical group.
+- `src/specimen/helmet.ts`: anvil, posts, the head (whole, or half when cut), the fall. `RigView.cut`.
+- Panel: Shell, Liner, Liner thickness, Drop height, Cut in half (on at first). Readouts: peak, the 250 g limit, the same drop bare-headed, stopping distance. Notebook measures `peak`, `stopping`, `mass`.
+- `data/materials.json`: "helmet foam" (id 37, `only: "helmet"`, so other benches do not offer it).
+- Both solvers: `StepParams.jointStress`, off by default (in a spare uniform slot). Parity case "small helmet".
+- Tests: `tests/sim/helmet.test.ts` (6).
+
+**Checked:**
+- `npm run check`: 73 files, 669 tests passed, no em dashes, no remote fetches.
+- `await lab.parity()`: steel pull, clay press and small helmet all `ok: true`.
+- 1.5 m drop, 25 mm liner, bare head 428 g. ABS shell: helmet foam 207 (same on CPU and WebGPU), rubber 262, packaging foam 270 (crushed through), modelling clay 274 (crushed through), oak 404, no liner 359. Helmet foam under steel 269, under glass 266. ABS and helmet foam: 10 mm 192 (crushed through, just), 35 mm 227; from 3 m, 259.
+- Hand check: a 73.6 J drop into 0.6 MPa foam under a 9 cm head should stop in about 18 mm at about 165 g. The rig gives 9 mm and 207 g: the right size, on the stiff side.
+- Browser, WebGPU, phone and 1280x800: runs, graph, cut view, notebook entry, no console errors. Concrete over helmet foam from 3 m cracks at the crown; a bare glass shell from 3 m shatters. 22,626 voxels at about 6 ms a batch of 25 steps; a run is about 140 to 220 batches, so 2 to 4 s at 60 frames a second. The pane was hidden, so the frames were driven by hand and the fall itself was not watched at full speed.
+
+**Not done:**
+- A thicker liner does not help at 1.5 m (the foam never uses its depth); it should from higher up. Not scanned.
+- On the CPU fallback a run takes minutes. Not timed on a phone or school laptop.
+- The test bed and lay-up benches still use the old joint rule (PLAN 3.10).
+- Once the head stops on the anvil the helmet is not broken any further.
+- Wording is a placeholder for Paul.
+
 ## 2026-12-15: rising load on the bridge
 
 **Asked (Paul):** "add a load that keeps rising until it breaks".

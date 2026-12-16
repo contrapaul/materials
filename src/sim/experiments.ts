@@ -59,6 +59,7 @@ export const SAMPLE_UNITS: Record<BenchKind, { x: string; y: string }> = {
   bend: { x: "mm", y: "N" },
   mechanism: { x: "mm", y: "mm" },
   bridge: { x: "mm", y: "mm" },
+  helmet: { x: "mm", y: "g-force" },
 };
 
 import type { Island } from "./islands";
@@ -985,14 +986,15 @@ export interface TestbedOptions {
 export interface TestbedState {
   /** The building's pressure, kPa. */
   pressure: number;
-  /** "loading" while the footing goes down and the ground has not yet
-   *  pushed back with the building's weight; "held" once it has; "sank"
-   *  when the footing went half its own height down without being held. */
+  /** "held" once the ground, with the footing at rest, pushes back with
+   *  the building's pressure; "sank" when the footing went half its own
+   *  height down without that; "loading" until either. */
   result: "loading" | "held" | "sank";
-  /** How far the footing had gone down when the ground first pushed back
-   *  with the building's pressure, mm. Unset until held. */
+  /** How far the footing had gone down when the ground held it, mm.
+   *  Unset until held. */
   settlement?: number;
-  /** Held, then the ground gave way under it (a slab cracked). */
+  /** Sank after pushing back with the building's pressure for a while (a
+   *  slab cracked). */
   gaveWay?: boolean;
   /** The ground's push on the footing at the last reading, kPa. While the
    *  footing moves this is mostly the bonds' damping on stiff ground, so
@@ -1009,10 +1011,11 @@ export type TestbedExperiment = Experiment & { testbed: TestbedState };
  *  footing under a set weight sinks until the ground pushes back as hard;
  *  letting the weight do it is far too slow in this solver (the steel's
  *  mass scaling makes it creep), so the footing is pushed down slowly and
- *  eases to a stop the first time the ground pushes back with the
- *  building's pressure (held, with that settlement). If the ground gives
- *  way after that (a cracking slab), or never pushes back that hard
- *  before the footing is half its height down, the building sank. The
+ *  eases to a stop when the ground pushes back with the building's
+ *  pressure. Part of that push is only the bonds' damping, so the rig
+ *  waits for it to settle: still the building's pressure means held, less
+ *  means the footing goes on down and stops at a harder push next time. A
+ *  footing half its height down without being held sank. The
  *  graph is settlement against time. The ground has no weight of its
  *  own: this sand does not get stronger with depth, so its own weight
  *  would only squash it. */
@@ -1041,7 +1044,12 @@ export function testbedTest(o: TestbedOptions): Experiment {
   const area = (S * h) ** 2;
   const speed = o.speed ?? 0.1;
   const state: TestbedState = { pressure: target, result: "loading" };
-  let step = 0, travel = 0, v = 0, heldFor = 0, lost = 0;
+  const rest = tuning.testbedRest;
+  let step = 0, travel = 0, v = 0, pushing = 0;
+  // resting: steps since the footing was told to stop, or -1 while it goes
+  // down. aim: the push to stop at, kPa. low, high: the push's range over
+  // the last rest.window steps.
+  let resting = -1, aim = target, low = Infinity, high = -Infinity, windowEnd = 0, reached = false;
   const exp: Experiment = {
     kind: "testbed",
     lattice,
@@ -1052,10 +1060,10 @@ export function testbedTest(o: TestbedOptions): Experiment {
       // Eased in from rest, and eased to a stop once held: a sudden change
       // of speed jolts the lattice and cracks it.
       ++step;
-      v = state.result === "loading" ? Math.min(speed * smoothRamp(step, tuning.rampSteps), v + speed * 0.01) : v * 0.97;
+      if (resting < 0) v = Math.min(speed * smoothRamp(++pushing, tuning.rampSteps), v + speed * 0.01);
+      else { v *= 0.97; resting++; }
       params.group2Vel = [0, -v, 0];
       travel += v * params.dt;
-      if (state.result === "held" && ++heldFor > 1500) exp.done = true;
       return params;
     },
     read(out) {
@@ -1063,17 +1071,28 @@ export function testbedTest(o: TestbedOptions): Experiment {
       for (let i = 0; i < lattice.n; i++) if (lattice.nodeU[i * 4 + 1] === 2) fy += out[i * 4 + 1]!;
       const kPa = fy / area / 1000;
       state.push = kPa;
-      if (state.result === "loading" && !state.gaveWay && kPa >= target) {
-        state.result = "held";
-        state.settlement = travel * h * 1000;
-        heldFor = 0;
+      if (resting < 0) {
+        if (kPa >= aim) {
+          reached = true;
+          resting = 0; windowEnd = rest.window; low = Infinity; high = -Infinity;
+        }
+      } else {
+        low = Math.min(low, kPa); high = Math.max(high, kPa);
+        if (resting >= windowEnd) {
+          if (high - low <= rest.steady * target || resting >= rest.most) {
+            if (kPa >= target) {
+              state.result = "held";
+              state.settlement = travel * h * 1000;
+              exp.done = true;
+            } else {
+              aim *= Math.min(rest.stepUp, (rest.over * target) / Math.max(kPa, 1e-9));
+              resting = -1; pushing = 0;
+            }
+          }
+          windowEnd = resting + rest.window; low = Infinity; high = -Infinity;
+        }
       }
-      // Held, then the ground gave way (a slab cracking under the load):
-      // push on until it has sunk. 20 readings (500 steps) in a row: the
-      // push dips for a while after every stop as the lattice catches up.
-      lost = state.result === "held" && kPa < 0.5 * target ? lost + 1 : 0;
-      if (lost >= 20) { state.result = "loading"; state.gaveWay = true; delete state.settlement; }
-      if (state.result === "loading" && travel >= S / 2) { state.result = "sank"; exp.done = true; }
+      if (state.result === "loading" && travel >= S / 2) { state.result = "sank"; state.gaveWay = reached; exp.done = true; }
       return { strain: step * params.dt, stress: travel * h * 1000 };
     },
   };

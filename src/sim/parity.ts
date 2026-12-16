@@ -1,5 +1,6 @@
 import { CpuSolver } from "./cpu";
 import { latticePullTest, pressTest, type Experiment } from "./experiments";
+import { helmetTest } from "./helmet";
 import { createGpuSolver, MAX_STEPS_PER_BATCH } from "./gpu";
 import { STATE_STRIDE, type Lattice } from "./lattice";
 import { materialByName } from "./materials";
@@ -36,6 +37,8 @@ export const PARITY_BANDS = { position: 0.01, force: 0.02 };
 export const PARITY_CASES: { name: string; make: () => Experiment }[] = [
   { name: "steel pull past yield", make: () => latticePullTest({ materialId: materialByName("mild steel").id, width: 4, length: 12, strainRate: 0.05, maxStrain: 1 }) },
   { name: "clay press", make: () => pressTest({ materialId: materialByName("modelling clay").id, size: [6, 6, 6], strainRate: 0.2 }) },
+  // Two materials, the ball, and the floor.
+  { name: "small helmet", make: () => helmetTest({ materialId: materialByName("ABS").id, liner: "helmet foam", thickness: 3, height: 1, radius: 6 }) },
 ];
 
 /** How far apart two lattices built the same way have ended up. */

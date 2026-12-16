@@ -63,19 +63,23 @@ export class CpuSolver {
         // Only squeeze beyond the break strain counts: a bar pulled apart is
         // squeezed sideways too (by a quarter of its stretch), and that must
         // not make it stronger in tension.
-        const bT = Math.min(mats[mo + 3], mats[jo + 3]);
+        // Between two materials the joint is as stiff as the softer one. The
+        // stiffer one's strain limits stretch by the same ratio, so the lower
+        // stress decides, not the lower strain.
+        const kL = Math.min(mats[mo], mats[jo]);
+        const ri = mats[mo] / kL, rj = mats[jo] / kL;
+        const bT = Math.min(mats[mo + 3] * ri, mats[jo + 3] * rj);
         const sq = p.squeeze * Math.max(0, 0.5 * (cur[b + 8] + cur[c + 8]) - bT);
         const breakT = (bT + sq) * v;
-        const breakC = Math.min(mats[mo + 5], mats[jo + 5]) * v;
+        const breakC = Math.min(mats[mo + 5] * ri, mats[jo + 5] * rj) * v;
         const e = (len - rest) / rest;
         if (e > breakT || e < -breakC || Tb >= melt) {
           nbr[k] = -1;
           continue;
         }
-        const kL = Math.min(mats[mo], mats[jo]);
-        const y0 = Math.min(mats[mo + 1], mats[jo + 1]) * warm;
+        const y0 = Math.min(mats[mo + 1] * ri, mats[jo + 1] * rj) * warm;
         const hard = Math.min(mats[mo + 2], mats[jo + 2]);
-        const yC = Math.min(mats[mo + 4], mats[jo + 4]) * warm;
+        const yC = Math.min(mats[mo + 4] * ri, mats[jo + 4] * rj) * warm;
         const pl = yieldBond(e, plastic[k], y0, yC, hard);
         plastic[k] = pl;
         const ee = e - pl;

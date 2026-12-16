@@ -1,6 +1,7 @@
 import type { BendExperiment } from "../sim/bend";
 import type { MechanismExperiment } from "../sim/mechanisms";
 import type { BridgeExperiment } from "../sim/bridge";
+import type { HelmetExperiment } from "../sim/helmet";
 import type { BenchKind } from "../core/types";
 import { meltedFraction, type ContainerExperiment, type DropExperiment, type Experiment, type ProjectileExperiment, type Sample, type TestbedExperiment } from "../sim/experiments";
 import {
@@ -79,6 +80,11 @@ export const MEASURES: Record<BenchKind, MeasureDef[]> = {
     { id: "carried", label: "Load carried across", unit: "kg" },
     { id: "breakLoad", label: "Load that broke it", unit: "kg" },
     { id: "loadPerGram", label: "Breaking load per gram of bridge", unit: "g" },
+  ],
+  helmet: [
+    { id: "peak", label: "Peak on the head", unit: "g-force" },
+    { id: "stopping", label: "Stopping distance", unit: "mm" },
+    { id: "mass", label: "Helmet mass", unit: "g" },
   ],
   bend: [
     { id: "stiffness", label: "Stiffness", unit: "N/mm" },
@@ -182,6 +188,13 @@ export function measuresOf(exp: Experiment, samples: readonly Sample[]): Record<
     }
     case "press": put("compressive", compressiveStrength(samples)); break;
     case "impact": put("toughness", impactEnergy(samples)); break;
+    case "helmet": {
+      const s = (exp as HelmetExperiment).helmet;
+      put("peak", s.peak);
+      put("stopping", s.stopping);
+      put("mass", s.mass);
+      break;
+    }
     case "bridge": {
       const b = (exp as BridgeExperiment).bridge;
       put("sag", b.sink);

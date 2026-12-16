@@ -2,6 +2,7 @@ import beams from "../../data/beams.json";
 import { BEAM_SECTIONS, sectionProperties } from "../sim/bend";
 import mechanisms from "../../data/mechanisms.json";
 import { MECHANISMS } from "../sim/mechanisms";
+import { HELMET } from "../sim/helmet";
 import { BRIDGE_DESIGNS, BRIDGE_LOADS, BUILDER, DEFAULT_BRIDGE_LOAD, RISING } from "../sim/bridge";
 // Bench options: sizes and exaggeration factors, shared by the bench and its panel.
 // Sizes: tensile/press keep the [label, params] pairs the bench reads; the P3
@@ -33,6 +34,8 @@ export const SIZES = {
   mechanism: [["one size", [1]]],
   // The bridge has one span; its Design select picks the bridge.
   bridge: [["48 cm span", [96]]],
+  // The helmet has one head size; its liner thickness is its own select.
+  helmet: [["one size", [1]]],
 } as const;
 
 export const EXAGERATIONS = [1, 10, 100] as const;
@@ -67,7 +70,7 @@ export const TESTBED_FOUNDATIONS: { id: string; label: string }[] = [
   { id: "raft", label: "oak raft on sand" },
   { id: "bedrock", label: "bedrock" },
 ];
-export const TESTBED_PRESSURES = [50, 150, 400] as const;
+export const TESTBED_PRESSURES = [50, 150, 400, 2000] as const;
 export const DEFAULT_TESTBED_FOUNDATION = "sand";
 export const DEFAULT_TESTBED_PRESSURE = 150;
 
@@ -139,6 +142,15 @@ function fmtMm(m: number) {
 export const MECHANISM_CHOICES = MECHANISMS.map((m) => m.label);
 export const MECHANISM_LOADS: readonly number[] = mechanisms.loads;
 export const DEFAULT_MECHANISM_LOAD: number = mechanisms.defaultLoad;
+
+// Helmet scene, from data/helmet.json.
+export const HELMET_LINERS: readonly string[] = HELMET.liners;
+export const DEFAULT_HELMET_LINER = HELMET.defaultLiner;
+/** Liner thickness in voxels, with its label in mm. */
+export const HELMET_THICKNESSES = HELMET.thicknesses.map((t) => ({ t, label: `${t * HELMET.h * 1000} mm` }));
+export const DEFAULT_HELMET_THICKNESS = HELMET.defaultThickness;
+export const HELMET_HEIGHTS: readonly number[] = HELMET.heights;
+export const DEFAULT_HELMET_HEIGHT = HELMET.defaultHeight;
 
 // Bridge scene, from data/bridges.json.
 // The last choice is the student's own design from the builder.

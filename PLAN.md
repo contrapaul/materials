@@ -301,8 +301,40 @@ shape as well as its material (`src/sim/bridge.ts`, `src/specimen/bridge.ts`,
   per gram of bridge. "Broke" is the same rule as a crossing: the cart has
   sunk a tenth of the span. The rise stops at 50 t. Numbers in
   `data/bridges.json` `rising`.
-- Next, to be decided with Paul: members below the deck, the other things in action (helmet,
-  vehicle shell, furniture), stations and jobs.
+- Next, to be decided with Paul: members below the deck, the other things
+  in action (vehicle shell, furniture), stations and jobs.
+
+### 3.10 Helmet scene (started 2026-12-16)
+
+A helmet with a head in it, dropped crown down on a flat steel anvil, as
+helmet standards test them. The number that matters is the worst
+deceleration of the head, in g. Like the bridge, no curve: the voxels' own
+bonds crush, bend and crack (`src/sim/helmet.ts`, `src/specimen/helmet.ts`,
+`data/helmet.json`).
+
+- Choices: shell (any bench material, 5 mm), liner (none, helmet foam,
+  polystyrene packaging foam, rubber, modelling clay, oak), liner thickness
+  (10 to 35 mm), drop height (0.5 to 3 m). "Cut in half" shows the inside.
+- The head is a rigid 5 kg ball pushed in slowly while the rig counts
+  energy, as on the drop tower; push over weight is the g. The head gives a
+  little itself (3 MN/m), which sets the bare-head figure and caps every
+  helmet. Foam packed to 70% flat is solid: the head stops on the anvil
+  with whatever energy is left.
+- Limit shown: 250 g, the EN 1078 bicycle helmet figure; 1.5 m lands at
+  5.4 m/s, that standard's flat-anvil speed.
+- New material "helmet foam" (polystyrene at 60 kg/m3, crushes at 0.6 MPa),
+  on this bench only. Foams get their own bond rules here (steady crush,
+  no bulge), set on pressed blocks.
+- Solver: `StepParams.jointStress`. A bond between two materials used to
+  yield at the lower of their strains, so a stiff shell peeled off foam at
+  almost no load. With it on, the lower stress decides. Off by default:
+  the test bed and the lay-up bench are tuned with the old rule and three
+  of their tests fail with the new one. Moving them over is its own job.
+- Honesty: the foam has no strain-rate effect, the shell is one voxel
+  thick, and the 3 MN/m head is a round figure. Use it to rank helmets, not
+  to quote g figures. It is not a safety tool.
+- Next, to be decided with Paul: a kerb-shaped anvil (it would crack
+  shells), a second drop on the same helmet, stations and jobs.
 
 ---
 
@@ -483,6 +515,7 @@ owned folders. P0 is lead work only.
 
 | Date | Decision |
 |---|---|
+| 2026-12-16 | Paul: "start the helmet scene next". Crown-down drop on an anvil with peak g on the head as the score (3.10), rather than a ball fired at a helmet: it is how helmets are tested, and it makes the lesson clear (too hard and too soft both fail). Bench `helmet-1` on bench K, between the drop tower and the projectile bench. |
 | 2026-12-15 | Paul: "add a load that keeps rising until it breaks". Parked at mid-span, as a model bridge contest does it, so designs compare on one number (3.9). A weak spot elsewhere only shows in a crossing. |
 | 2026-12-15 | Paul: "add the bridge builder next". Members between joints on the bridge's side, mirrored to both sides, with a voxel budget about a Warren truss's worth (3.9). Chosen over free voxel painting: it is how model bridges are made, it teaches triangulation, and it works with a finger. |
 | 2026-12-15 | Paul: "start the bridge scene". First "thing in action" (3.9): a scale-model bridge whose own voxel bonds break (no curve), a cart as a dead load, four designs from data. Bench `bridge-1` on bench J beside the test bed, behind the mechanical checklist. |

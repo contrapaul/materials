@@ -1,0 +1,19 @@
+{
+  "_note": "Helmet scene (things in action, started 2026-12-15): a helmet with a head inside it dropped crown down onto a flat steel anvil, as the standard tests do. The voxels' own bonds crush, bend and crack; no curve. h: voxel size, m. head: radius, voxels (9 cm); mass, kg (a medium test headform is about 5); stiffness, N/m, of a bare head on steel: it sets what a drop does with no helmet, and caps what any helmet can do. shell: thickness, voxels. rim: voxels the helmet reaches past the head's middle. heights: m (1.5 m lands at 5.4 m/s, the flat-anvil speed in bicycle helmet standards). limit: most g allowed on the head; EN 1078 (bicycle helmets) allows 250. push: voxels per simulated second the head is driven in at (a real hit is far too fast for the solver, so the rig pushes slowly and counts energy, as the drop tower does). ramp: steps to reach it; rest: steps the helmet settles after the head stops.",
+  "h": 0.005,
+  "head": {"radius": 18, "mass": 5, "stiffness": 3000000},
+  "shell": 1,
+  "rim": 6,
+  "liners": ["none", "helmet foam", "polystyrene foam", "rubber", "modelling clay", "oak"],
+  "defaultLiner": "helmet foam",
+  "thicknesses": [2, 3, 5, 7],
+  "defaultThickness": 5,
+  "heights": [0.5, 1, 1.5, 2, 3],
+  "defaultHeight": 1.5,
+  "limit": 250,
+  "push": 1,
+  "ramp": 500,
+  "rest": 800,
+  "_foam": "Foam crushes at a steady load and does not bulge, unlike the solids the solver is tuned for, so foams get their own bond rules on this rig. crush: compressive yield strain as a share of strength over stiffness; harden: how much the yield strain grows per unit of crush, as a share of itself (spreads the crush over the rows); tear: strain that tears a bond. Set on pressed 10x10x10 and 20x5x20 blocks: the load holds near the table's compressive strength to 70% flat. packed: the share of its thickness a foam can lose before it is solid and the head has hit bottom.",
+  "foam": {"names": ["helmet foam", "polystyrene foam"], "crush": 0.5, "harden": 2, "tear": 0.5, "packed": 0.7}
+}

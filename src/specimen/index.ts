@@ -26,6 +26,9 @@ import { createLauncherRig, type LauncherRig } from "./launcher";
 import { createMechanismRig, type MechanismRig } from "./mechanisms";
 import { createBridgeRig, type BridgeRig } from "./bridge";
 import type { BridgeExperiment } from "../sim/bridge";
+import { HELMET_MAX_SIZE } from "../sim/helmet";
+import { createHelmetRig, type HelmetRig } from "./helmet";
+import type { HelmetExperiment } from "../sim/helmet";
 import type { MechanismExperiment } from "../sim/mechanisms";
 import type { ProjectileExperiment } from "../sim/experiments";
 
@@ -60,9 +63,10 @@ export function createRigView(exp: Experiment): RigView {
   const displayHeight = rigs.displayHeight[exp.kind];
   // The scale keeps one size per voxel (its largest cube is 8 voxels), so a
   // bigger block looks bigger on the pan.
+  // The helmet too: the head stays the same size whatever the liner.
   // Smart rigs keep one size per voxel down to smartMinVoxels, so a small
   // specimen (the thermoelectric module) is not blown up to fill the view.
-  const scale = displayHeight / (exp.kind === "scale" ? 8 : exp.kind === "smart" ? Math.max(maxDim, rigs.smartMinVoxels) : maxDim);
+  const scale = displayHeight / (exp.kind === "scale" ? 8 : exp.kind === "smart" ? Math.max(maxDim, rigs.smartMinVoxels) : exp.kind === "helmet" ? HELMET_MAX_SIZE : maxDim);
 
   const group = new THREE.Group();
   group.scale.setScalar(scale);
@@ -119,6 +123,7 @@ export function createRigView(exp: Experiment): RigView {
   let smartRig: SmartRig | null = null;
   let mechRig: MechanismRig | null = null;
   let bridgeRig: BridgeRig | null = null;
+  let helmetRig: HelmetRig | null = null;
 
   if (exp.kind === "tensile" || exp.kind === "layup") {
     // Held rows run up from y = 0, so the grip is the highest held row + 1.
@@ -171,6 +176,8 @@ export function createRigView(exp: Experiment): RigView {
     mechRig = createMechanismRig(exp as MechanismExperiment);
   } else if (exp.kind === "bridge") {
     bridgeRig = createBridgeRig(exp as BridgeExperiment);
+  } else if (exp.kind === "helmet") {
+    helmetRig = createHelmetRig(exp as HelmetExperiment, maxX);
   } else {
     scaleRig = createScaleMachine({ size: maxX });
   }
@@ -180,7 +187,10 @@ export function createRigView(exp: Experiment): RigView {
   else if (hotplateRig) mesh.position.y = 0.62;
   else if (multimeterRig) mesh.position.y = 0.86;
 
-  if (bridgeRig) {
+  if (helmetRig) {
+    mesh.position.y = helmetRig.lift();
+    group.add(helmetRig.group);
+  } else if (bridgeRig) {
     // The bridge spans the gap at the top of its banks.
     mesh.position.y = bridgeRig.lift;
     group.add(bridgeRig.group);
@@ -217,6 +227,7 @@ export function createRigView(exp: Experiment): RigView {
   const pos = new Float32Array(L.n * 3);
   const hidden = new Uint8Array(L.n);
   let showStress = false;
+  let cut = false;
   const tmpPos: [number, number, number] = [0, 0, 0];
   const sp: [number, number, number] = [1, 1, 1];
   // Per-node turn (unit quaternion), kept across frames so a node with too
@@ -374,7 +385,8 @@ export function createRigView(exp: Experiment): RigView {
       const mat2 = materialById(L.nodeU[i * 4]!);
       const _melted = isHeat && puddleCentre && mat2.melt !== null && L.state[b + 9]! >= mat2.melt;
       _p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-      let gone = (container !== null && L.state[b + 10] === 1) || hidden[i] === 1;
+      let gone = (container !== null && L.state[b + 10] === 1) || hidden[i] === 1
+        || (cut && helmetRig !== null && L.cell[i * 3 + 2]! > helmetRig.cutZ);
       if (dust) {
         // Cut away, or knocked fully loose (a held node stays: it is the rig).
         // Damage is 1 when every bond has broken; both solvers write it,
@@ -506,6 +518,10 @@ export function createRigView(exp: Experiment): RigView {
     if (smartRig) smartRig.update(maxTop);
     if (mechRig) mechRig.update();
     if (bridgeRig) bridgeRig.update();
+    if (helmetRig) {
+      helmetRig.update(cut);
+      mesh.position.y = helmetRig.lift();
+    }
 
     if (container && contentsMesh && containerRig) {
       // Contents box: inside the walls, from the cavity floor to the level.
@@ -576,11 +592,13 @@ export function createRigView(exp: Experiment): RigView {
     hidden,
     get showStress() { return showStress; },
     set showStress(on: boolean) { showStress = on; },
+    get cut() { return cut; },
+    set cut(on: boolean) { cut = on; },
     dispose() {
       geo.dispose(); mat.dispose();
       tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();
       furnaceRig?.dispose(); expansionRig?.dispose(); hotplateRig?.dispose(); multimeterRig?.dispose();
-      testbedRig?.dispose(); dropRig?.dispose(); launcherRig?.dispose(); containerRig?.dispose(); smartRig?.dispose(); mechRig?.dispose(); bridgeRig?.dispose();
+      testbedRig?.dispose(); dropRig?.dispose(); launcherRig?.dispose(); containerRig?.dispose(); smartRig?.dispose(); mechRig?.dispose(); bridgeRig?.dispose(); helmetRig?.dispose();
       contentsMesh?.geometry.dispose(); contentsMat?.dispose();
       streamMesh?.geometry.dispose(); streamMat?.dispose();
       dustMesh?.geometry.dispose(); dustMat?.dispose();

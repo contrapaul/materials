@@ -10,6 +10,7 @@ import type { BenchDef, BenchSession, Prim } from "../core/types";
 import { bendTest } from "../sim/bend";
 import { mechanismTest, MECHANISMS } from "../sim/mechanisms";
 import { bridgeTest } from "../sim/bridge";
+import { helmetTest } from "../sim/helmet";
 import { loadBuilt, openBridgeBuilder, saveBuilt } from "./builder";
 import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, projectileTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
@@ -19,7 +20,7 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD, DEFAULT_BRIDGE_LOAD, BUILT_DESIGN, RISING_LOAD } from "./options";
+import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD, DEFAULT_BRIDGE_LOAD, BUILT_DESIGN, RISING_LOAD, DEFAULT_HELMET_LINER, DEFAULT_HELMET_THICKNESS, DEFAULT_HELMET_HEIGHT } from "./options";
 import type { Layup } from "../sim/experiments";
 import { scratchTest } from "../sim/scratch";
 import type { Behaviour } from "../sim/smart";
@@ -66,6 +67,9 @@ export interface ActiveBench extends BenchSession {
   /** Bridge scene: index into BRIDGE_DESIGNS, load on the cart in kg (RISING_LOAD: rises until it breaks). */
   bridgeDesign: number;
   bridgeLoad: number;
+  /** Helmet scene: liner material name ("none" for a bare shell) and thickness, voxels. */
+  liner: string;
+  linerThickness: number;
   foundation: string;
   pressure: number;
   dropHeight: number;
@@ -108,6 +112,7 @@ export class Benches {
   private controls: OrbitControls | null = null;
   /** Stress colours on or off; kept from bench to bench. */
   private showStress = false;
+  private cut = true;
 
   constructor(
     readonly defs: BenchDef[],
@@ -199,6 +204,9 @@ export class Benches {
         onMass: (kg) => { this.active && (this.active.dropMass = kg); this.rebuild(); },
         onContents: (id) => { this.active && (this.active.contents = id); this.rebuild(); },
         onExaggeration: (v) => { this.active && (this.active.exaggeration = v); },
+        onLiner: (name) => { this.active && (this.active.liner = name); this.rebuild(); },
+        onThickness: (t) => { this.active && (this.active.linerThickness = t); this.rebuild(); },
+        onCut: (on) => { this.cut = on; if (this.active?.view) this.active.view.cut = on; },
         onShowStress: (on) => { this.showStress = on; if (this.active?.view) this.active.view.showStress = on; },
         onStart: () => { this.active && this.toggleRun(); },
         onReset: () => this.rebuild(),
@@ -211,6 +219,7 @@ export class Benches {
         smartMaterial: smartMaterials(DEFAULT_SMART_BEHAVIOUR)[0]!,
         smartChoice: smartDefaultChoice(DEFAULT_SMART_BEHAVIOUR),
         showStress: this.showStress,
+        cut: this.cut,
       },
     );
     this.active = {
@@ -245,9 +254,11 @@ export class Benches {
       mechLoad: DEFAULT_MECHANISM_LOAD,
       bridgeDesign: 0,
       bridgeLoad: DEFAULT_BRIDGE_LOAD,
+      liner: DEFAULT_HELMET_LINER,
+      linerThickness: DEFAULT_HELMET_THICKNESS,
       foundation: DEFAULT_TESTBED_FOUNDATION,
       pressure: DEFAULT_TESTBED_PRESSURE,
-      dropHeight: DEFAULT_DROP_HEIGHT,
+      dropHeight: def.kind === "helmet" ? DEFAULT_HELMET_HEIGHT : DEFAULT_DROP_HEIGHT,
       dropMass: DEFAULT_DROP_MASS,
       contents: DEFAULT_CONTAINER_CONTENTS,
       debris: createDebris(this.physics.world, this.physics.rapier, this.scene, benchTopFor(def, this.physics.prims)),
@@ -338,6 +349,7 @@ export class Benches {
     const exp = this.makeExperiment(a.def, a.materialId, a.sizeIndex, a.furnaceT, a);
     const view = createRigView(exp);
     view.showStress = this.showStress;
+    view.cut = this.cut;
     view.group.position.set(...a.def.pos);
     view.group.rotation.y = a.def.facing;
     this.group.add(view.group);
@@ -516,6 +528,9 @@ export class Benches {
       const ball = PROJECTILE_BALLS[opts?.ballIndex ?? DEFAULT_PROJECTILE_BALL] ?? PROJECTILE_BALLS[DEFAULT_PROJECTILE_BALL];
       return projectileTest({ materialId, thickness: pick[1][0], radius: ball.radius, mass: ball.mass, speed: opts?.ballSpeed ?? DEFAULT_PROJECTILE_SPEED });
     }
+    if (def.kind === "helmet") {
+      return helmetTest({ materialId, liner: opts?.liner ?? DEFAULT_HELMET_LINER, thickness: opts?.linerThickness ?? DEFAULT_HELMET_THICKNESS, height: opts?.dropHeight ?? DEFAULT_HELMET_HEIGHT });
+    }
     if (def.kind === "bridge") {
       const design = opts?.bridgeDesign ?? 0;
       const load = opts?.bridgeLoad ?? DEFAULT_BRIDGE_LOAD;
@@ -562,6 +577,7 @@ export function finishedRun(a: ActiveBench): FinishedRun {
     kind === "testbed" ? a.foundation
     : kind === "layup" ? (a.fibreId ? `${materialById(a.fibreId).name} ${a.layup}` : "epoxy")
     : kind === "smart" ? a.smartMaterial
+    : kind === "helmet" ? `${materialById(a.materialId).name} shell, ${a.liner === "none" ? "no liner" : `${a.liner} liner`}`
     : kind === "mechanism" ? MECHANISMS[a.mechSetup]?.label ?? "mechanism"
     : materialById(a.materialId).name;
   const options: Record<string, string> = {};

@@ -590,6 +590,7 @@ owned folders. P0 is lead work only.
 
 | Date | Decision |
 |---|---|
+| 2026-12-17 | Paul approved the graphics plan with a clean lab look, G1 to G3 first, then look together: `docs/plan/graphics.md` (light and shadow, finishes, machines on every bench, then surfaces, shapes, room, effects). |
 | 2026-12-16 | Furniture scene (3.12): chairs fail at the joints, so joints are a thin layer of weaker material; leaning turns gravity; feet are held. The rising load doubles every 20,000 steps, not the 8,000 of the bridge, to read less high. |
 | 2026-12-16 | Paul: "start the vehicle shell scene next". A car into a wall (3.11), not a ball fired at a panel: the crumple zone and the cabin pull in opposite directions, so there is a design to find, not just a strongest material. Bench `vehicle-1` on bench E beside the scales. |
 | 2026-12-16 | Paul: "start the helmet scene next". Crown-down drop on an anvil with peak g on the head as the score (3.10), rather than a ball fired at a helmet: it is how helmets are tested, and it makes the lesson clear (too hard and too soft both fail). Bench `helmet-1` on bench K, between the drop tower and the projectile bench. |

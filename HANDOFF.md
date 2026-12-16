@@ -2,6 +2,20 @@
 
 Newest entry first.
 
+## 2026-12-16: bench lighting
+
+**Asked (Paul):** fix the bench lighting, which washed out pale materials.
+
+**Found:** two faults, neither of them the room's lamps being too bright.
+- Specimen voxels, flying pieces, dust, container contents and smart rig glows gave three.js sRGB colours as if they were linear, so all were drawn too pale. Now converted.
+- The sun-like key light (`src/render/scene.ts`) was blocked by the ceiling for the room (it added 0 to a bench top) but not for rigs, which ignore shadows. It was the brightest light on every specimen. A room can now set `lighting.sun`; the training room has 0. Left out, it is 2.2 as before. The editor's lighting panel has the field.
+
+**Decided:** room lamps unchanged. Brighter ceiling panels were tried (12, 20, 30) and wash sand out again.
+
+**Checked:** browser, WebGPU, test bed, top face, RGB. Sand was 237 234 227, now 218 208 176 (table 216 195 142). Bedrock 169 166 163 (table 141 138 136). Clay 146 87 66 (table 122 70 48). Looked at the test bed, tensile, furnace (cold and hot), container, helmet, bridge, smart and hardness benches. No console errors. A test checks a specimen is drawn in its table colour. `npm run check`: green, 676 passed.
+
+**Not done:** rigs still cast no shadow on the bench. Dark machines (the furnace, the tensile frame) have less contrast against the black laminate than before. Not checked: drop, impact, bend, press, projectile, mechanism, lay-up, scale, expansion, hot plate, multimeter; the building test room, which keeps its sun. Converting colours takes about 1 ms for 32,768 voxels on this Mac at worst; not timed on a phone.
+
 ## 2026-12-16: wood and rubber mat benches
 
 **Asked (Paul):** before changing the bench lighting, a few bench variants, including wood tops and a green anti-slip rubber mat on a steel bench, both far less reflective than the default.

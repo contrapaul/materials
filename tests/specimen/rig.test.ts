@@ -1,3 +1,5 @@
+import { materialByName } from "../../src/sim/materials";
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { createRigView } from "../../src/specimen/index";
 import { tensileTest, pressTest } from "../../src/sim/experiments";
@@ -96,6 +98,15 @@ describe("P4 heat rig views", () => {
     for (let i = 0; i < lattice.n; i++) lattice.state[i * STATE_STRIDE + 9] = 700; // all melted
     const view = createRigView(exp);
     view.update(1);
+    view.dispose();
+  });
+
+  it("draws a specimen in its table colour", () => {
+    const m = materialByName("sand");
+    const view = createRigView(pressTest({ materialId: m.id, size: [3, 3, 3] }));
+    const c = new THREE.Color();
+    (view.voxels as THREE.InstancedMesh).getColorAt(0, c);
+    expect(`#${c.getHexString()}`).toBe(m.color);
     view.dispose();
   });
 });

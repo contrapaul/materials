@@ -424,6 +424,7 @@ function lightingFields(host: HTMLElement, f: Facility, change: (p: object) => v
   row(host, "ambient", colorInput(l.ambient, (v) => change({ ambient: v })));
   row(host, "ambientIntensity", numInput(l.ambientIntensity, 0.1, (n) => change({ ambientIntensity: n })));
   row(host, "background", colorInput(l.background, (v) => change({ background: v })));
+  row(host, "sun", numInput(l.sun ?? 2.2, 0.1, (n) => change({ sun: n })));
 }
 
 function metaFields(host: HTMLElement, f: Facility, change: (p: object) => void) {

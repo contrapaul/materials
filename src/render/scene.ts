@@ -18,6 +18,8 @@ export interface SceneOptions {
   shadowRadius?: number;
   /** Shadow map size in pixels, a power of two. */
   shadowMap?: number;
+  /** Strength of the key light; 0 leaves it and its shadows out. */
+  sun?: number;
 }
 
 function toneMappingFor(name: string): THREE.ToneMapping {
@@ -50,16 +52,19 @@ export function createRenderer(
 
   // Soft fill from sky and floor, then one key with shadows.
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c2cc, 0.9));
-  const key = new THREE.DirectionalLight(0xffffff, 2.2);
-  key.position.set(6, 12, 4);
-  key.castShadow = preset.shadows;
-  const shadow = Math.min(opts.shadowMap ?? 1024, preset.shadowMapMax);
-  key.shadow.mapSize.set(shadow, shadow);
-  const r = opts.shadowRadius ?? 12;
-  key.shadow.camera.left = key.shadow.camera.bottom = -r;
-  key.shadow.camera.right = key.shadow.camera.top = r;
-  key.shadow.camera.updateProjectionMatrix();
-  scene.add(key);
+  const sun = opts.sun ?? 2.2;
+  if (sun > 0) {
+    const key = new THREE.DirectionalLight(0xffffff, sun);
+    key.position.set(6, 12, 4);
+    key.castShadow = preset.shadows;
+    const shadow = Math.min(opts.shadowMap ?? 1024, preset.shadowMapMax);
+    key.shadow.mapSize.set(shadow, shadow);
+    const r = opts.shadowRadius ?? 12;
+    key.shadow.camera.left = key.shadow.camera.bottom = -r;
+    key.shadow.camera.right = key.shadow.camera.top = r;
+    key.shadow.camera.updateProjectionMatrix();
+    scene.add(key);
+  }
 
   function resize() {
     const w = window.innerWidth;

@@ -37,7 +37,7 @@ if (params.get("from") === "editor") {
   document.getElementById("hud")!.append(back);
 }
 
-const { renderer, scene, camera } = createRenderer(canvas, { fog: [30, 80] });
+const { renderer, scene, camera } = createRenderer(canvas, { fog: [30, 80], sun: room.lighting?.sun });
 const { rapier, world } = await createPhysics();
 for (const e of await preloadModels(room)) console.warn(`[model] ${e}`);
 const facility = buildFacility(room, scene, rapier, world);

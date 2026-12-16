@@ -115,6 +115,9 @@ export interface FacilityLighting {
   ambient: string;
   ambientIntensity: number;
   background: string;
+  /** Strength of the sun-like key light; 2.2 if left out. 0 for a closed
+   *  room: rigs ignore shadows, so it would reach them through the ceiling. */
+  sun?: number;
 }
 
 /** The kinds of bench. impact is the Charpy-style striker, hardness the

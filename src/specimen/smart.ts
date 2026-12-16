@@ -106,7 +106,7 @@ function buildShapeMemory(group: THREE.Group, pieces: THREE.Mesh[], _dims: Smart
     group,
     update() {
       const [r, g, bl] = waterTintRgb(s.waterColdColour as string, s.waterWarmColour as string, sm.bath ?? 20);
-      waterMat.color.setRGB(r, g, bl);
+      waterMat.color.setRGB(r, g, bl, THREE.SRGBColorSpace);
     },
     dispose() {
       pieces.forEach((p) => p.geometry.dispose());
@@ -139,8 +139,8 @@ function buildPhotochromic(
         return;
       }
       const [r, g, bl] = hexToRgb((isUV ? s.lampVioletColour : s.lampWhiteColour) as string);
-      headMat.emissive.setRGB(r, g, bl); headMat.emissiveIntensity = isUV ? 1.4 : 0.8;
-      glowMat.color.setRGB(r, g, bl); glowMat.emissive.setRGB(r, g, bl);
+      headMat.emissive.setRGB(r, g, bl, THREE.SRGBColorSpace); headMat.emissiveIntensity = isUV ? 1.4 : 0.8;
+      glowMat.color.setRGB(r, g, bl, THREE.SRGBColorSpace); glowMat.emissive.setRGB(r, g, bl, THREE.SRGBColorSpace);
       glowMat.emissiveIntensity = isUV ? 1.6 : 0.7;
     },
     dispose() {

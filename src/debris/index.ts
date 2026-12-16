@@ -204,7 +204,7 @@ export function createDebris(
         const count = piece.positions.length;
         for (let i = 0; i < count; i++) {
           const c = piece.colours[i] ?? piece.colours[0] ?? [0.7, 0.7, 0.7];
-          mesh.setColorAt(mesh.count + i, _c.setRGB(c[0], c[1], c[2]));
+          mesh.setColorAt(mesh.count + i, _c.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace));
         }
         chunks.push({ body, count, offsets, asleepSince: 0, frozen: false });
         mesh.count += count;
@@ -268,7 +268,7 @@ export function createDebris(
         _im.makeScale(scale * DEBRIS.grainSize, scale * DEBRIS.grainSize, scale * DEBRIS.grainSize);
         _im.setPosition(g.x, g.y, g.z);
         grainMesh.setMatrixAt(k, _im);
-        grainMesh.setColorAt(k, _c.setRGB(g.rgb[0], g.rgb[1], g.rgb[2]));
+        grainMesh.setColorAt(k, _c.setRGB(g.rgb[0], g.rgb[1], g.rgb[2], THREE.SRGBColorSpace));
         k++;
       }
       grainMesh.count = k;

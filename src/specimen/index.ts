@@ -324,6 +324,7 @@ export function createRigView(exp: Experiment): RigView {
       }
       if (sink === Infinity) sink = 0;
     }
+    let lastR = -1, lastG = -1, lastB = -1;
     for (let i = 0; i < L.n; i++) {
       nodePos(i, tmpPos, exaggeration);
       tmpPos[1] -= sink;
@@ -434,7 +435,11 @@ export function createRigView(exp: Experiment): RigView {
         const [r, g, bl] = thermalColourRgb(L.state[b + 9]!, tuning.roomTemp, Math.max(tuning.roomTemp + 1, maxTemp), rigs.thermalColdColour, rigs.thermalHotColour);
         cr = r; cg = g; cb = bl;
       }
-      _col.setRGB(cr, cg, cb);
+      // Most neighbours share a colour, so convert only when it changes.
+      if (cr !== lastR || cg !== lastG || cb !== lastB) {
+        _col.setRGB(cr, cg, cb, THREE.SRGBColorSpace);
+        lastR = cr; lastG = cg; lastB = cb;
+      }
       mesh.setColorAt(i, _col);
 
       if (L.nodeU[i * 4 + 1] === 2) { meanTopY += pos[i * 3 + 1]; topCount++; }
@@ -452,7 +457,7 @@ export function createRigView(exp: Experiment): RigView {
       dust.grains.forEach((g, n) => {
         _m.compose(_p.set(g.x, g.y, g.z), _q, _s.set(1, 1, 1));
         dustMesh!.setMatrixAt(n, _m);
-        dustMesh!.setColorAt(n, _col.setRGB(g.rgb[0], g.rgb[1], g.rgb[2]));
+        dustMesh!.setColorAt(n, _col.setRGB(g.rgb[0], g.rgb[1], g.rgb[2], THREE.SRGBColorSpace));
       });
       dustMesh.count = dust.grains.length;
       dustMesh.instanceMatrix.needsUpdate = true;
@@ -462,7 +467,7 @@ export function createRigView(exp: Experiment): RigView {
     // furnace: inner walls glow with the block's surface temperature
     if (furnaceRig) {
       const glow = temperatureColourRgb([0.05, 0.05, 0.05], maxTemp === -Infinity ? 0 : maxTemp, rigs.heatStops);
-      furnaceRig.glowMaterial.emissive.setRGB(glow[0], glow[1], glow[2]);
+      furnaceRig.glowMaterial.emissive.setRGB(glow[0], glow[1], glow[2], THREE.SRGBColorSpace);
     }
     // expansion: dial gauge needle follows the bar's growth (mm, times exaggeration)
     if (expansionRig) {
@@ -529,7 +534,7 @@ export function createRigView(exp: Experiment): RigView {
       const height = Math.max(0, container.level - 1);
       const fraction = eatenFraction(container.lost, startingMass);
       const [cr, cg, cb] = tintContents(container.contents.colour, container.contents.rust, fraction);
-      contentsMat!.color.setRGB(cr, cg, cb);
+      contentsMat!.color.setRGB(cr, cg, cb, THREE.SRGBColorSpace);
       contentsMesh.visible = height > 0.02;
       contentsMesh.scale.set(nx - 2, height, nz - 2);
       contentsMesh.position.set((nx - 1) / 2, 1 + height / 2, (nz - 1) / 2);
@@ -569,7 +574,7 @@ export function createRigView(exp: Experiment): RigView {
         streamMesh.count = k;
         streamMesh.instanceMatrix.needsUpdate = true;
         // Colour the cubes like the contents, but slightly darker.
-        streamMat!.color.setRGB(cr * 0.9, cg * 0.9, cb * 0.9);
+        streamMat!.color.setRGB(cr * 0.9, cg * 0.9, cb * 0.9, THREE.SRGBColorSpace);
       }
     }
   }

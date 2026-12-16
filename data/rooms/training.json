@@ -103,7 +103,7 @@
     { "id": "ceiling-b", "kind": "rect", "pos": [3, 3.38, -1], "rot": [0, 0, 0], "colour": "#ffffff", "intensity": 6, "range": 6, "rectSize": [2.2, 1.2] },
     { "id": "warm-fill", "kind": "point", "pos": [0, 2.6, 2.5], "colour": "#fff2dd", "intensity": 14, "range": 9 }
   ],
-  "lighting": { "ambient": "#dfe6ee", "ambientIntensity": 0.55, "background": "#dfe5ec" },
+  "lighting": { "ambient": "#dfe6ee", "ambientIntensity": 0.55, "background": "#dfe5ec", "sun": 0 },
   "playerStart": { "pos": [0, 0, 0.5], "yaw": 0 },
   "benches": [
     { "id": "tensile-1", "requires": ["material-properties", "chemical"], "kind": "tensile", "pos": [-3, 0.92, -3.8], "facing": 0, "reach": 1.8 },

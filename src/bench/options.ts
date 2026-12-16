@@ -3,6 +3,8 @@ import { BEAM_SECTIONS, sectionProperties } from "../sim/bend";
 import mechanisms from "../../data/mechanisms.json";
 import { MECHANISMS } from "../sim/mechanisms";
 import { HELMET } from "../sim/helmet";
+import { VEHICLE } from "../sim/vehicle";
+import { FURNITURE } from "../sim/furniture";
 import { BRIDGE_DESIGNS, BRIDGE_LOADS, BUILDER, DEFAULT_BRIDGE_LOAD, RISING } from "../sim/bridge";
 // Bench options: sizes and exaggeration factors, shared by the bench and its panel.
 // Sizes: tensile/press keep the [label, params] pairs the bench reads; the P3
@@ -36,6 +38,9 @@ export const SIZES = {
   bridge: [["48 cm span", [96]]],
   // The helmet has one head size; its liner thickness is its own select.
   helmet: [["one size", [1]]],
+  // One car; its sheet thicknesses are their own selects.
+  vehicle: [["one size", [1]]],
+  furniture: [["one size", [1]]],
 } as const;
 
 export const EXAGERATIONS = [1, 10, 100] as const;
@@ -151,6 +156,30 @@ export const HELMET_THICKNESSES = HELMET.thicknesses.map((t) => ({ t, label: `${
 export const DEFAULT_HELMET_THICKNESS = HELMET.defaultThickness;
 export const HELMET_HEIGHTS: readonly number[] = HELMET.heights;
 export const DEFAULT_HELMET_HEIGHT = HELMET.defaultHeight;
+
+// Vehicle scene, from data/vehicle.json: sheet thicknesses in mm, speeds in km/h.
+export const VEHICLE_FRONTS: readonly number[] = VEHICLE.fronts;
+export const DEFAULT_VEHICLE_FRONT = VEHICLE.defaultFront;
+export const VEHICLE_CABINS: readonly number[] = VEHICLE.cabins;
+export const DEFAULT_VEHICLE_CABIN = VEHICLE.defaultCabin;
+export const VEHICLE_SPEEDS: readonly number[] = VEHICLE.speeds;
+export const DEFAULT_VEHICLE_SPEED = VEHICLE.defaultSpeed;
+
+// Furniture scene, from data/furniture.json: the panel's selects, with the
+// load "rising" as RISING_LOAD like the bridge's.
+export interface ChairChoice { design: number; thickness: number; joint: number; move: number; load: number }
+export const DEFAULT_CHAIR: ChairChoice = {
+  design: FURNITURE.defaultDesign, thickness: FURNITURE.defaultThickness, joint: FURNITURE.defaultJoint,
+  move: FURNITURE.defaultMove, load: FURNITURE.defaultLoad,
+};
+const labels = (list: readonly { label: string }[]): [string, number][] => list.map((x, i) => [x.label, i]);
+export const CHAIR_SELECTS: { name: string; key: keyof ChairChoice; options: () => [string, number][] }[] = [
+  { name: "Design", key: "design", options: () => labels(FURNITURE.designs) },
+  { name: "Leg thickness", key: "thickness", options: () => FURNITURE.thicknesses.map((t) => [`${t * FURNITURE.h * 1000} mm`, t]) },
+  { name: "Joints", key: "joint", options: () => labels(FURNITURE.joints) },
+  { name: "Sitter", key: "load", options: () => [...FURNITURE.loads.map((kg): [string, number] => [`${kg} kg`, kg]), [FURNITURE.rising.label, RISING_LOAD]] },
+  { name: "Sitter does", key: "move", options: () => labels(FURNITURE.moves) },
+];
 
 // Bridge scene, from data/bridges.json.
 // The last choice is the student's own design from the builder.

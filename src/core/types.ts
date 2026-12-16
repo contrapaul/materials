@@ -122,7 +122,7 @@ export interface FacilityLighting {
 
 /** The kinds of bench. impact is the Charpy-style striker, hardness the
  *  indenter, scale the weigh station (P3). More arrive in P4 to P6. */
-export const BENCH_KINDS = ["tensile", "press", "impact", "hardness", "scale", "furnace", "expansion", "hotplate", "multimeter", "testbed", "drop", "container", "layup", "smart", "projectile", "bend", "mechanism", "bridge", "helmet"] as const;
+export const BENCH_KINDS = ["tensile", "press", "impact", "hardness", "scale", "furnace", "expansion", "hotplate", "multimeter", "testbed", "drop", "container", "layup", "smart", "projectile", "bend", "mechanism", "bridge", "helmet", "vehicle", "furniture"] as const;
 export type BenchKind = (typeof BENCH_KINDS)[number];
 
 /** A test station: walk up, press use, and the view moves to its camera. */
@@ -271,7 +271,7 @@ export interface RigView {
   /** Tint each voxel by how loaded it is. Off: material colour, darkened
    *  only where bonds have broken. Set by the bench. */
   showStress: boolean;
-  /** Helmet scene: draw only the back half, to see inside. Set by the bench. */
+  /** Helmet and vehicle scenes: draw only the back half, to see inside. Set by the bench. */
   cut: boolean;
 }
 

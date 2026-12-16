@@ -60,6 +60,8 @@ export const SAMPLE_UNITS: Record<BenchKind, { x: string; y: string }> = {
   mechanism: { x: "mm", y: "mm" },
   bridge: { x: "mm", y: "mm" },
   helmet: { x: "mm", y: "g-force" },
+  vehicle: { x: "mm", y: "g-force" },
+  furniture: { x: "mm", y: "kg" },
 };
 
 import type { Island } from "./islands";

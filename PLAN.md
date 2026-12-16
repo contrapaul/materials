@@ -344,6 +344,73 @@ bonds crush, bend and crack (`src/sim/helmet.ts`, `src/specimen/helmet.ts`,
 - Next, to be decided with Paul: a kerb-shaped anvil (it would crack
   shells), a second drop on the same helmet, stations and jobs.
 
+### 3.11 Vehicle shell scene (started 2026-12-16)
+
+A full-size car driven nose first into a solid wall. The driver needs two
+things at once: a gentle enough stop, and a cabin still long enough to sit
+in. No curve: the voxels' own bonds bend, crush and crack
+(`src/sim/vehicle.ts`, `src/specimen/vehicle.ts`, `data/vehicle.json`).
+
+- Choices: body material (any bench material), sheet thickness of the
+  crumple zone (0.5 to 4 mm) and of the cabin (1 to 5 mm), speed (30 to
+  100 km/h). "Cut in half" shows the inside.
+- The car stands on its nose on the solver's floor, which is the wall; the
+  view lays it on its wheels. The tail is pushed in slowly while the rig
+  counts energy, as for the helmet. The load is read at the wall: pushing
+  the tail also has to overcome the solver's damping, which at first was
+  more than half of the reading.
+- Sheet is far thinner than a 5 cm voxel, so wall voxels stand for sheet of
+  the chosen thickness (`sheetOf`, made-up materials with ids 60 to 62).
+  `fold` is calibrated, not derived: a car with a 1 mm steel nose stops
+  from 50 km/h in about half a metre at about 30 g.
+- Limits shown: 40 g and 15% of the cabin's length. Round design figures,
+  not a standard.
+- At 50 km/h, nose / cabin: steel 1 / 3 mm 31 g, survives; steel 4 / 5 mm
+  79 g, too stiff; steel 4 / 1 mm 25 g but 42% of the cabin gone;
+  aluminium 1 / 3 mm 39 g at a third of the body mass; titanium 1 / 3 mm
+  111 g; glass shatters. At 64 km/h steel 1 / 3 mm just fails (43 g) and
+  1 / 5 mm survives (35 g).
+- Honesty: folded sheet does not press on itself, there is no strain-rate
+  effect, and the driver is taken to slow down exactly with the cabin (no
+  belt stretch or airbag). Use it to rank designs, not to quote figures.
+- Next, to be decided with Paul: a side impact, two cars meeting, a
+  material of its own for the nose, stations and jobs.
+
+### 3.12 Furniture scene (started 2026-12-16)
+
+A chair that has to survive its sitter: sitting still, leaning back 20
+degrees, or rocking 12 degrees to each side. No curve: the voxels' own
+bonds bend, yield and break (`src/sim/furniture.ts`,
+`src/specimen/furniture.ts`, `data/furniture.json`).
+
+- Choices: material, design (stool, chair, chair with rails, solid sides,
+  two front legs only), leg thickness (40, 60, 80 mm), joints (glued end to
+  end, dowels, mortise and tenon, one piece), the sitter (75 kg to 5 tonnes,
+  or rising until it breaks) and what the sitter does.
+- Joints are the lesson. Where two parts meet there is one layer of voxels
+  as stiff as the material, with a share of its tensile strength (3%, 10%,
+  30%) and no stretch. The shares put the joints in the right order; they
+  are round figures, not measured.
+- The sitter is a dead load on the seat, with 15% on the back when leaning.
+  Leaning turns gravity. The feet are held by stops, so a chair cannot slide
+  or tip over. Collapsed means the seat moved 7% of its height (28 mm).
+- The crash dummy grows with the cube root of the load.
+- Checked by hand: four one-piece oak legs under 600 kg leaning 20 degrees
+  should sway 1.0 mm by bending alone; the chair moves about 2.5 mm, the
+  seat and joints included.
+- Oak, 40 mm legs, leaning back, steady load: glued holds 200 kg and breaks
+  at 250; dowels 650 and 700; dowels with rails 850 and 920; mortise and
+  tenon breaks at 2,400.
+- **The rising load reads high**, because a chair takes time to give way:
+  dowels 770 (about 10 to 20% over), rails 980, glued 370 (about 50% or
+  more over), mortise and tenon 3,340 (at least 40% over). The order is
+  right. A steady load is the fairer test.
+- Honesty: wood is the same in every direction here (no grain), there is no
+  wear from years of use, and legs are thicker than a real chair's. Use it
+  to rank designs, not to quote figures.
+- Next, to be decided with Paul: tipping over, repeated sitting until a
+  joint works loose, a chair builder, a table or shelf, stations and jobs.
+
 ---
 
 ## 4. Curriculum coverage
@@ -523,6 +590,8 @@ owned folders. P0 is lead work only.
 
 | Date | Decision |
 |---|---|
+| 2026-12-16 | Furniture scene (3.12): chairs fail at the joints, so joints are a thin layer of weaker material; leaning turns gravity; feet are held. The rising load doubles every 20,000 steps, not the 8,000 of the bridge, to read less high. |
+| 2026-12-16 | Paul: "start the vehicle shell scene next". A car into a wall (3.11), not a ball fired at a panel: the crumple zone and the cabin pull in opposite directions, so there is a design to find, not just a strongest material. Bench `vehicle-1` on bench E beside the scales. |
 | 2026-12-16 | Paul: "start the helmet scene next". Crown-down drop on an anvil with peak g on the head as the score (3.10), rather than a ball fired at a helmet: it is how helmets are tested, and it makes the lesson clear (too hard and too soft both fail). Bench `helmet-1` on bench K, between the drop tower and the projectile bench. |
 | 2026-12-15 | Paul: "add a load that keeps rising until it breaks". Parked at mid-span, as a model bridge contest does it, so designs compare on one number (3.9). A weak spot elsewhere only shows in a crossing. |
 | 2026-12-15 | Paul: "add the bridge builder next". Members between joints on the bridge's side, mirrored to both sides, with a voxel budget about a Warren truss's worth (3.9). Chosen over free voxel painting: it is how model bridges are made, it teaches triangulation, and it works with a finger. |

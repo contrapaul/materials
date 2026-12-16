@@ -121,6 +121,8 @@
     { "id": "bridge-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "bridge", "pos": [-2.5, 0.92, 0.6], "facing": 0, "reach": 1.8, "camera": { "pos": [-2.3, 1.36, 1.15], "target": [-2.36, 1.0, 0.6] } },
     { "id": "drop-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "drop", "pos": [2.4, 0.92, 0.6], "facing": 0, "reach": 1.8 },
     { "id": "helmet-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "helmet", "pos": [3.2, 0.92, 0.6], "facing": 0, "reach": 1.8, "camera": { "pos": [3.34, 1.3, 1.2], "target": [3.28, 1.05, 0.6] } },
+    { "id": "vehicle-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "vehicle", "pos": [4.95, 0.92, 3.8], "facing": 3.14159, "reach": 1.8, "camera": { "pos": [4.94, 1.26, 3.08], "target": [4.94, 0.94, 3.8] } },
+    { "id": "furniture-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "furniture", "pos": [3.8, 0.92, -3.8], "facing": 0.6, "reach": 1.8, "camera": { "pos": [3.9, 1.36, -2.65], "target": [3.86, 0.94, -3.8] } },
     { "id": "projectile-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "projectile", "pos": [4.0, 0.92, 0.6], "facing": 0, "reach": 1.8 },
     { "id": "container-1", "requires": ["material-properties"], "kind": "container", "pos": [6.55, 0.92, 3.4], "facing": -1.5708, "reach": 1.8 },
     { "id": "layup-1", "requires": ["material-properties", "chemical", "mechanical"], "kind": "layup", "pos": [0, 0.92, -3.8], "facing": 0, "reach": 1.8 },

@@ -1,0 +1,46 @@
+{
+  "_note": "Furniture scene (things in action, started 2026-12-16): a chair that somebody sits on, leans back in or rocks from side to side. The voxels' own bonds bend, yield and break; no curve. h: voxel size, m; thick voxels on purpose: a heavy seat on slender legs takes the solver far too long to settle. size, voxels: width, depth; seat: height of the seat's underside; board: seat thickness; back: height of the back above the seat; rail: height of the rails; slats: [height above the seat, height] of each back slat. designs: legs is four, sides (solid panels) or front (two legs on runners). thicknesses: of legs, rails and back posts, voxels. loads: kg; 75 is a common design weight for an adult. moves: lean, degrees, turns gravity by that much. pad: width of the seat the sitter loads, voxels; backShare: share of the weight on the back when leaning on it. wobble: mm the seat may move and still feel firm. collapse: share of the seat's height it may move before the chair has collapsed. Steps: settle, to ease the load on; swing, to lean back, or for half a rock; hold, the least wait before the chair has held, and patience, the most; still: it has held once the seat moves by no more than this share in 1,000 steps; wreck, the wait after a collapse. damping: the solver's drag.",
+  "h": 0.02,
+  "size": {"width": 21, "depth": 21, "seat": 20, "board": 2, "back": 20, "rail": 7, "slats": [[7, 3], [16, 3]]},
+  "designs": [
+    {"id": "stool", "label": "Stool, four legs", "legs": "four"},
+    {"id": "chair", "label": "Chair, four legs", "legs": "four", "back": true},
+    {"id": "rails", "label": "Chair with rails", "legs": "four", "back": true, "rails": true},
+    {"id": "sides", "label": "Chair with solid sides", "legs": "sides", "back": true},
+    {"id": "cantilever", "label": "Two front legs only", "legs": "front", "back": true}
+  ],
+  "defaultDesign": 1,
+  "thicknesses": [2, 3, 4],
+  "defaultThickness": 2,
+  "_joints": "share: how much of the material's tensile strength the joint holds; it snaps instead of stretching, whatever the material. Round figures that put the joints in the right order, not measured: glue on end grain is very weak, dowels a little better, a mortise and tenon gets near the wood itself.",
+  "joints": [
+    {"id": "butt", "label": "Glued end to end", "share": 0.03},
+    {"id": "dowel", "label": "Dowels", "share": 0.1},
+    {"id": "tenon", "label": "Mortise and tenon", "share": 0.3},
+    {"id": "one", "label": "One piece", "share": 1}
+  ],
+  "defaultJoint": 1,
+  "loads": [75, 150, 300, 600, 1200, 5000],
+  "defaultLoad": 75,
+  "moves": [
+    {"id": "still", "label": "Sits still", "lean": 0},
+    {"id": "back", "label": "Leans back", "lean": 20},
+    {"id": "rock", "label": "Rocks side to side", "lean": 12}
+  ],
+  "defaultMove": 1,
+  "pad": 11,
+  "backShare": 0.15,
+  "wobble": 10,
+  "collapse": 0.07,
+  "settle": 3000,
+  "swing": 4000,
+  "hold": 4000,
+  "still": 0.01,
+  "patience": 60000,
+  "wreck": 1500,
+  "_rising": "As the bridge's (data/bridges.json): start, times the chair's own mass; double, steps for the load to double; the load waits while the seat's movement grows more than givingWay times faster than the load would, until it slows to steady times, and never while it has moved less than ignore of the seat's height. most: kg.",
+  "rising": {"start": 5, "double": 20000, "givingWay": 2.5, "steady": 0.5, "ignore": 0.004, "most": 50000, "label": "Rising until it breaks"},
+  "damping": 0.0015,
+  "_sitter": "Drawn only. person: kg the crash dummy is drawn life size at; it grows with the cube root of the load, up to most times.",
+  "sitter": {"person": 75, "most": 2.2}
+}

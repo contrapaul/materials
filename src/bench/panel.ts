@@ -1,7 +1,7 @@
 import { BENCH_MATERIALS, FAMILIES, materialByName } from "../sim/materials";
 import { SAMPLE_UNITS, type Sample } from "../sim/experiments";
 import { graphWindow, graphPoint } from "./graph";
-import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, HOTPLATE_TEMPS, DEFAULT_HOTPLATE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, PROJECTILE_SPEEDS, DEFAULT_PROJECTILE_SPEED, BEAM_CHOICES, WORKING_LOADS, DEFAULT_WORKING_LOAD, MECHANISM_CHOICES, MECHANISM_LOADS, DEFAULT_MECHANISM_LOAD, BRIDGE_CHOICES, BRIDGE_LOADS, DEFAULT_BRIDGE_LOAD, BUILT_DESIGN, RISING_LOAD, RISING_LABEL, HELMET_LINERS, DEFAULT_HELMET_LINER, HELMET_THICKNESSES, DEFAULT_HELMET_THICKNESS, HELMET_HEIGHTS, DEFAULT_HELMET_HEIGHT } from "./options";
+import { SIZES, EXAGERATIONS, HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, FURNACE_TEMPS, DEFAULT_FURNACE_T, HOTPLATE_TEMPS, DEFAULT_HOTPLATE_T, TESTBED_FOUNDATIONS, TESTBED_PRESSURES, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DROP_HEIGHTS, DROP_MASSES, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, CONTAINER_CONTENTS, DEFAULT_CONTAINER_CONTENTS, LAYUP_FIBRES, DEFAULT_LAYUP_FIBRE, LAYUP_CHOICES, DEFAULT_LAYUP, SMART_BEHAVIOURS, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartChoices, smartDefaultChoice, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, PROJECTILE_SPEEDS, DEFAULT_PROJECTILE_SPEED, BEAM_CHOICES, WORKING_LOADS, DEFAULT_WORKING_LOAD, MECHANISM_CHOICES, MECHANISM_LOADS, DEFAULT_MECHANISM_LOAD, BRIDGE_CHOICES, BRIDGE_LOADS, DEFAULT_BRIDGE_LOAD, BUILT_DESIGN, RISING_LOAD, RISING_LABEL, HELMET_LINERS, DEFAULT_HELMET_LINER, HELMET_THICKNESSES, DEFAULT_HELMET_THICKNESS, HELMET_HEIGHTS, DEFAULT_HELMET_HEIGHT, VEHICLE_FRONTS, DEFAULT_VEHICLE_FRONT, VEHICLE_CABINS, DEFAULT_VEHICLE_CABIN, VEHICLE_SPEEDS, DEFAULT_VEHICLE_SPEED, CHAIR_SELECTS, DEFAULT_CHAIR, type ChairChoice } from "./options";
 import type { Behaviour } from "../sim/smart";
 import type { Layup } from "../sim/experiments";
 import type { BenchKind } from "../core/types";
@@ -36,6 +36,12 @@ export interface PanelCallbacks {
   onLiner?(name: string): void;
   onThickness?(voxels: number): void;
   onCut?(on: boolean): void;
+  /** Vehicle scene: sheet thickness of nose and cabin, mm (the speed is
+   *  onSpeed, km/h). */
+  onFront?(mm: number): void;
+  onCabin?(mm: number): void;
+  /** Furniture scene: one of its selects changed. */
+  onChair?(key: keyof ChairChoice, value: number): void;
   onFoundation?(id: string): void;
   onPressure?(kPa: number): void;
   onHeight?(m: number): void;
@@ -99,7 +105,7 @@ export class BenchPanel {
     // The testbed footing is always steel, and the lay-up and smart rigs
     // have their own selects, so they have no material select.
     if (kind !== "testbed" && kind !== "layup" && kind !== "smart" && kind !== "mechanism") {
-      const matLabel = label(kind === "helmet" ? "Shell" : "Material");
+      const matLabel = label(kind === "helmet" ? "Shell" : kind === "vehicle" ? "Body" : "Material");
       const mat = selectbox();
       // Grouped by family (P8): the list is long.
       for (const fam of FAMILIES) {
@@ -133,7 +139,7 @@ export class BenchPanel {
       el.append(pLabel);
     }
 
-    if (kind === "helmet") {
+    if (kind === "helmet" || kind === "vehicle" || kind === "furniture") {
       const pick = (name: string, options: [string, string][], value: string, change: (v: string) => void) => {
         const l = label(name);
         const s = selectbox();
@@ -143,9 +149,17 @@ export class BenchPanel {
         l.append(s);
         el.append(l);
       };
-      pick("Liner", HELMET_LINERS.map((n) => [n, n]), DEFAULT_HELMET_LINER, (v) => cb.onLiner?.(v));
-      pick("Liner thickness", HELMET_THICKNESSES.map(({ t, label }) => [label, String(t)]), String(DEFAULT_HELMET_THICKNESS), (v) => cb.onThickness?.(Number(v)));
-      pick("Drop height", HELMET_HEIGHTS.map((v) => [`${v} m`, String(v)]), String(DEFAULT_HELMET_HEIGHT), (v) => cb.onHeight?.(Number(v)));
+      if (kind === "furniture") {
+        for (const s of CHAIR_SELECTS) pick(s.name, s.options().map(([text, v]) => [text, String(v)]), String(DEFAULT_CHAIR[s.key]), (v) => cb.onChair?.(s.key, Number(v)));
+      } else if (kind === "vehicle") {
+        pick("Crumple zone", VEHICLE_FRONTS.map((t) => [`${t} mm sheet`, String(t)]), String(DEFAULT_VEHICLE_FRONT), (v) => cb.onFront?.(Number(v)));
+        pick("Cabin", VEHICLE_CABINS.map((t) => [`${t} mm sheet`, String(t)]), String(DEFAULT_VEHICLE_CABIN), (v) => cb.onCabin?.(Number(v)));
+        pick("Speed", VEHICLE_SPEEDS.map((v) => [`${v} km/h`, String(v)]), String(DEFAULT_VEHICLE_SPEED), (v) => cb.onSpeed?.(Number(v)));
+      } else {
+        pick("Liner", HELMET_LINERS.map((n) => [n, n]), DEFAULT_HELMET_LINER, (v) => cb.onLiner?.(v));
+        pick("Liner thickness", HELMET_THICKNESSES.map(({ t, label }) => [label, String(t)]), String(DEFAULT_HELMET_THICKNESS), (v) => cb.onThickness?.(Number(v)));
+        pick("Drop height", HELMET_HEIGHTS.map((v) => [`${v} m`, String(v)]), String(DEFAULT_HELMET_HEIGHT), (v) => cb.onHeight?.(Number(v)));
+      }
     }
 
     if (kind === "drop") {
@@ -195,7 +209,7 @@ export class BenchPanel {
     size.value = String(defaultSize);
     size.addEventListener("change", () => cb.onSize(Number(size.value)));
     sizeLabel.append(size);
-    if (kind !== "smart" && kind !== "bend" && kind !== "mechanism" && kind !== "bridge" && kind !== "helmet") el.append(sizeLabel);
+    if (kind !== "smart" && kind !== "bend" && kind !== "mechanism" && kind !== "bridge" && kind !== "helmet" && kind !== "vehicle" && kind !== "furniture") el.append(sizeLabel);
 
     if (kind === "bridge") {
       const dLabel = label("Design");
@@ -344,7 +358,7 @@ export class BenchPanel {
       el.append(stressLabel);
     }
 
-    if (kind === "helmet") {
+    if (kind === "helmet" || kind === "vehicle") {
       const cutLabel = label("Cut in half");
       const cut = document.createElement("input");
       cut.type = "checkbox";
@@ -522,6 +536,7 @@ export function defaultMaterialId(kind: BenchKind): number {
   if (kind === "drop") return materialByName("glass").id;
   if (kind === "projectile") return materialByName("aluminium").id;
   if (kind === "helmet") return materialByName("ABS").id;
+  if (kind === "furniture") return materialByName("oak").id;
   return materialByName(kind === "press" ? "modelling clay" : "mild steel").id;
 }
 
@@ -542,6 +557,8 @@ const TITLES: Record<BenchKind, string> = {
   mechanism: "Mechanisms",
   bridge: "Bridge",
   helmet: "Helmet drop",
+  vehicle: "Crash test",
+  furniture: "Chair test",
   container: "Container",
   layup: "Lay-up test",
   smart: "Smart materials",

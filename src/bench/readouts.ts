@@ -3,6 +3,8 @@ import type { BendExperiment } from "../sim/bend";
 import type { MechanismExperiment } from "../sim/mechanisms";
 import type { BridgeExperiment } from "../sim/bridge";
 import { HELMET, type HelmetExperiment } from "../sim/helmet";
+import { VEHICLE, type VehicleExperiment } from "../sim/vehicle";
+import { FURNITURE, type FurnitureExperiment } from "../sim/furniture";
 import type { BenchKind } from "../core/types";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
 import { compressiveStrength, elasticSlope } from "../training/measures";
@@ -130,6 +132,8 @@ export function readoutRows(input: ReadoutInput, exp: Experiment): [string, stri
   if (kind === "mechanism") return mechanismReadoutRows(input, exp);
   if (kind === "bridge") return bridgeReadoutRows(input, exp);
   if (kind === "helmet") return helmetReadoutRows(input, exp);
+  if (kind === "vehicle") return vehicleReadoutRows(input, exp);
+  if (kind === "furniture") return furnitureReadoutRows(input, exp);
   if (kind === "container") return containerReadoutRows(input, exp);
   if (kind === "layup") return layupReadoutRows(input);
   if (kind === "smart") return smartReadoutRows(input, exp);
@@ -494,6 +498,44 @@ export function helmetReadoutRows(input: ReadoutInput, exp: Experiment): [string
     ["With no helmet", `${fmt(s.bare, 3)} g-force`],
     ["Stopping distance", `${fmt(s.stopping)} mm`],
     ["Status", !stopped ? (s.stopping > 0 ? "stopping the head" : "ready to drop") : `${s.peak <= HELMET.limit ? "under the limit" : "over the limit"}${s.bottomed ? ", crushed right through" : ""}`],
+  ];
+}
+
+/** Vehicle scene: the worst deceleration of the cabin against the limit, how
+ *  much of the cabin is left, how far it took to stop, and the verdict. The
+ *  driver needs both: a stop gentle enough and room to sit in. */
+export function vehicleReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const s = (exp as VehicleExperiment).vehicle;
+  const faults = [
+    s.peak > VEHICLE.limit ? "stopped too hard" : "",
+    s.intrusion > VEHICLE.space ? "cabin crushed" : "",
+  ].filter(Boolean);
+  return [
+    ["Solver", input.solver],
+    ["Body mass", `${fmt(s.shellMass)} kg`],
+    ["Car mass", `${fmt(s.mass)} kg`],
+    ["Peak on the driver", `${fmt(s.peak, 3)} g-force`],
+    ["Limit", `${VEHICLE.limit} g-force`],
+    ["Cabin length lost", `${fmt(s.intrusion * 100, 2)}% (limit ${VEHICLE.space * 100}%)`],
+    ["Stopping distance", `${fmt(s.stopping)} mm`],
+    ["Status", s.result === "driving" ? (s.stopping > 0 ? "crumpling" : "ready to drive") : faults.length ? faults.join(", ") : "driver survives"],
+  ];
+}
+
+/** Furniture scene: what the chair weighs and costs, who is on it, how far
+ *  the seat has moved, and whether it held. */
+export function furnitureReadoutRows(input: ReadoutInput, exp: Experiment): [string, string][] {
+  const s = (exp as FurnitureExperiment).furniture;
+  const broke = s.result === "collapsed";
+  const status = { sitting: "sitting down", moving: "on the chair", rising: "sitter growing", held: s.rising ? "held the most this rig can load" : s.moved > FURNITURE.wobble ? "holds, but wobbly" : "holds", collapsed: "collapsed" };
+  return [
+    ["Solver", input.solver],
+    ["Chair mass", `${fmt(s.mass)} kg`],
+    ["Material cost", `$${fmt(s.cost)}`],
+    [s.rising ? (broke ? "Load that broke it" : "Load now") : "Sitter", `${fmt(s.load)} kg`],
+    ["Load per kg of chair", `${fmt(s.load / s.mass)} kg`],
+    ["Seat moved", `${fmt(s.moved)} mm (wobbly over ${FURNITURE.wobble})`],
+    ["Status", input.samples.length ? status[s.result] : "ready to sit"],
   ];
 }
 

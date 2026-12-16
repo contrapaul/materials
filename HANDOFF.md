@@ -14,6 +14,59 @@ Newest entry first.
 
 **Not done:** dark machine parts still blend into the black laminate on the scale, impact, bend, expansion, hot plate and multimeter benches. The editor's 3D view ignores `lighting.sun`; only Play shows it. Large pieces landing on the mat have not been seen in the browser.
 
+## 2026-12-16: furniture scene
+
+**Asked (Paul):** "start the furniture scene next".
+
+**Built (PLAN 3.12), in the worktree `materials-furniture`, branch `feat/furniture`:**
+- `src/sim/furniture.ts`, `data/furniture.json`: five chair designs, four kinds of joint, the sitter, the rising load. Bench kind `furniture`, `furniture-1` at [3.8, 0.92, -3.8], beside the press.
+- `src/specimen/furniture.ts`: floor plate and crash dummy. It grows with the load and goes over backwards when the chair collapses.
+- Panel: Design, Leg thickness, Joints, Sitter, Sitter does. Notebook measures `moved`, `mass`, `breakLoad`, `loadPerKg`.
+- The solvers are unchanged. New parity case "chair".
+- Tests: `tests/sim/furniture.test.ts` (6, about 160 s: each runs the solver).
+
+**Decided:**
+- 2 cm voxels and legs of at least 40 mm: finer, thinner legs took the solver too long to settle.
+- A chair has held only once its seat has stopped moving. A fixed wait had passed a glued chair that was still falling.
+- The parity check never calls `read()`, which puts the sitter on. The new case first compared an empty chair (11 N at most, so 5 N of rounding looked like a 39% gap). It now starts with the sitter seated.
+
+**Checked:**
+- `npm run check` on top of 6449e17: 75 files, 693 tests passed, no em dashes, no remote fetches.
+- `await lab.parity()`: all five cases `ok: true`.
+- Browser, WebGPU, phone size and 1280x800: panel, view, graph, collapse; oak, glass and rubber. Breaking load within 1% of the CPU solver. No console errors.
+
+**Not verified:**
+- A run at normal speed (the pane is throttled, so frames were driven by hand). At one batch a frame, 60 frames a second should give about 12 s for the default chair with a rising load.
+- Phone, school laptop, and the CPU fallback (about a minute a run or more).
+- The rising load reads 10 to 50% or more above the steady load that breaks the same chair (PLAN 3.12).
+- Panel wording is a placeholder for Paul.
+
+## 2026-12-16: vehicle shell scene
+
+**Asked (Paul):** "start the vehicle shell scene next".
+
+**Built (PLAN 3.11), in the worktree `materials-vehicle`, branch `feat/vehicle-shell`:**
+- `src/sim/vehicle.ts`, `data/vehicle.json`: the car (nose, cabin with window openings, engine), sheet materials, the crash. Bench kind `vehicle`, `vehicle-1` at [4.95, 0.92, 3.8], behind the mechanical group.
+- `src/specimen/vehicle.ts`: wall, floor plate, wheels, crash dummy, the drive up. "Cut in half" works here too.
+- `src/sim/materials.ts`: `SHEET_IDS` (60 to 62) and `setSheetMaterial`. They are replaced each time a car is built, so only one car can be drawn at a time.
+- Panel: Body, Crumple zone, Cabin, Speed. Readouts: peak, the 40 g limit, cabin length lost, stopping distance, verdict. Notebook measures `peak`, `cabinLost`, `stopping`, `mass`.
+- The solvers are unchanged. New parity case "small car".
+- Tests: `tests/sim/vehicle.test.ts` (11), on a car of 10 cm voxels.
+
+**Decided:**
+- Read the load at the wall, not at the tail: more than half of the first reading was the solver's damping. Half the push speed now changes the peak by under 15% (a test holds that; 8% at full size).
+- Bulkhead that breaks off counts as cabin lost (a shattered glass car had read 7%).
+
+**Checked:**
+- `npm run check` on top of e013ea4: 74 files, 687 tests passed, no em dashes, no remote fetches.
+- `await lab.parity()`: all four cases `ok: true`.
+- Browser, WebGPU, phone size and 1280x800: panel, view, graph, verdicts; steel, aluminium, titanium and glass; 50 and 100 km/h. Same figures as the CPU solver. No console errors.
+
+**Not verified:**
+- A run at normal speed: the pane was throttled to 2 frames a second, so frames were driven by hand. At one batch a frame, 60 frames a second should give about 4 s for the default car and 15 s for one that shatters.
+- Phone, school laptop, and the CPU fallback (about 1.5 minutes or more a run).
+- Panel wording is a placeholder for Paul.
+
 ## 2026-12-16: bench lighting
 
 **Asked (Paul):** fix the bench lighting, which washed out pale materials.

@@ -1,6 +1,8 @@
 import { CpuSolver } from "./cpu";
 import { latticePullTest, pressTest, type Experiment } from "./experiments";
 import { helmetTest } from "./helmet";
+import { vehicleTest } from "./vehicle";
+import { FURNITURE, furnitureTest } from "./furniture";
 import { createGpuSolver, MAX_STEPS_PER_BATCH } from "./gpu";
 import { STATE_STRIDE, type Lattice } from "./lattice";
 import { materialByName } from "./materials";
@@ -39,6 +41,16 @@ export const PARITY_CASES: { name: string; make: () => Experiment }[] = [
   { name: "clay press", make: () => pressTest({ materialId: materialByName("modelling clay").id, size: [6, 6, 6], strainRate: 0.2 }) },
   // Two materials, the ball, and the floor.
   { name: "small helmet", make: () => helmetTest({ materialId: materialByName("ABS").id, liner: "helmet foam", thickness: 3, height: 1, radius: 6 }) },
+  // Sheet materials, a driven tail, and the floor as a wall.
+  { name: "small car", make: () => vehicleTest({ materialId: materialByName("mild steel").id, front: 1, cabin: 3, speed: 50, h: 0.1 }) },
+  // Gravity loads that turn, and joints. read() puts the sitter on and this
+  // check never calls it, so start with the sitter already seated.
+  { name: "chair", make: () => {
+    const e = furnitureTest({ materialId: materialByName("oak").id, design: 1, thickness: 2, joint: 1, move: 1, load: 600 });
+    for (let i = 0; i < FURNITURE.settle; i++) e.next();
+    e.read(e.lattice.out);
+    return e;
+  } },
 ];
 
 /** How far apart two lattices built the same way have ended up. */

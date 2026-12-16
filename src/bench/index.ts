@@ -12,6 +12,7 @@ import { mechanismTest, MECHANISMS } from "../sim/mechanisms";
 import { bridgeTest } from "../sim/bridge";
 import { helmetTest } from "../sim/helmet";
 import { vehicleTest } from "../sim/vehicle";
+import { CHAIR_DESIGNS, furnitureTest } from "../sim/furniture";
 import { loadBuilt, openBridgeBuilder, saveBuilt } from "./builder";
 import { tensileTest, pressTest, impactTest, hardnessTest, scaleTest, furnaceTest, expansionTest, hotplateTest, multimeterTest, testbedTest, dropTest, containerTest, layupTest, projectileTest, type Experiment, type Sample } from "../sim/experiments";
 import { CpuSolver } from "../sim/cpu";
@@ -21,7 +22,7 @@ import { createRigView } from "../specimen/index";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
-import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD, DEFAULT_BRIDGE_LOAD, BUILT_DESIGN, RISING_LOAD, DEFAULT_HELMET_LINER, DEFAULT_HELMET_THICKNESS, DEFAULT_HELMET_HEIGHT, DEFAULT_VEHICLE_FRONT, DEFAULT_VEHICLE_CABIN, DEFAULT_VEHICLE_SPEED } from "./options";
+import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD, DEFAULT_BRIDGE_LOAD, BUILT_DESIGN, RISING_LOAD, DEFAULT_HELMET_LINER, DEFAULT_HELMET_THICKNESS, DEFAULT_HELMET_HEIGHT, DEFAULT_VEHICLE_FRONT, DEFAULT_VEHICLE_CABIN, DEFAULT_VEHICLE_SPEED, DEFAULT_CHAIR, type ChairChoice } from "./options";
 import type { Layup } from "../sim/experiments";
 import { scratchTest } from "../sim/scratch";
 import type { Behaviour } from "../sim/smart";
@@ -75,6 +76,8 @@ export interface ActiveBench extends BenchSession {
   front: number;
   cabin: number;
   carSpeed: number;
+  /** Furniture scene: its selects. */
+  chair: ChairChoice;
   foundation: string;
   pressure: number;
   dropHeight: number;
@@ -192,6 +195,7 @@ export class Benches {
           this.rebuild();
         },
         onFront: (mm) => { this.active && (this.active.front = mm); this.rebuild(); },
+        onChair: (key, v) => { this.active && (this.active.chair[key] = v); this.rebuild(); },
         onCabin: (mm) => { this.active && (this.active.cabin = mm); this.rebuild(); },
         onSection: (i) => { this.active && (this.active.beamSection = i); this.rebuild(); },
         onWorkingLoad: (n) => { this.active && (this.active.workingLoad = n); this.rebuild(); },
@@ -270,6 +274,7 @@ export class Benches {
       front: DEFAULT_VEHICLE_FRONT,
       cabin: DEFAULT_VEHICLE_CABIN,
       carSpeed: DEFAULT_VEHICLE_SPEED,
+      chair: { ...DEFAULT_CHAIR },
       foundation: DEFAULT_TESTBED_FOUNDATION,
       pressure: DEFAULT_TESTBED_PRESSURE,
       dropHeight: def.kind === "helmet" ? DEFAULT_HELMET_HEIGHT : DEFAULT_DROP_HEIGHT,
@@ -545,6 +550,10 @@ export class Benches {
     if (def.kind === "helmet") {
       return helmetTest({ materialId, liner: opts?.liner ?? DEFAULT_HELMET_LINER, thickness: opts?.linerThickness ?? DEFAULT_HELMET_THICKNESS, height: opts?.dropHeight ?? DEFAULT_HELMET_HEIGHT });
     }
+    if (def.kind === "furniture") {
+      const c = opts?.chair ?? DEFAULT_CHAIR;
+      return furnitureTest({ materialId, ...c, rising: c.load === RISING_LOAD });
+    }
     if (def.kind === "vehicle") {
       return vehicleTest({ materialId, front: opts?.front ?? DEFAULT_VEHICLE_FRONT, cabin: opts?.cabin ?? DEFAULT_VEHICLE_CABIN, speed: opts?.carSpeed ?? DEFAULT_VEHICLE_SPEED });
     }
@@ -595,6 +604,7 @@ export function finishedRun(a: ActiveBench): FinishedRun {
     : kind === "layup" ? (a.fibreId ? `${materialById(a.fibreId).name} ${a.layup}` : "epoxy")
     : kind === "smart" ? a.smartMaterial
     : kind === "helmet" ? `${materialById(a.materialId).name} shell, ${a.liner === "none" ? "no liner" : `${a.liner} liner`}`
+    : kind === "furniture" ? `${materialById(a.materialId).name}, ${CHAIR_DESIGNS[a.chair.design]!.label.toLowerCase()}`
     : kind === "vehicle" ? `${materialById(a.materialId).name} car`
     : kind === "mechanism" ? MECHANISMS[a.mechSetup]?.label ?? "mechanism"
     : materialById(a.materialId).name;

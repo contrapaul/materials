@@ -29,6 +29,8 @@ import type { BridgeExperiment } from "../sim/bridge";
 import { HELMET_MAX_SIZE } from "../sim/helmet";
 import { createHelmetRig, type HelmetRig } from "./helmet";
 import type { HelmetExperiment } from "../sim/helmet";
+import { FURNITURE, type FurnitureExperiment } from "../sim/furniture";
+import { createFurnitureRig, type FurnitureRig } from "./furniture";
 import { createVehicleRig, type VehicleRig } from "./vehicle";
 import type { VehicleExperiment } from "../sim/vehicle";
 import { SHEET_IDS } from "../sim/materials";
@@ -54,6 +56,9 @@ const TURNS_EVERY_FRAME = false;
 // Base colour of each material id, precomputed once.
 const baseRgb = new Map<number, [number, number, number]>();
 
+/** A stool is drawn to the same scale as a chair. */
+const CHAIR_HEIGHT = FURNITURE.size.seat + FURNITURE.size.board + FURNITURE.size.back;
+
 export function createRigView(exp: Experiment): RigView {
   const L = exp.lattice;
   // Display scale: the model's tallest dimension is drawn at the
@@ -69,7 +74,7 @@ export function createRigView(exp: Experiment): RigView {
   // The helmet too: the head stays the same size whatever the liner.
   // Smart rigs keep one size per voxel down to smartMinVoxels, so a small
   // specimen (the thermoelectric module) is not blown up to fill the view.
-  const scale = displayHeight / (exp.kind === "scale" ? 8 : exp.kind === "smart" ? Math.max(maxDim, rigs.smartMinVoxels) : exp.kind === "helmet" ? HELMET_MAX_SIZE : maxDim);
+  const scale = displayHeight / (exp.kind === "scale" ? 8 : exp.kind === "smart" ? Math.max(maxDim, rigs.smartMinVoxels) : exp.kind === "helmet" ? HELMET_MAX_SIZE : exp.kind === "furniture" ? CHAIR_HEIGHT : maxDim);
 
   const group = new THREE.Group();
   group.scale.setScalar(scale);
@@ -128,6 +133,7 @@ export function createRigView(exp: Experiment): RigView {
   let bridgeRig: BridgeRig | null = null;
   let helmetRig: HelmetRig | null = null;
   let vehicleRig: VehicleRig | null = null;
+  let furnitureRig: FurnitureRig | null = null;
   // Sheet materials are made up afresh for each car, colour and all.
   for (const id of SHEET_IDS) baseRgb.delete(id);
 
@@ -184,6 +190,8 @@ export function createRigView(exp: Experiment): RigView {
     bridgeRig = createBridgeRig(exp as BridgeExperiment);
   } else if (exp.kind === "helmet") {
     helmetRig = createHelmetRig(exp as HelmetExperiment, maxX);
+  } else if (exp.kind === "furniture") {
+    furnitureRig = createFurnitureRig(exp as FurnitureExperiment);
   } else if (exp.kind === "vehicle") {
     vehicleRig = createVehicleRig(exp as VehicleExperiment);
     // The cabin a shade darker than the nose, to tell the two sheets apart.
@@ -201,6 +209,9 @@ export function createRigView(exp: Experiment): RigView {
   if (helmetRig) {
     mesh.position.y = helmetRig.lift();
     group.add(helmetRig.group);
+  } else if (furnitureRig) {
+    mesh.position.y = furnitureRig.lift;
+    group.add(furnitureRig.group);
   } else if (vehicleRig) {
     vehicleRig.place(mesh);
     group.add(vehicleRig.group);
@@ -542,6 +553,7 @@ export function createRigView(exp: Experiment): RigView {
       helmetRig.update(cut);
       mesh.position.y = helmetRig.lift();
     }
+    if (furnitureRig) furnitureRig.update();
     if (vehicleRig) {
       vehicleRig.update();
       vehicleRig.place(mesh);
@@ -622,7 +634,7 @@ export function createRigView(exp: Experiment): RigView {
       geo.dispose(); mat.dispose();
       tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();
       furnaceRig?.dispose(); expansionRig?.dispose(); hotplateRig?.dispose(); multimeterRig?.dispose();
-      testbedRig?.dispose(); dropRig?.dispose(); launcherRig?.dispose(); containerRig?.dispose(); smartRig?.dispose(); mechRig?.dispose(); bridgeRig?.dispose(); helmetRig?.dispose(); vehicleRig?.dispose();
+      testbedRig?.dispose(); dropRig?.dispose(); launcherRig?.dispose(); containerRig?.dispose(); smartRig?.dispose(); mechRig?.dispose(); bridgeRig?.dispose(); helmetRig?.dispose(); vehicleRig?.dispose(); furnitureRig?.dispose();
       contentsMesh?.geometry.dispose(); contentsMat?.dispose();
       streamMesh?.geometry.dispose(); streamMat?.dispose();
       dustMesh?.geometry.dispose(); dustMat?.dispose();

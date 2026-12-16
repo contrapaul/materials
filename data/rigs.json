@@ -20,7 +20,8 @@
     "mechanism": 0.1,
     "bridge": 0.52,
     "helmet": 0.24,
-    "vehicle": 0.32
+    "vehicle": 0.32,
+    "furniture": 0.26
   },
   "_vehicleCabinShade": "Vehicle scene: how bright the cabin is drawn next to the nose, which is the same material.",
   "vehicleCabinShade": 0.7,

@@ -2,6 +2,16 @@
 
 Newest entry first.
 
+## 2026-12-16: wood tops under the dark machines
+
+**Asked (Paul):** change the black bench tops under the dark machines to wood.
+
+**Built:** `data/rooms/training.json` only: benches B (press, chair), C (impact, bend), E (scale, vehicle), G (expansion), H (hot plate) and I (multimeter, mechanisms) now use the `wood-top` surface and colour of bench J. Benches A, D, F, L, M and N stay black laminate.
+
+**Checked:** all ten rigs opened in the browser: the dark bases now stand out, and the oak chair and the clay block are still easy to see. No console errors. `npm run check`: 75 files, 694 tests passed.
+
+**Not done:** the copper bar on the multimeter is close to the colour of the wood, though still visible. On benches G and H the boards run across the bench, not along it. The editor's bench tool still places a laminate top. The tensile frame and the furnace are dark too and still stand on black.
+
 ## 2026-12-16: press frame, and a look at the other benches
 
 **Asked (Paul):** check the benches not yet seen under the new lighting, then fix the press.

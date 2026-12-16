@@ -31,24 +31,37 @@ const cracked = (e: Experiment) => {
 };
 
 describe("test bed", () => {
-  const bed = (foundation: Foundation, pressure: number) => {
-    const e = testbedTest({ foundation, pressure, bed: [12, 6], block: 4 }) as TestbedExperiment;
+  const bed = (foundation: Foundation, pressure: number, size: [number, number] = [12, 6]) => {
+    const e = testbedTest({ foundation, pressure, bed: size, block: 4 }) as TestbedExperiment;
     run(e);
     return e;
   };
-  test("a 150 kPa block sinks in sand, cracks a concrete slab and holds on bedrock", () => {
+  test("a 150 kPa block sinks in sand and holds on a concrete slab and on bedrock", () => {
     expect(bed("sand", 150).testbed.result).toBe("sank");
     const slab = bed("slab", 150);
-    expect(slab.testbed.result).toBe("sank");
-    expect(cracked(slab)).toBeGreaterThan(50);
+    expect(slab.testbed.result).toBe("held");
+    expect(cracked(slab)).toBeLessThan(10);
     const rock = bed("bedrock", 150);
     expect(rock.testbed.result).toBe("held");
     expect(rock.testbed.settlement!).toBeLessThan(0.05);
     expect(cracked(rock)).toBe(0);
   });
-  test("a 50 kPa block holds on sand and sinks in soft clay", () => {
+  // On the game's own bed: the smaller one's slab is weaker (gives way at 2,000).
+  test("a 4,000 kPa block cracks the slab and goes through it, and holds on bedrock", () => {
+    const slab = bed("slab", 4000, [16, 8]);
+    expect(slab.testbed.result).toBe("sank");
+    expect(slab.testbed.gaveWay).toBe(true);
+    expect(cracked(slab)).toBeGreaterThan(50);
+    expect(bed("bedrock", 4000, [16, 8]).testbed.result).toBe("held");
+  });
+  // The clay's strength is 50 kPa; under a footing it carries about 60.
+  test("sand and soft clay hold a 50 kPa block; the clay sinks under 150", () => {
     expect(bed("sand", 50).testbed.result).toBe("held");
-    expect(bed("clay", 50).testbed.result).toBe("sank");
+    expect(bed("clay", 50).testbed.result).toBe("held");
+    expect(bed("clay", 150).testbed.result).toBe("sank");
+  });
+  test("held means held at rest: the ground still pushes back with the building's pressure", () => {
+    for (const f of ["sand", "clay", "slab"] as const) expect(bed(f, 50).testbed.push!).toBeGreaterThanOrEqual(50);
   });
   test("an oak raft spreads a heavy block over the sand", () => {
     expect(bed("raft", 400).testbed.result).toBe("held");

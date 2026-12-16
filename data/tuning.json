@@ -28,6 +28,8 @@
   "_heat": "P4 heat field. roomTemp C: where every node starts and the length at which bonds are at rest. heatSafety: fraction of the explicit diffusion limit (dt = h2 rho c / 6 k) a heat step may take. furnaceRate and bathRate: surface heat transfer coefficients, W/(m2 K), for the furnace air and the hot water bath.",
   "impactThrow": 1.5,
   "_debris": "P11. impactThrow: m/s the halves of a broken impact bar are thrown with, down and outward (the lattice only creeps, so the rig sets it).",
+  "testbedRest": {"window": 500, "steady": 0.02, "most": 6000, "over": 1.05, "stepUp": 2},
+  "_testbedRest": "Test bed: how the rig decides that the ground holds the footing at rest. It has settled when the push has changed by no more than steady (a share of the building's pressure) over window steps, or after most steps. If it settled too low, the footing goes on down and stops at a push raised by over times pressure / settled push, at most stepUp times.",
   "meterRange": 40000000.0,
   "_meter": "meterRange: the highest resistance the multimeter shows, ohms (a common handheld top range, 40 megohms); above it the display reads OL."
 }

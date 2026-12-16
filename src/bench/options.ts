@@ -70,7 +70,7 @@ export const TESTBED_FOUNDATIONS: { id: string; label: string }[] = [
   { id: "raft", label: "oak raft on sand" },
   { id: "bedrock", label: "bedrock" },
 ];
-export const TESTBED_PRESSURES = [50, 150, 400, 2000] as const;
+export const TESTBED_PRESSURES = [50, 150, 400, 4000] as const;
 export const DEFAULT_TESTBED_FOUNDATION = "sand";
 export const DEFAULT_TESTBED_PRESSURE = 150;
 

@@ -39,7 +39,9 @@ describe("lay-up", () => {
     expect(across.uts).toBeGreaterThan(0.5 * epoxy);
     expect(across.uts).toBeLessThan(1.1 * epoxy);
     expect(cross.uts).toBeGreaterThan(0.25 * along.uts);
-    expect(cross.uts).toBeLessThan(0.5 * along.uts);
+    // Half the plies run along the pull and half across it: their shares
+    // added up are the most a cross-ply can carry.
+    expect(cross.uts).toBeLessThan(0.5 * (along.uts + across.uts));
     expect(along.uts).toBeGreaterThan(8 * across.uts);
   });
 

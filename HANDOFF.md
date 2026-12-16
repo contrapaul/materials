@@ -2,6 +2,32 @@
 
 Newest entry first.
 
+## 2026-12-16: one joint rule for every rig
+
+**Asked (Paul):** move the test bed and lay-up onto the helmet's joint rule, with physically right results; then "yes, change all three" to the test expectations below.
+
+**Built:**
+- Both solvers: a bond between two materials always fails at the lower stress. `StepParams.jointStress` and the old rule are gone (for one material the two are the same). The smart bench does not step the lattice, so nothing to move there.
+- Test bed: "held" now means held at rest. The footing stops, the rig waits for the push to settle, and goes on down if it settled too low. Numbers in `data/tuning.json` `testbedRest`. The run ends once held.
+- Panel: a 4,000 kPa building, the one that breaks a slab.
+
+**Why the three tests changed:**
+- Sand at 150 kPa read "held" because part of a moving footing's push is damping. At rest sand carries about 60 to 80 kPa, so "sank" was right and the rig was wrong.
+- Soft clay at 50 kPa: "sank" came from steel's yield strain in the joint (12 kPa). It carries about 60 at rest. Now: holds 50, sinks at 150.
+- Slab at 150 kPa (passed under both rules): a start-up jolt read as held, then as gave way, then the rig pushed until it broke. Now: holds 150, gives way at 4,000.
+- Glass cross-ply: the order was never wrong (698, 359, 70 MPa); it broke the limit "under half of along". Half the plies alone give that, so the limit is now half of (along + across), 384.
+
+**Checked:**
+- `npm run check`: 73 files, 671 tests passed, no em dashes, no remote fetches.
+- `await lab.parity()`: steel pull, clay press and small helmet all `ok: true`.
+- Browser, WebGPU, through the panel: sand and clay hold 50 and sink at 150; clay also sinks at 400; slab and raft hold 50, 150 and 400 and give way at 4,000; bedrock holds all. Lay-up, along / cross-ply / across: carbon 1148 / 554 / 70 MPa, glass 701 / 357 / 70. No console errors.
+- The pane's frames were driven by hand, so the runs were not watched at normal speed.
+
+**Not done:**
+- The slab's strength depends on the bed: on the tests' 12 cm bed it gives way at 2,000 kPa, on the game's 16 cm bed between 2,500 and 3,000.
+- Sand has no friction or weight in this solver, so its figure is for ranking only.
+- A held run can now take longer (slab at 50 kPa: 729 batches, about 12 s at 60 frames a second). Not timed on a phone, a school laptop or the CPU fallback.
+
 ## 2026-12-16: helmet scene
 
 **Asked (Paul):** "start the helmet scene next".

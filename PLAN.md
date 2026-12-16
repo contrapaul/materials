@@ -325,11 +325,18 @@ bonds crush, bend and crack (`src/sim/helmet.ts`, `src/specimen/helmet.ts`,
 - New material "helmet foam" (polystyrene at 60 kg/m3, crushes at 0.6 MPa),
   on this bench only. Foams get their own bond rules here (steady crush,
   no bulge), set on pressed blocks.
-- Solver: `StepParams.jointStress`. A bond between two materials used to
-  yield at the lower of their strains, so a stiff shell peeled off foam at
-  almost no load. With it on, the lower stress decides. Off by default:
-  the test bed and the lay-up bench are tuned with the old rule and three
-  of their tests fail with the new one. Moving them over is its own job.
+- Solver: a bond between two materials used to yield and break at the lower
+  of their strains, so a stiff shell peeled off foam at almost no load. Now
+  the lower stress decides, on every rig (2026-12-16; it was a switch,
+  `StepParams.jointStress`, for the helmet's first day).
+- Moving the test bed over: the old rule had let steel's yield strain set
+  how much sand and clay could carry (63 and 12 kPa, not 229 and 61 under a
+  moving footing). The bed now says "held" only when the ground carries the
+  building with the footing at rest (`testbedRest` in `data/tuning.json`),
+  since part of the moving push is damping. Sand and clay hold 50 kPa and
+  sink at 150; slab and raft hold 400 and fail at 4,000 (a new choice on the
+  panel); bedrock holds all. Cross-ply lay-ups carry about half of the two
+  directions added up, as they should: glass 359 MPa, carbon 569.
 - Honesty: the foam has no strain-rate effect, the shell is one voxel
   thick, and the 3 MN/m head is a round figure. Use it to rank helmets, not
   to quote g figures. It is not a safety tool.
@@ -518,6 +525,7 @@ owned folders. P0 is lead work only.
 | 2026-12-16 | Paul: "start the helmet scene next". Crown-down drop on an anvil with peak g on the head as the score (3.10), rather than a ball fired at a helmet: it is how helmets are tested, and it makes the lesson clear (too hard and too soft both fail). Bench `helmet-1` on bench K, between the drop tower and the projectile bench. |
 | 2026-12-15 | Paul: "add a load that keeps rising until it breaks". Parked at mid-span, as a model bridge contest does it, so designs compare on one number (3.9). A weak spot elsewhere only shows in a crossing. |
 | 2026-12-15 | Paul: "add the bridge builder next". Members between joints on the bridge's side, mirrored to both sides, with a voxel budget about a Warren truss's worth (3.9). Chosen over free voxel painting: it is how model bridges are made, it teaches triangulation, and it works with a finger. |
+| 2026-12-16 | Paul: yes to changing three test expectations that came from the old joint rule or the test bed's start-up jolt: soft clay holds 50 kPa, a slab holds 150, a cross-ply carries up to half of (along + across). One joint rule for every rig; the switch is gone. |
 | 2026-12-15 | Paul: "start the bridge scene". First "thing in action" (3.9): a scale-model bridge whose own voxel bonds break (no curve), a cart as a dead load, four designs from data. Bench `bridge-1` on bench J beside the test bed, behind the mechanical checklist. |
 | 2026-12-14 | Paul asked for the mechanisms bench next (3.8), and for two independent reviews on the V100s (inkling-2-mini through Pi). His direction: bench tests are not the endgame; seeing materials in action in things (bridges, helmets, vehicle shells, tools, furniture) is, with a playful destructive feel. Reviews in `docs/reviews/`. |
 | 2026-12-14 | Paul asked for the HL structures bending bench; built on the curve approach (3.7). Sections share one area so shape is the only change. Bench `bend-1` sits beside the impact rig on bench C, behind the mechanical checklist. |

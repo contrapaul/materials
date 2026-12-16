@@ -53,8 +53,9 @@ export interface Material {
   impact?: number;
   /** Set for materials used on one bench only (P6): "layup" for the
    *  epoxy and fibres, "smart" for the smart bench's specimens,
-   *  "helmet" for the helmet scene's liner foam. */
-  only?: "layup" | "smart" | "helmet";
+   *  "helmet" for the helmet scene's liner foam, "testbed" for the test
+   *  bed's soft clay. */
+  only?: "layup" | "smart" | "helmet" | "testbed";
 }
 
 /** Bond rules for one material, all as strains except kSI and density. */
@@ -90,7 +91,7 @@ export const NO_MELT = 1e9;
 export const MATERIALS: Material[] = data.materials as unknown as Material[];
 
 /** The materials every general bench offers and calibrates: all but the
- *  ones kept for the lay-up and smart benches. */
+ *  ones kept for one bench. */
 export const BENCH_MATERIALS: Material[] = MATERIALS.filter((m) => !m.only);
 
 const byId = new Map(MATERIALS.map((m) => [m.id, m]));

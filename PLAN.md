@@ -333,8 +333,9 @@ bonds crush, bend and crack (`src/sim/helmet.ts`, `src/specimen/helmet.ts`,
   how much sand and clay could carry (63 and 12 kPa, not 229 and 61 under a
   moving footing). The bed now says "held" only when the ground carries the
   building with the footing at rest (`testbedRest` in `data/tuning.json`),
-  since part of the moving push is damping. Sand and clay hold 50 kPa and
-  sink at 150; slab and raft hold 400 and fail at 4,000 (a new choice on the
+  since part of the moving push is damping. Sand holds 50 kPa and
+  sinks at 150; soft clay (its own material, 25 kPa, this bench only) sinks
+  at 50; slab and raft hold 400 and fail at 4,000 (a new choice on the
   panel); bedrock holds all. Cross-ply lay-ups carry about half of the two
   directions added up, as they should: glass 359 MPa, carbon 569.
 - Honesty: the foam has no strain-rate effect, the shell is one voxel
@@ -525,6 +526,7 @@ owned folders. P0 is lead work only.
 | 2026-12-16 | Paul: "start the helmet scene next". Crown-down drop on an anvil with peak g on the head as the score (3.10), rather than a ball fired at a helmet: it is how helmets are tested, and it makes the lesson clear (too hard and too soft both fail). Bench `helmet-1` on bench K, between the drop tower and the projectile bench. |
 | 2026-12-15 | Paul: "add a load that keeps rising until it breaks". Parked at mid-span, as a model bridge contest does it, so designs compare on one number (3.9). A weak spot elsewhere only shows in a crossing. |
 | 2026-12-15 | Paul: "add the bridge builder next". Members between joints on the bridge's side, mirrored to both sides, with a voxel budget about a Warren truss's worth (3.9). Chosen over free voxel painting: it is how model bridges are made, it teaches triangulation, and it works with a finger. |
+| 2026-12-16 | Paul: "Sink, use softer clay". Replaces "soft clay holds 50 kPa" in the row below. The test bed gets its own soft clay (25 kPa), so clay and sand give different results under the lightest building. The modelling clay is unchanged. |
 | 2026-12-16 | Paul: yes to changing three test expectations that came from the old joint rule or the test bed's start-up jolt: soft clay holds 50 kPa, a slab holds 150, a cross-ply carries up to half of (along + across). One joint rule for every rig; the switch is gone. |
 | 2026-12-15 | Paul: "start the bridge scene". First "thing in action" (3.9): a scale-model bridge whose own voxel bonds break (no curve), a cart as a dead load, four designs from data. Bench `bridge-1` on bench J beside the test bed, behind the mechanical checklist. |
 | 2026-12-14 | Paul asked for the mechanisms bench next (3.8), and for two independent reviews on the V100s (inkling-2-mini through Pi). His direction: bench tests are not the endgame; seeing materials in action in things (bridges, helmets, vehicle shells, tools, furniture) is, with a playful destructive feel. Reviews in `docs/reviews/`. |

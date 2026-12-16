@@ -47,21 +47,23 @@ describe("test bed", () => {
     expect(cracked(rock)).toBe(0);
   });
   // On the game's own bed: the smaller one's slab is weaker (gives way at 2,000).
-  test("a 4,000 kPa block cracks the slab and goes through it, and holds on bedrock", () => {
+  // About 45 s alone, so it gets longer than the usual 60 s on a busy machine.
+  test("a 4,000 kPa block cracks the slab and goes through it", () => {
     const slab = bed("slab", 4000, [16, 8]);
     expect(slab.testbed.result).toBe("sank");
     expect(slab.testbed.gaveWay).toBe(true);
     expect(cracked(slab)).toBeGreaterThan(50);
-    expect(bed("bedrock", 4000, [16, 8]).testbed.result).toBe("held");
+  }, 180000);
+  test("bedrock holds a 4,000 kPa block", () => {
+    expect(bed("bedrock", 4000).testbed.result).toBe("held");
   });
-  // The clay's strength is 50 kPa; under a footing it carries about 60.
-  test("sand and soft clay hold a 50 kPa block; the clay sinks under 150", () => {
+  // The soft clay's strength is 25 kPa, and that is what it carries here.
+  test("a 50 kPa block holds on sand and sinks in soft clay", () => {
     expect(bed("sand", 50).testbed.result).toBe("held");
-    expect(bed("clay", 50).testbed.result).toBe("held");
-    expect(bed("clay", 150).testbed.result).toBe("sank");
+    expect(bed("clay", 50).testbed.result).toBe("sank");
   });
   test("held means held at rest: the ground still pushes back with the building's pressure", () => {
-    for (const f of ["sand", "clay", "slab"] as const) expect(bed(f, 50).testbed.push!).toBeGreaterThanOrEqual(50);
+    for (const f of ["sand", "slab"] as const) expect(bed(f, 50).testbed.push!).toBeGreaterThanOrEqual(50);
   });
   test("an oak raft spreads a heavy block over the sand", () => {
     expect(bed("raft", 400).testbed.result).toBe("held");

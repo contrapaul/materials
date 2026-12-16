@@ -1025,7 +1025,7 @@ export function testbedTest(o: TestbedOptions): Experiment {
   const h = o.h ?? 0.01;
   const target = o.pressure ?? 200;
   const id = (n: string) => materialByName(n).id;
-  const ground = o.foundation === "bedrock" ? id("granite") : o.foundation === "clay" ? id("modelling clay") : id("sand");
+  const ground = o.foundation === "bedrock" ? id("granite") : o.foundation === "clay" ? id("soft clay") : id("sand");
   const top = o.foundation === "slab" ? id("concrete") : o.foundation === "raft" ? id("oak") : ground;
   const nx = B, ny = D + S, nz = B;
   const x0 = Math.floor((B - S) / 2);

@@ -2,6 +2,21 @@
 
 Newest entry first.
 
+## 2026-12-16: a softer clay for the test bed
+
+**Asked (Paul):** "Sink, use softer clay": soft clay should sink under a 50 kPa building, so it differs from sand. This replaces "holds 50" in the entry below.
+
+**Built:** "soft clay" in `data/materials.json` (id 38, `only: "testbed"`), 25 kPa, half the modelling clay's strength. The test bed's clay ground uses it. The modelling clay is unchanged, so the press, helmet liners and parity are too. No solver change.
+
+**Decided:** 25 kPa is the low end of what is usual for soft clay (25 to 50 kPa when squashed). The bed carries 25 kPa at rest, so 50 is a clear fail.
+
+**Checked:**
+- `npm run check`: 73 files, 672 tests passed, no em dashes, no remote fetches.
+- The 4,000 kPa slab test takes about 45 s alone and timed out once at 60 s on a busy machine. It now has 180 s, and bedrock has its own test on the small bed. Same expectations.
+- Browser, WebGPU, through the panel: sand holds 50 and sinks at 150; soft clay sinks at 50 and 150. `await lab.parity()`: all three cases `ok: true`. No console errors. Frames were driven by script, not watched at normal speed.
+
+**Seen, not changed:** the bench lighting washes out pale grounds (sand and bedrock look nearly white). The clay's colour is dark so it still reads as clay.
+
 ## 2026-12-16: one joint rule for every rig
 
 **Asked (Paul):** move the test bed and lay-up onto the helmet's joint rule, with physically right results; then "yes, change all three" to the test expectations below.

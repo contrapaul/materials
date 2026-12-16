@@ -1,5 +1,6 @@
 // Machines built from three.js primitives. Plain materials; the look role owns surfaces.
 import * as THREE from "three";
+import rigs from "../../data/rigs.json";
 
 const steel = new THREE.MeshStandardMaterial({ color: "#5c636b", roughness: 0.6, metalness: 0.4 });
 const dark = new THREE.MeshStandardMaterial({ color: "#2e3237", roughness: 0.7 });
@@ -8,28 +9,54 @@ function box(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
   return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
 }
 
-/** Press: two columns, a top beam, and a platen that sits on the top-most node. */
-export function createPressMachine(height: number, width: number): {
+/** Press: a base, two columns and a beam around the block, and a platen on a
+ *  ram that follows the block's top. Proportions are in rigs.json "press", as
+ *  shares of the block's width, so every size of block gets the same frame. */
+export function createPressMachine(opts: {
+  size: number;   // block edge in lattice units (x and z)
+  height: number; // block height in lattice units (y extent)
+}): {
   group: THREE.Group;
-  platen: THREE.Mesh;
+  /** How far the view lifts the block so it stands on the base. */
+  specimenLift: number;
+  /** Puts the platen's underside at y, never above where it starts. */
+  setPlaten(y: number): void;
   dispose(): void;
 } {
+  const { size, height } = opts;
+  const p = rigs.press;
+  const c = (size - 1) / 2;
   const group = new THREE.Group();
   const pieces: THREE.Mesh[] = [];
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
-    m.position.set(x, y, z);
+  const add = (name: string, m: THREE.Mesh, x: number, y: number) => {
+    m.name = name;
+    m.position.set(x, y, c);
     group.add(m);
     pieces.push(m);
+    return m;
   };
-  add(box(width * 1.6, 0.02, width * 1.4, dark), 0, 0.01, 0); // base
-  add(box(0.02, height, 0.02, steel), -width * 0.75, height / 2, 0);
-  add(box(0.02, height, 0.02, steel), width * 0.75, height / 2, 0);
-  add(box(width * 1.6, 0.03, width * 0.9, steel), 0, height, 0); // beam
-  const platen = box(width * 0.85, 0.025, width * 0.85, dark);
-  add(platen, 0, height - 0.05, 0);
+  const base = p.base * size, column = p.column * size, platenH = p.platen * size, beam = p.beam * size;
+  const top = base + height;
+  const beamY = top + platenH + p.headroom * size; // the beam's underside
+  const side = (p.gap * size + column) / 2;
+  const width = p.gap * size + 2 * column;
+  add("press-base", box(width, base, p.depth * size, steel), c, base / 2);
+  add("press-left", box(column, beamY - base, column, steel), c - side, (base + beamY) / 2);
+  add("press-right", box(column, beamY - base, column, steel), c + side, (base + beamY) / 2);
+  add("press-beam", box(width, beam, p.beamDepth * size, steel), c, beamY + beam / 2);
+  const platen = add("press-platen", box(p.platenWidth * size, platenH, p.platenWidth * size, steel), c, top + platenH / 2);
+  // Long enough to stay inside the beam at the press's full squash.
+  const ramH = beamY - top + p.ramReach * height;
+  const ram = add("press-ram", new THREE.Mesh(new THREE.CylinderGeometry(p.ram * size, p.ram * size, ramH, 20), steel), c, 0);
+  const setPlaten = (y: number) => {
+    const under = Math.min(y, top);
+    platen.position.y = under + platenH / 2;
+    ram.position.y = under + platenH + ramH / 2;
+  };
+  setPlaten(top);
   return {
-    group, platen,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    group, specimenLift: base + 0.5, setPlaten,
+    dispose() { pieces.forEach((m) => m.geometry.dispose()); },
   };
 }
 

@@ -2,6 +2,18 @@
 
 Newest entry first.
 
+## 2026-12-16: press frame, and a look at the other benches
+
+**Asked (Paul):** check the benches not yet seen under the new lighting, then fix the press.
+
+**Found:** specimens read well on all 11 benches, in the building test room and with the editor's `sun` field. The press frame had been wrong since it was first drawn (2026-12-02): centred on a corner of the block, narrower than it, and with posts 0.02 voxels thick. The block also sat half a voxel into the bench.
+
+**Built:** `createPressMachine` now draws a base, two columns, a beam, and a platen on a ram, centred on the block. The platen rests on the block's top and follows it down. Proportions are in `data/rigs.json` "press", as shares of the block's width, so all three sizes look alike. Drawing only: the solver and the readings are untouched.
+
+**Checked:** a new test (fails on the old frame) for centring, clearance, post thickness and contact. Browser, WebGPU: clay at rest and at 37% squash, crushed granite, and the 32 cubed block at rest. No console errors. Glass broken on the drop tower and by the projectile on the mat bench.
+
+**Not done:** dark machine parts still blend into the black laminate on the scale, impact, bend, expansion, hot plate and multimeter benches. The editor's 3D view ignores `lighting.sun`; only Play shows it. Large pieces landing on the mat have not been seen in the browser.
+
 ## 2026-12-16: bench lighting
 
 **Asked (Paul):** fix the bench lighting, which washed out pale materials.

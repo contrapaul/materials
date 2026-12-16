@@ -24,6 +24,36 @@ describe("createRigView", () => {
     view.update(1);
     view.dispose();
   });
+
+  it("stands the press frame around the cube, with the platen on top of it", () => {
+    for (const n of [4, 10]) {
+      const view = createRigView(pressTest({ materialId: 6, size: [n, n, n] }));
+      view.update(1);
+      view.group.updateMatrixWorld(true);
+      const bounds = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o);
+      const voxels = view.voxels as THREE.InstancedMesh;
+      voxels.computeBoundingBox();
+      const cube = voxels.boundingBox!.clone().applyMatrix4(view.voxels.matrixWorld);
+      const parts = new Map<string, THREE.Box3>();
+      view.group.traverse((o) => { if (o.name.startsWith("press-")) parts.set(o.name, bounds(o)); });
+      const voxel = view.group.scale.x;
+      const mid = cube.getCenter(new THREE.Vector3());
+      for (const name of ["press-base", "press-beam", "press-platen"]) {
+        const c = parts.get(name)!.getCenter(new THREE.Vector3());
+        expect(c.x, `${name} x`).toBeCloseTo(mid.x, 6);
+        expect(c.z, `${name} z`).toBeCloseTo(mid.z, 6);
+      }
+      // Room for the cube to bulge: 40% shorter is 1.29 times as wide.
+      const width = cube.max.x - cube.min.x;
+      expect(parts.get("press-right")!.min.x - parts.get("press-left")!.max.x).toBeGreaterThan(1.3 * width);
+      expect(parts.get("press-left")!.max.x - parts.get("press-left")!.min.x).toBeGreaterThan(0.005); // 5 mm, or it cannot be seen
+      expect(parts.get("press-base")!.min.y).toBeCloseTo(0, 6);
+      expect(cube.min.y).toBeCloseTo(parts.get("press-base")!.max.y, 6);
+      expect(parts.get("press-platen")!.min.y - cube.max.y).toBeLessThan(voxel * 0.01);
+      expect(parts.get("press-platen")!.min.y).toBeGreaterThanOrEqual(cube.max.y - 1e-6);
+      view.dispose();
+    }
+  });
 });
 
 import { impactTest, hardnessTest, scaleTest } from "../../src/sim/experiments";

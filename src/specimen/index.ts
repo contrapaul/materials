@@ -78,14 +78,11 @@ export function createRigView(exp: Experiment): RigView {
   mesh.frustumCulled = false;
   group.add(mesh);
 
-  // model cross-section extent in x and z (lattice units)
   let puddleCentre: [number, number] | null = null;
   let endX = -1, startX = -1;
-  let w = 0;
   let maxX = 0, maxY = 0, maxZ = 0;
   let sumX = 0, sumZ = 0, minCellX = Infinity, maxCellX = -Infinity;
   for (let i = 0; i < L.n; i++) {
-    w = Math.max(w, L.cell[i * 3] + 1, L.cell[i * 3 + 2] + 1);
     maxX = Math.max(maxX, L.cell[i * 3] + 1);
     maxY = Math.max(maxY, L.cell[i * 3 + 1] + 1);
     maxZ = Math.max(maxZ, L.cell[i * 3 + 2] + 1);
@@ -97,9 +94,6 @@ export function createRigView(exp: Experiment): RigView {
   puddleCentre = [sumX / L.n, sumZ / L.n];
   endX = maxCellX; startX = minCellX;
   const height = maxDim * 1.15;
-
-  // width used by tensile/press machines (cross-section extent)
-  const crossW = w * 0.55;
 
   let tension: ReturnType<typeof createTensileRig> | null = null;
   let press: ReturnType<typeof createPressMachine> | null = null;
@@ -132,7 +126,8 @@ export function createRigView(exp: Experiment): RigView {
     tension = createTensileRig({ length: Math.max(1, maxY - 2 * grip), width: maxX, depth: maxZ, grip, maxStrain: exp.maxStrain });
     mesh.position.y = tension.specimenLift; // the lower crosshead sits under the held rows
   } else if (exp.kind === "press") {
-    press = createPressMachine(height, crossW);
+    press = createPressMachine({ size: maxX, height: maxY });
+    mesh.position.y = press.specimenLift;
   } else if (exp.kind === "impact" || exp.kind === "bend") {
     // The bending bench is the same three-point layout as the impact rig.
     // support line x positions: distinct x of group 1 nodes
@@ -488,7 +483,7 @@ export function createRigView(exp: Experiment): RigView {
       const topY = topCount ? meanTopY / topCount : height;
       tension.update(topY, bottomCount ? meanBottomY / bottomCount : 0);
     } else if (press) {
-      press.platen.position.y = maxTop + 0.15;
+      press.setPlaten(maxTop + 0.5 + press.specimenLift);
     } else if (impact) {
       const edgeY = topCount ? meanTopY / topCount + 0.5 : height;
       impact.striker.position.y = edgeY + lift;

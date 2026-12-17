@@ -12,7 +12,8 @@ import { TRAINING_KINDS, isTrainingKind, newTrainingEntry } from "../training/re
 import { itemFields, stationFields } from "../training/steps";
 import { inductionFields, jobFields, lineFields } from "../training/jobs";
 import { createFlowView } from "../training/flow";
-import { modelError, modelReady, modelReport, MODEL_FORMATS, registerModel } from "../../model/index";
+import { modelError, modelReady, modelReport } from "../../model/index";
+import { importModel } from "../files/model";
 
 export interface PanelRoots { bar: HTMLElement; left: HTMLElement; right: HTMLElement }
 
@@ -92,7 +93,7 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
         const add = document.createElement("button");
         add.className = "ed-row ed-add-model";
         add.textContent = "+ Add model";
-        add.addEventListener("click", () => pickModelFile());
+        add.addEventListener("click", () => importModel(editor));
         outliner.append(add);
       }
       const kind = group.kind;
@@ -160,32 +161,6 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
       row.addEventListener("click", () => { if (p.ref) editor.select([p.ref as EntryRef]); });
       problems.append(row);
     }
-  }
-
-  async function pickModelFile() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = MODEL_FORMATS.map((e) => `.${e}`).join(",");
-    input.addEventListener("change", async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      const bytes = await file.arrayBuffer();
-      const path = `models/${file.name}`;
-      try {
-        await registerModel(path, bytes);
-      } catch (e) {
-        window.alert(`Could not read ${file.name}: ${(e as Error).message}`);
-        return;
-      }
-      const f = editor.facility;
-      const m = { id: "", file: path, pos: [0, 0, 0] as [number, number, number], scale: 1, upAxis: "y" as const, collide: true };
-      // The model role's suggestScale is not on main yet; 1 = metres until then.
-      m.id = editor.doc.nextId("model");
-      const ref = editor.doc.add("model", m);
-      editor.select([ref]);
-      void f;
-    });
-    input.click();
   }
 
   function deleteSelection() {

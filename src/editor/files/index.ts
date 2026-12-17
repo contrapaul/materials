@@ -3,8 +3,9 @@ import type { Facility } from "../../core/types";
 import { newFacility } from "../doc";
 import type { Editor } from "../types";
 import { exportFileName, readRoomFile } from "./file";
+import { importModel } from "./model";
 
-// Rooms screen, export, import, help and play, as one bar group. Every change
+// The File menu (as in DART's builder), help and play, as one bar group. Every change
 // saves to IndexedDB (debounced); Play waits for the save to finish.
 
 const SAVE_DEBOUNCE_MS = 300;
@@ -31,9 +32,23 @@ export function createFiles(editor: Editor, bar: HTMLElement) {
   editor.on("change", scheduleSave);
   void save();
 
-  const openBtn = button("Rooms", () => openDialog("Rooms", renderRooms));
-  const exportBtn = button("Export", () => exportRoom(editor.facility));
-  const importBtn = button("Import", () => pickImportFile());
+  const menu = document.createElement("details");
+  menu.className = "files-menu";
+  const summary = document.createElement("summary");
+  summary.textContent = "File";
+  const items = document.createElement("div");
+  items.className = "files-menu-items";
+  items.append(
+    button("New", () => newRoom()),
+    button("Open", () => openDialog("Rooms", renderRooms)),
+    button("Export", () => exportRoom(editor.facility)),
+    button("Import", () => pickImportFile()),
+    button("Import model", () => importModel(editor)),
+  );
+  menu.append(summary, items);
+  // Closes once one of its buttons is used, and on a click anywhere else.
+  items.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("button")) menu.open = false; });
+  document.addEventListener("pointerdown", (e) => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
   const helpBtn = button("Help", () => openDialog("Help", renderHelp));
   editor.play = async (at?: string) => {
     window.clearTimeout(saveTimer);
@@ -42,7 +57,8 @@ export function createFiles(editor: Editor, bar: HTMLElement) {
     location.href = `index.html?room=local:${encodeURIComponent(editor.roomId)}&from=editor${from}`;
   };
   const play = button("Play", () => void editor.play!());
-  bar.append(status, openBtn, exportBtn, importBtn, helpBtn, play);
+  bar.prepend(menu);
+  bar.append(status, helpBtn, play);
 
   // ---- dialogs ---------------------------------------------------------
 
@@ -72,14 +88,7 @@ export function createFiles(editor: Editor, bar: HTMLElement) {
     body.replaceChildren();
     body.append(text("[Paul]"));
 
-    const newBtn = button("New", () => {
-      const id = `room-${Date.now().toString(36)}`;
-      const facility = newFacility(id);
-      void putRoom({ id, facility, updated: Date.now() }).then(() => {
-        location.href = `editor.html?room=${encodeURIComponent(id)}`;
-      });
-    });
-    body.append(newBtn);
+    body.append(button("New", () => newRoom()));
 
     for (const row of stored) {
       const div = document.createElement("div");
@@ -126,6 +135,13 @@ export function createFiles(editor: Editor, bar: HTMLElement) {
   }
 
   // ---- export / import helpers wired outside the dialog closures --------
+
+  function newRoom() {
+    const id = `room-${Date.now().toString(36)}`;
+    void putRoom({ id, facility: newFacility(id), updated: Date.now() }).then(() => {
+      location.href = `editor.html?room=${encodeURIComponent(id)}`;
+    });
+  }
 
   function exportRoom(facility: Facility) {
     const blob = new Blob([JSON.stringify(facility, null, 2)], { type: "application/json" });
@@ -244,5 +260,11 @@ style.textContent = `
   .files-body .row { display: flex; gap: .35rem; margin-top: .3rem; }
   .files-help td { padding: .15rem .4rem .15rem 0; text-align: left; vertical-align: top; }
   .hint { opacity: .75; font-size: .85rem; }
+  .files-menu { position: relative; }
+  .files-menu > summary { list-style: none; cursor: pointer; padding: 2px 10px; border: 1px solid var(--ed-line); border-radius: 4px; }
+  .files-menu > summary::-webkit-details-marker { display: none; }
+  .files-menu[open] > summary { border-color: var(--ed-accent); }
+  .files-menu-items { position: absolute; top: calc(100% + 4px); left: 0; z-index: 50; display: flex; flex-direction: column; gap: 3px; padding: 4px; min-width: 9rem; background: var(--ed-panel); border: 1px solid var(--ed-accent); border-radius: 4px; }
+  .files-menu-items button { text-align: left; }
 `;
 document.head.append(style);

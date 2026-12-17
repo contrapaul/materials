@@ -1,11 +1,12 @@
 import { createPhysics } from "../physics/world";
-import { BUILTIN_ROOMS, getRoom } from "../core/room-store";
+import { BUILTIN_ROOMS, listRooms } from "../core/room-store";
 import type { Facility } from "../core/types";
 import { FacilityDoc, newFacility } from "./doc";
 import type { Editor, EditorEvent, EntryRef, Tool } from "./types";
 import { createView } from "./view/index";
 import { createPanels } from "./panels/index";
 import { createFiles } from "./files/index";
+import { openChoice } from "./files/open";
 import { placeTools } from "./tools/index";
 import { voxelTools } from "./voxel/index";
 
@@ -13,7 +14,8 @@ import { voxelTools } from "./voxel/index";
 // folders and ask in docs/requests/<role>.md if a hook is missing here.
 //
 // `?room=<id>`: a stored room. `?room=<builtin id>`: a copy of a committed
-// room saved under a new id. Nothing given: a copy of the training room.
+// room saved under a new id. Nothing given: the room saved last, or a new
+// blank one (src/editor/files/open.ts).
 
 const params = new URLSearchParams(location.search);
 const { facility, roomId } = await openRoom(params.get("room"));
@@ -58,12 +60,14 @@ history.replaceState(null, "", `?room=${encodeURIComponent(roomId)}`);
 (window as unknown as { editor: Editor }).editor = editor;
 
 async function openRoom(param: string | null): Promise<{ facility: Facility; roomId: string }> {
-  if (param && !BUILTIN_ROOMS[param]) {
-    const stored = await getRoom(param).catch(() => undefined);
-    if (stored) return { facility: stored.facility, roomId: stored.id };
+  const stored = (await listRooms().catch(() => [])).sort((a, b) => b.updated - a.updated);
+  const choice = openChoice(param, stored.map((r) => r.id), Object.keys(BUILTIN_ROOMS));
+  if (choice.kind === "stored") {
+    const room = stored.find((r) => r.id === choice.id)!;
+    return { facility: room.facility, roomId: room.id };
   }
-  const base = BUILTIN_ROOMS[param ?? "training"] ?? newFacility("room");
   const id = `room-${Date.now().toString(36)}`;
+  const base = choice.kind === "builtIn" ? BUILTIN_ROOMS[choice.id]! : newFacility(id);
   const copy = JSON.parse(JSON.stringify(base)) as Facility;
   copy.meta.id = id;
   return { facility: copy, roomId: id };

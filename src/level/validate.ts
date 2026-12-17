@@ -18,6 +18,12 @@ function insideBox(p: Vec3, pos: Vec3, size: Vec3) {
   );
 }
 
+/** A shell box above head height that spans the room both ways: a ceiling
+ *  or a roof. A new room is just a floor and has none. */
+export function hasCeiling(shell: Facility["shell"]): boolean {
+  return shell.some((b) => b.pos[1] - b.size[1] / 2 >= 0.5 && b.size[0] > 1 && b.size[2] > 1);
+}
+
 export function validateFacility(f: Facility): string[] {
   const problems: string[] = [];
 
@@ -57,9 +63,11 @@ export function validateFacility(f: Facility): string[] {
       max[i] = Math.max(max[i], b.pos[i] + b.size[i] / 2);
     }
   }
-  // A room built from models alone has no shell to check against.
+  // A room built from models alone has no shell to check against. A room
+  // with no ceiling (a new one is just a floor) has no top either.
+  const open = !hasCeiling(f.shell);
   const within = (p: Vec3) => f.shell.length === 0 ||
-    p[0] >= min[0] && p[0] <= max[0] && p[1] >= min[1] && p[1] <= max[1] && p[2] >= min[2] && p[2] <= max[2];
+    p[0] >= min[0] && p[0] <= max[0] && p[1] >= min[1] && (open || p[1] <= max[1]) && p[2] >= min[2] && p[2] <= max[2];
 
   for (const b of f.benches) {
     if (!within(b.pos)) problems.push(`bench ${b.id}: position outside shell bounds`);

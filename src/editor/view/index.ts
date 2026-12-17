@@ -1,6 +1,7 @@
 // The editor's 3D view: room rebuilt on every change, markers for the
 // things the builder does not draw, selection outline, transform handles
 // on a single selectable entry, camera from camera.ts.
+import { hasCeiling } from "../../level/validate";
 import * as THREE from "three";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import type RAPIER from "@dimforge/rapier3d-compat";
@@ -41,12 +42,16 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
   const [minX, maxX] = span((b) => b.pos[0] - b.size[0] / 2, (b) => b.pos[0] + b.size[0] / 2, start.pos[0]);
   const [minZ, maxZ] = span((b) => b.pos[2] - b.size[2] / 2, (b) => b.pos[2] + b.size[2] / 2, start.pos[2]);
   const dir = new THREE.Vector3(Math.sin(start.yaw), 0, Math.cos(start.yaw));
+  // An open room (no ceiling, often just a floor) is seen from outside it.
+  const open = !hasCeiling(shell);
   let backLimit = CAM.openBack;
-  if (dir.x > 0.01) backLimit = Math.min(backLimit, (maxX - start.pos[0]) / dir.x);
-  else if (dir.x < -0.01) backLimit = Math.min(backLimit, (minX - start.pos[0]) / dir.x);
-  if (dir.z > 0.01) backLimit = Math.min(backLimit, (maxZ - start.pos[2]) / dir.z);
-  else if (dir.z < -0.01) backLimit = Math.min(backLimit, (minZ - start.pos[2]) / dir.z);
-  const ceilingY = shell.length ? Math.max(...shell.map((b) => b.pos[1] + b.size[1] / 2)) - 0.6 : Infinity; // below the ceiling
+  if (!open) {
+    if (dir.x > 0.01) backLimit = Math.min(backLimit, (maxX - start.pos[0]) / dir.x);
+    else if (dir.x < -0.01) backLimit = Math.min(backLimit, (minX - start.pos[0]) / dir.x);
+    if (dir.z > 0.01) backLimit = Math.min(backLimit, (maxZ - start.pos[2]) / dir.z);
+    else if (dir.z < -0.01) backLimit = Math.min(backLimit, (minZ - start.pos[2]) / dir.z);
+  }
+  const ceilingY = shell.length && !open ? Math.max(...shell.map((b) => b.pos[1] + b.size[1] / 2)) - 0.6 : Infinity; // below the ceiling
   const back = Math.max(0.5, backLimit);
   const camY = Math.min(start.pos[1] + CAM.openUp, ceilingY);
   const center = new THREE.Vector3((minX + maxX) / 2, 0.6, (minZ + maxZ) / 2);

@@ -155,16 +155,16 @@ export class FacilityDoc {
   }
 }
 
-/** An empty room: floor, four walls, a start. Names are Paul's to write. */
+/** A blank room to build on: a floor, one light that casts shadows, and
+ *  the player start (Paul, 2026-12-17). Names are Paul's to write. */
 export function newFacility(id: string): Facility {
   return {
     meta: { id, name: "[Paul]", author: "[Paul]" },
     shell: [
       { id: "floor", pos: [0, -0.1, 0], size: [12, 0.2, 10], material: "floor-concrete" },
-      { id: "wall-n", pos: [0, 1.75, -5.1], size: [12.4, 3.5, 0.2], material: "wall-white" },
-      { id: "wall-s", pos: [0, 1.75, 5.1], size: [12.4, 3.5, 0.2], material: "wall-white" },
-      { id: "wall-w", pos: [-6.1, 1.75, 0], size: [0.2, 3.5, 10], material: "wall-white" },
-      { id: "wall-e", pos: [6.1, 1.75, 0], size: [0.2, 3.5, 10], material: "wall-white" },
+    ],
+    lights: [
+      { id: "light-1", kind: "spot", pos: [0, 3.35, 0], colour: "#fff1dc", intensity: 17, range: 12, angle: 1.15, penumbra: 0.6, castShadow: true },
     ],
     playerStart: { pos: [0, 0, 3.5], yaw: 0 },
     benches: [],

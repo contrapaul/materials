@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { paint, roundedBox } from "./parts";
 
 // P11 projectile bench rig: a frame clamping the sheet on four sides, a
 // launcher barrel facing it, and the ball. Units are voxels (lattice units),
@@ -13,13 +14,11 @@ import * as THREE from "three";
 // ramp over a fixed 0.3 s (the rig only receives the ball's position, not
 // the chosen m/s, so it cannot time the flight to the real speed).
 
-const steel = new THREE.MeshStandardMaterial({ color: "#5c636b", roughness: 0.6, metalness: 0.4 });
-const dark = new THREE.MeshStandardMaterial({ color: "#2e3237", roughness: 0.7 });
+const steel = paint("frame");
+const dark = paint("dark");
 const ballMat = new THREE.MeshStandardMaterial({ color: "#b8bcc2", metalness: 0.85, roughness: 0.3 });
 
-function box(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
-  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-}
+const box = roundedBox;
 
 const FLIGHT_MS = 300; // eased flight time for the approach shot
 
@@ -49,7 +48,7 @@ export function createLauncherRig(opts: { size: number; thickness: number }): La
   };
 
   // Base table the frame stands on (spans the sheet, below it under `lift`).
-  add(box(n + 2.4, 0.3, n + 2.4, dark), c, -lift + 0.15, cz);
+  add(box(n + 2.4, 0.3, n + 2.4, paint("body")), c, -lift + 0.15, cz);
   // Four corner posts from the base up to the clamp level.
   const clampY = top + 0.35; // clamp bars sit just above the sheet's top face
   const postH = clampY + lift - 0.3;

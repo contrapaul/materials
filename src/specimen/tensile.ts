@@ -11,16 +11,16 @@
 // upper arm follows the pulled rows, its lower arm the held rows. Allocation
 // free per frame: update only writes positions.
 import * as THREE from "three";
+import { bolts, controlBox, footedBase, paint, roundedBox } from "./parts";
 
-const steel = new THREE.MeshStandardMaterial({ color: "#5c636b", roughness: 0.6, metalness: 0.4 });
-const dark = new THREE.MeshStandardMaterial({ color: "#2e3237", roughness: 0.7 });
+const steel = paint("frame");
+const dark = paint("dark");
+const body = paint("body");
 const jaw = new THREE.MeshStandardMaterial({ color: "#8a9099", roughness: 0.45, metalness: 0.7 });
 const cell = new THREE.MeshStandardMaterial({ color: "#b8863b", roughness: 0.5, metalness: 0.6 });
 const accent = new THREE.MeshStandardMaterial({ color: "#3f7fd0", roughness: 0.5 });
 
-function box(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
-  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-}
+const box = roundedBox;
 
 // Column (lead screw) radius and the wedge-grip parts (all voxels).
 const COL_R = 0.55;
@@ -91,8 +91,14 @@ export function createTensileRig(opts: {
   const rigHeight = topCrossTop;
 
   // Base housing (the drive) and the fixed lower crosshead on it.
-  add(box(baseSpanX, baseH, baseSpanZ, dark), cx, baseH / 2, cz);
-  add(box(baseSpanX, 0.7, 0.9, accent), cx, baseH * 0.5, cz + baseSpanZ / 2 - 0.2); // drive panel
+  // Pieces that are groups of meshes (footed base, bolts, control box).
+  const addGroup = (g: THREE.Group, x: number, y: number, z: number) => {
+    g.position.set(x, y, z);
+    group.add(g);
+    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) pieces.push(o as THREE.Mesh); });
+  };
+  addGroup(footedBase(baseSpanX, baseH, baseSpanZ, body), cx, baseH / 2, cz);
+  add(box(baseSpanX, 0.7, 0.9, dark), cx, baseH * 0.5, cz + baseSpanZ / 2 - 0.2); // drive panel
   add(box(baseSpanX - 1.2, lowerCH, baseSpanZ - 1.0, steel), cx, baseH + lowerCH / 2, cz);
   // Two round columns (lead screws) from the base to the fixed top crosshead.
   const colH = fixedTopY - baseH;
@@ -101,7 +107,11 @@ export function createTensileRig(opts: {
     add(c, cx + s * colInset, baseH + colH / 2, cz);
   }
   // Fixed top crosshead.
-  add(box(baseSpanX, 1.2, depth + 2, steel), cx, fixedTopY + 0.6, cz);
+  add(box(baseSpanX, 1.2, depth + 2, body), cx, fixedTopY + 0.6, cz);
+  addGroup(bolts(baseSpanX, 1.2), cx, fixedTopY + 0.6, cz + (depth + 2) / 2);
+  // Control box on the base, outside the right column.
+  const panel = controlBox(length);
+  addGroup(panel.group, cx + colInset + COL_R + panel.width / 2 + 0.1, baseH, cz + baseSpanZ / 2 - panel.depth / 2 - 0.5);
 
   // Wedge-grip factory: a body on each side, a jaw inboard of it, a shank.
   function buildGrip(top: boolean): { g: THREE.Group; jl: THREE.Mesh; jr: THREE.Mesh } {

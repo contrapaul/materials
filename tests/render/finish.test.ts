@@ -66,7 +66,10 @@ describe("stillRig", () => {
     let machine = 0;
     view.group.traverseVisible((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && m !== view.voxels) machine += m.geometry.index!.count / 3;
+      if (!m.isMesh || m === view.voxels) return;
+      // Glowing parts (the control box screen) keep a mesh of their own.
+      if ((m.material as THREE.MeshStandardMaterial).emissive.getHex() !== 0) return;
+      machine += (m.geometry.index ?? m.geometry.getAttribute("position")).count / 3;
     });
     const still = stillRig(view, exp.lattice);
     view.dispose();

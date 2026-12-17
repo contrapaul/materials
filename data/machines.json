@@ -1,0 +1,17 @@
+{
+  "_note": "Machine paints and part sizes (src/specimen/parts.ts). One shared material per paint, never disposed by a machine. body: the painted machine body, a muted blue that stands out from the near-black laminate, the orange wood and the green mat. frame: bare steel for columns, rails and rams. dark: plates, handles and weights. rubber: feet. bolt: bright steel. screen: dark glass with a faint glow. Parts: cornerRadius is a share of a box's smallest side. foot: a base at least minBase lattice units tall stands on four feet heightShare of its height, size a share of its smaller footprint side, inset that much from its corners. bolt: radius and length as shares of the bolted face's smaller side. control: a control box sized as shares of the machine's size, its screen as shares of the box's face.",
+  "paints": {
+    "body": { "color": "#3f6f94", "roughness": 0.55, "metalness": 0.15 },
+    "frame": { "color": "#878e96", "roughness": 0.4, "metalness": 0.6 },
+    "dark": { "color": "#2e3237", "roughness": 0.7, "metalness": 0.2 },
+    "rubber": { "color": "#141517", "roughness": 0.95, "metalness": 0 },
+    "bolt": { "color": "#c8ced6", "roughness": 0.35, "metalness": 0.9 },
+    "screen": { "color": "#1d2a26", "roughness": 0.15, "metalness": 0.1, "emissive": "#2f5a4a", "emissiveIntensity": 0.5 }
+  },
+  "parts": {
+    "cornerRadius": 0.08,
+    "foot": { "minBase": 0.6, "heightShare": 0.3, "size": 0.1, "inset": 0.06 },
+    "bolt": { "radius": 0.05, "length": 0.05 },
+    "control": { "width": 0.13, "height": 0.17, "depth": 0.08, "screenWidth": 0.72, "screenHeight": 0.45 }
+  }
+}

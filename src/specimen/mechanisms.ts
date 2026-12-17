@@ -4,9 +4,11 @@
 import * as THREE from "three";
 import data from "../../data/mechanisms.json";
 import { camLift, RIG, type MechanismExperiment, type MechanismSetup } from "../sim/mechanisms";
+import { paint, roundedGeometry } from "./parts";
 
-const dark = new THREE.MeshStandardMaterial({ color: "#2e3237", roughness: 0.7 });
-const steel = new THREE.MeshStandardMaterial({ color: "#8a929b", roughness: 0.5, metalness: 0.4 });
+const dark = paint("dark");
+const steel = paint("frame");
+const body = paint("body");
 const brass = new THREE.MeshStandardMaterial({ color: "#c9a24a", roughness: 0.5, metalness: 0.3 });
 const rope = new THREE.MeshStandardMaterial({ color: "#d9c79a", roughness: 0.9 });
 const effortMat = new THREE.MeshStandardMaterial({ color: "#e0533d", roughness: 0.6 });
@@ -23,7 +25,7 @@ export function createMechanismRig(exp: MechanismExperiment): MechanismRig {
   const meshes: THREE.Mesh[] = [];
   const add = (mesh: THREE.Mesh, parent: THREE.Object3D = group) => { parent.add(mesh); meshes.push(mesh); return mesh; };
   const box = (w: number, h: number, d: number, mat: THREE.Material, x = 0, y = 0, z = 0, parent?: THREE.Object3D) => {
-    const b = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), parent);
+    const b = add(new THREE.Mesh(roundedGeometry(w, h, d), mat), parent);
     b.position.set(x, y, z);
     return b;
   };
@@ -60,7 +62,7 @@ export function createMechanismRig(exp: MechanismExperiment): MechanismRig {
     const load = side * (s.loadArm! / u), effort = s.effortArm! / u;
     const lo = Math.min(0, load, effort) - 1, hi = Math.max(0, load, effort) + 1;
     box(1.2, RIG.pivotHeight - RIG.beam / 2, 1.6, dark, 0, (RIG.pivotHeight - RIG.beam / 2) / 2, 0); // fulcrum
-    box(hi - lo + 2, 0.2, 4, dark, (hi + lo) / 2, -0.1, 0); // base
+    box(hi - lo + 2, 0.2, 4, body, (hi + lo) / 2, -0.1, 0); // base
     const beam = new THREE.Group();
     beam.position.y = RIG.pivotHeight;
     group.add(beam);
@@ -76,7 +78,7 @@ export function createMechanismRig(exp: MechanismExperiment): MechanismRig {
 
   function buildPulley(s: MechanismSetup) {
     const n = s.ropes!, top = RIG.pulleyTop, r = 0.8;
-    box(8, 0.2, 5, dark, 1, -0.1, 0); // base
+    box(8, 0.2, 5, body, 1, -0.1, 0); // base
     box(0.4, top + 1, 0.4, dark, -3, (top + 1) / 2, -2.5); // post
     box(0.4, 0.4, 2.9, dark, -3, top + 1, -1.05); // arm over the pulley
     box(3.4, 0.4, 0.4, dark, -1.3, top + 1, 0);
@@ -113,7 +115,7 @@ export function createMechanismRig(exp: MechanismExperiment): MechanismRig {
 
   function buildWinch(s: MechanismSetup) {
     const drumR = s.drum! / u, shaftY = RIG.shaft, gz = -3;
-    box(18, 0.2, 7, dark, 0, -0.1, -1.5); // base
+    box(18, 0.2, 7, body, 0, -0.1, -1.5); // base
     for (const z of [-2.2, 1.6]) box(0.4, shaftY, 0.4, dark, 0, shaftY / 2, z); // drum stands
     const drumGroup = new THREE.Group();
     drumGroup.position.set(0, shaftY, 0);
@@ -206,7 +208,7 @@ export function createMechanismRig(exp: MechanismExperiment): MechanismRig {
 
   function buildCam(s: MechanismSetup) {
     const base = RIG.camBase, L = s.lift / u, shaftY = RIG.shaft;
-    box(6, 0.2, 5, dark, 0, -0.1, 0); // base
+    box(6, 0.2, 5, body, 0, -0.1, 0); // base
     box(0.5, shaftY, 0.5, dark, 0, shaftY / 2, -1.5); // shaft stand
     // The profile: the radius pointing up is the follower's rise, so the
     // shape's radius at angle psi is the rise a quarter turn earlier.

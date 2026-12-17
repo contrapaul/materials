@@ -2,6 +2,20 @@
 
 Newest entry first.
 
+## 2026-12-18: machines with shape (graphics G5)
+
+**Asked (Paul):** start graphics step 5. Inkling is offline; Qwen on dgx-spark is the model being tried. Plan: `docs/plan/graphics.md`.
+
+**Built:**
+- Shared machine parts and paints: `src/specimen/parts.ts`, `data/machines.json`. One shared material per paint (a muted blue body, bare steel frame, dark, rubber, bolt, screen); rounded boxes; rubber feet under bases tall enough to show them, keeping the base's outer size; bolts; a control box with a screen.
+- Every machine builder uses them (`src/specimen/machines.ts`, `tensile.ts`, `launcher.ts`, `helmet.ts`, `mechanisms.ts`, `smart.ts`). The six copies of the old grey and dark materials are gone. Bases, beams, crossheads and housings are body blue; columns and rails bare steel. The press beam and tensile crosshead have bolts; the press, tensile, impact and hardness machines have a control box. Materials with a meaning (water, glass, glow, the needle, the extensometer) are unchanged.
+
+**Decided:** Qwen was briefed to build it but stopped at its hour limit with only the paints file and a recording script done. Claude built the rest and kept Qwen's paint choices; Qwen judged the before and after pictures. Following its advice, the press columns are body blue too, so the frame reads as one piece. A machine may grow up to 5% (bolts, control boxes) and never shrink, so nothing a specimen stands on moves.
+
+**Checked:** `tests/specimen/shapes.test.ts` holds every machine's size from before G5 (`shapes-baseline.json`) and checks it, plus the parts. `tests/render/finish.test.ts` now counts unindexed parts and leaves glowing parts out of the solid mesh. Browser, before and after from the same spots (press, tensile, hardness): each machine stands out from its top. No console errors. `npm run check`: 755 tests passed. Qwen on the pictures: all three better; it wrongly saw feet on the hardness tester (its base is too thin for them).
+
+**Not done:** bolts, feet and control boxes are too small to see from walking distance, because the machines are small on the benches; making them bigger is a separate change. The room draws about 138,000 triangles, up from 94,000 (rounded edges); phone frame time not measured. The blue body is close in hue to the wall stripe. Bridge and furniture scenes are not machines and were left alone.
+
 ## 2026-12-17: surfaces with depth (graphics G4)
 
 **Asked (Paul):** start graphics step 4. Plan: `docs/plan/graphics.md`.

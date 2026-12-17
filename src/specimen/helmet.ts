@@ -5,9 +5,9 @@
 // touch, so on Run the helmet and head drop from `DROP` voxels up.
 import * as THREE from "three";
 import type { HelmetExperiment } from "../sim/helmet";
+import { paint, roundedGeometry } from "./parts";
 
-const steel = new THREE.MeshStandardMaterial({ color: "#8d949c", roughness: 0.4, metalness: 0.6 });
-const dark = new THREE.MeshStandardMaterial({ color: "#2e3237", roughness: 0.7 });
+const steel = paint("frame");
 const skin = new THREE.MeshStandardMaterial({ color: "#e0a23d", roughness: 0.6 });
 const cutFace = new THREE.MeshStandardMaterial({ color: "#b67c22", roughness: 0.8, side: THREE.DoubleSide });
 
@@ -38,11 +38,11 @@ export function createHelmetRig(exp: HelmetExperiment, size: number): HelmetRig 
     geos.push(geo);
     return m;
   };
-  add(new THREE.BoxGeometry(size + 14, 1.5, size * 0.8), dark, c, 0.75, c);
+  add(roundedGeometry(size + 14, 1.5, size * 0.8), paint("body"), c, 0.75, c);
   add(new THREE.CylinderGeometry(size * 0.3, size * 0.3, ANVIL - 1.5, 40), steel, c, 1.5 + (ANVIL - 1.5) / 2, c);
   const postH = ANVIL + DROP + size;
-  for (const s of [-1, 1]) add(new THREE.BoxGeometry(1.5, postH, 1.5), dark, c + s * (size / 2 + 4), postH / 2, c);
-  add(new THREE.BoxGeometry(size + 9.5, 1.5, 1.5), dark, c, postH, c);
+  for (const s of [-1, 1]) add(roundedGeometry(1.5, postH, 1.5), steel, c + s * (size / 2 + 4), postH / 2, c);
+  add(roundedGeometry(size + 9.5, 1.5, 1.5), paint("body"), c, postH, c);
 
   // The head: whole, or its back half with a flat face, when cut.
   const head = new THREE.Group();

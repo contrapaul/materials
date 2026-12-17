@@ -1,12 +1,20 @@
-// Machines built from three.js primitives. Plain materials; the look role owns surfaces.
+// Machines built from three.js primitives with rounded edges and the shared
+// machine paints (src/specimen/parts.ts, data/machines.json).
 import * as THREE from "three";
 import rigs from "../../data/rigs.json";
+import { bolts, controlBox, disposeGeometries, footedBase, paint, roundedBox } from "./parts";
 
-const steel = new THREE.MeshStandardMaterial({ color: "#5c636b", roughness: 0.6, metalness: 0.4 });
-const dark = new THREE.MeshStandardMaterial({ color: "#2e3237", roughness: 0.7 });
+const steel = paint("frame");
+const dark = paint("dark");
+const body = paint("body");
 
-function box(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
-  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+const box = roundedBox;
+
+/** A control box standing at (x, y, z), its screen facing +z. */
+function control(group: THREE.Group, size: number, x: number, y: number, z: number): void {
+  const c = controlBox(size);
+  c.group.position.set(x, y, z);
+  group.add(c.group);
 }
 
 /** Press: a base, two columns and a beam around the block, and a platen on a
@@ -27,12 +35,10 @@ export function createPressMachine(opts: {
   const p = rigs.press;
   const c = (size - 1) / 2;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
-  const add = (name: string, m: THREE.Mesh, x: number, y: number) => {
+  const add = <T extends THREE.Object3D>(name: string, m: T, x: number, y: number): T => {
     m.name = name;
     m.position.set(x, y, c);
     group.add(m);
-    pieces.push(m);
     return m;
   };
   const base = p.base * size, column = p.column * size, platenH = p.platen * size, beam = p.beam * size;
@@ -40,10 +46,13 @@ export function createPressMachine(opts: {
   const beamY = top + platenH + p.headroom * size; // the beam's underside
   const side = (p.gap * size + column) / 2;
   const width = p.gap * size + 2 * column;
-  add("press-base", box(width, base, p.depth * size, steel), c, base / 2);
-  add("press-left", box(column, beamY - base, column, steel), c - side, (base + beamY) / 2);
-  add("press-right", box(column, beamY - base, column, steel), c + side, (base + beamY) / 2);
-  add("press-beam", box(width, beam, p.beamDepth * size, steel), c, beamY + beam / 2);
+  add("press-base", footedBase(width, base, p.depth * size, body), c, base / 2);
+  add("press-left", box(column, beamY - base, column, body), c - side, (base + beamY) / 2);
+  add("press-right", box(column, beamY - base, column, body), c + side, (base + beamY) / 2);
+  add("press-beam", box(width, beam, p.beamDepth * size, body), c, beamY + beam / 2);
+  add("press-bolts", bolts(width, beam), c, beamY + beam / 2).position.z = c + p.beamDepth * size / 2;
+  // On the base, in front of the right column.
+  control(group, size, c + side, base, c + p.depth * size / 2 - size * 0.06);
   const platen = add("press-platen", box(p.platenWidth * size, platenH, p.platenWidth * size, steel), c, top + platenH / 2);
   // Long enough to stay inside the beam at the press's full squash.
   const ramH = beamY - top + p.ramReach * height;
@@ -56,7 +65,7 @@ export function createPressMachine(opts: {
   setPlaten(top);
   return {
     group, specimenLift: base + 0.5, setPlaten,
-    dispose() { pieces.forEach((m) => m.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
@@ -77,21 +86,21 @@ export function createImpactMachine(opts: {
 } {
   const { length, depth, height, supportXs, strikerX, lift } = opts;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
   const cz = (depth - 1) / 2;
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
     m.position.set(x, y, z);
     group.add(m);
-    pieces.push(m);
   };
-  add(box(length * 1.18, 0.14, depth * 2.2, dark), (length - 1) / 2, 0.07, cz); // base slab
+  add(box(length * 1.18, 0.14, depth * 2.2, body), (length - 1) / 2, 0.07, cz); // base slab
+  const panel = controlBox(length * 0.5).group;
+  add(panel, (length - 1) / 2 + length * 0.45, 0.14, cz + depth * 0.85); // control box on the slab
   const anvilH = lift - 0.5 - 0.14; // from the base to the bar's underside
   for (const x of supportXs) add(box(1.15, anvilH, depth * 1.18, steel), x, 0.14 + anvilH / 2, cz);
   const top = lift + height + 9; // rails reach well above the striker's start
   for (const dz of [-1, 1]) {
     add(box(0.35, top, 0.35, steel), strikerX, top / 2, cz + dz * (depth / 2 + 0.6)); // guide rail
   }
-  add(box(0.5, 0.4, depth + 1.9, steel), strikerX, top, cz); // top beam
+  add(box(0.5, 0.4, depth + 1.9, body), strikerX, top, cz); // top beam
   const striker = new THREE.Group();
   striker.position.set(strikerX, 0, cz);
   const edge = box(1.6, 0.3, depth * 1.1, steel); // the tup's striking edge, bottom at y 0
@@ -99,11 +108,10 @@ export function createImpactMachine(opts: {
   const weight = box(2.2, 2.4, depth + 1.1, dark);
   weight.position.y = 0.3 + 1.2;
   striker.add(edge, weight);
-  pieces.push(edge, weight);
   group.add(striker);
   return {
     group, striker,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
@@ -122,26 +130,24 @@ export function createHardnessMachine(opts: {
 } {
   const { size, height } = opts;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
   const cz = (size - 1) / 2;
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
     m.position.set(x, y, z);
     group.add(m);
-    pieces.push(m);
   };
-  add(box(size * 1.5, 0.14, size * 1.5, dark), size / 2, 0.07, cz); // base slab
+  add(box(size * 1.5, 0.14, size * 1.5, body), size / 2, 0.07, cz); // base slab
   add(box(size * 1.35, 0.12, size * 1.35, steel), size / 2, 0.18, cz); // clamp plate
   add(box(0.4, height * 1.6, 0.4, steel), size / 2, height * 0.8, -0.75); // pillar at the back
-  add(box(size * 0.7, 0.35, 0.5, steel), size / 2, height * 1.5, 0); // head arm
+  add(box(size * 0.7, 0.35, 0.5, body), size / 2, height * 1.5, 0); // head arm
+  control(group, size, size * 1.15, 0.14, cz + size * 0.45); // on the slab, front right
   const indenterH = 1.4;
   const geo = new THREE.ConeGeometry(0.55, indenterH, 4);
   const indenter = new THREE.Mesh(geo, steel);
   indenter.rotation.x = Math.PI; // tip down
   group.add(indenter);
-  pieces.push(indenter as THREE.Mesh);
   return {
     group, indenter, indenterH, plateTop: 0.24,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
@@ -151,38 +157,33 @@ export function createScaleMachine(opts: {
 }): { group: THREE.Group; dispose(): void } {
   const { size } = opts;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
   const cz = (size - 1) / 2;
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
     m.position.set(x, y, z);
     group.add(m);
-    pieces.push(m);
   };
   add(box(size * 1.4, 0.22, size * 1.4, steel), size / 2, 0.11, cz); // pan
   const postX = size + 0.9;
   add(box(0.35, 3.2, 0.35, steel), postX, 1.6, cz); // display post beside the cube
-  const housing = box(2.0, 1.35, 0.3, dark);
+  const housing = box(2.0, 1.35, 0.3, body);
   const housingY = 3.55;
   add(housing, postX, housingY, cz); // display housing
   const screen = box(1.5, 0.7, 0.06, new THREE.MeshStandardMaterial({ color: "#9fe8a0", emissive: "#3d7a3d", emissiveIntensity: 0.6 }));
   add(screen, postX, housingY, cz + 0.17);
   return {
     group,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
 // P4 heat rigs: furnace, expansion, hotplate, multimeter. All built from
 // three.js primitives; plain materials. Units are lattice units.
 
-const steelThin = new THREE.MeshStandardMaterial({ color: "#5c636b", roughness: 0.55, metalness: 0.5 });
 const darkPlate = new THREE.MeshStandardMaterial({ color: "#1d2024", roughness: 0.8 });
 const blueBath = new THREE.MeshStandardMaterial({ color: "#3f7fd0", transparent: true, opacity: 0.45, roughness: 0.2 });
 const insulator = new THREE.MeshStandardMaterial({ color: "#e8e2d2", roughness: 0.9 });
 
-function matBox(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
-  return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-}
+const matBox = roundedBox;
 
 function disc(r: number, h: number, mat: THREE.Material): THREE.Mesh {
   return new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), mat);
@@ -200,21 +201,19 @@ export function createFurnaceMachine(opts: { size: number }): {
   const { size } = opts;
   const cz = (size - 1) / 2;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
     m.position.set(x, y, z);
     group.add(m);
-    pieces.push(m);
   };
   const wall = 0.55;
   const base = size + 1.4;
   // base slab, back wall, side walls, top slab; front open with door
   add(matBox(base, 0.3, base, darkPlate), size / 2, 0.15, cz); // base
   const bodyH = size + 1.1;
-  add(matBox(base, bodyH, wall, steelThin), size / 2, 0.3 + bodyH / 2, -wall / 2); // back
-  add(matBox(wall, bodyH, base, steelThin), -wall / 2, 0.3 + bodyH / 2, cz); // left
-  add(matBox(wall, bodyH, base, steelThin), size + 0.5 + wall / 2, 0.3 + bodyH / 2, cz); // right
-  add(matBox(base, wall, base, steelThin), size / 2, 0.3 + bodyH + wall / 2, cz); // top
+  add(matBox(base, bodyH, wall, body), size / 2, 0.3 + bodyH / 2, -wall / 2); // back
+  add(matBox(wall, bodyH, base, body), -wall / 2, 0.3 + bodyH / 2, cz); // left
+  add(matBox(wall, bodyH, base, body), size + 0.5 + wall / 2, 0.3 + bodyH / 2, cz); // right
+  add(matBox(base, wall, base, body), size / 2, 0.3 + bodyH + wall / 2, cz); // top
   // inner glow plates just inside the back and sides
   const glowMaterial = new THREE.MeshStandardMaterial({ color: "#241d18", emissive: "#000000", emissiveIntensity: 1, roughness: 0.9 });
   add(matBox(size + 0.6, bodyH - 0.4, 0.05, glowMaterial), size / 2, 0.3 + bodyH / 2, -wall + 0.03); // back glow
@@ -223,7 +222,7 @@ export function createFurnaceMachine(opts: { size: number }): {
   // hearth plate; black iron
   add(matBox(size + 0.5, 0.14, size + 0.5, darkPlate), size / 2, 0.37, cz);
   // door standing open, hinged at the left edge
-  const door = matBox(0.05, size + 0.6, size + 1.0, steelThin);
+  const door = matBox(0.05, size + 0.6, size + 1.0, body);
   door.position.set(-0.55, 0.3 + (size + 0.6) / 2, cz);
   door.rotation.y = -1.9;
   const doorPivot = new THREE.Group();
@@ -231,12 +230,11 @@ export function createFurnaceMachine(opts: { size: number }): {
   doorPivot.add(door);
   door.position.set(0, 0.3 + (size + 0.6) / 2, (size + 1.0) / 2);
   group.add(doorPivot);
-  pieces.push(door);
   return {
     group,
     hearthTop: 0.44,
     glowMaterial,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
@@ -251,20 +249,18 @@ export function createExpansionMachine(opts: { length: number; width: number }):
   const { length, width } = opts;
   const cz = (width - 1) / 2;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
     m.position.set(x, y, z);
     group.add(m);
-    pieces.push(m);
   };
-  add(matBox(length + 3.5, 0.12, width + 2.6, steelThin), length / 2, 0.06, cz); // base
+  add(matBox(length + 3.5, 0.12, width + 2.6, body), length / 2, 0.06, cz); // base
   // bath: shallow translucent box
   const bathD = width + 1.8;
   const bath = matBox(length + 1.4, 0.65, bathD, blueBath);
   add(bath, length / 2, 0.46, cz);
   // two rollers (short cylinders) under the bar
   for (const rx of [length * 0.22, length * 0.78]) {
-    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, width + 1.2, 12), steelThin);
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, width + 1.2, 12), steel);
     roller.rotation.x = Math.PI / 2;
     add(roller, rx, 0.72, cz);
   }
@@ -282,11 +278,10 @@ export function createExpansionMachine(opts: { length: number; width: number }):
   needle.position.set(dialX, 2.0, cz + 0.19);
   needle.geometry.translate(0, 0.25, 0);
   group.add(needle);
-  pieces.push(needle);
   return {
     group,
     needle,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
@@ -299,13 +294,11 @@ export function createHotplateMachine(opts: { width: number; height: number }): 
   const { width, height } = opts;
   const cz = (width - 1) / 2;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
     m.position.set(x, y, z);
     group.add(m);
-    pieces.push(m);
   };
-  const base = matBox(width + 2.2, 0.4, width + 2.2, steelThin);
+  const base = matBox(width + 2.2, 0.4, width + 2.2, body);
   add(base, width / 2, 0.2, cz);
   const plate = disc(width * 0.62 + 0.5, 0.22, darkPlate);
   add(plate, width / 2, 0.51, cz);
@@ -318,14 +311,14 @@ export function createHotplateMachine(opts: { width: number; height: number }): 
     const y = 0.61 + (height - 0.6) * f;
     const clip = matBox(width + 0.35, 0.16, 0.16, darkPlate);
     add(clip, width / 2, y, -0.72);
-    const stem = matBox(0.1, 0.5, 0.1, steelThin);
+    const stem = matBox(0.1, 0.5, 0.1, steel);
     add(stem, width / 2, y + 0.17, -0.82);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: "#e33b2b" }));
     add(bulb, width / 2, y + 0.42, -0.82);
   }
   return {
     group,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
@@ -338,13 +331,11 @@ export function createMultimeterMachine(opts: { length: number; width: number })
   const { length, width } = opts;
   const cz = (width - 1) / 2;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
     m.position.set(x, y, z);
     group.add(m);
-    pieces.push(m);
   };
-  add(matBox(length + 2.2, 0.16, width + 2.2, steelThin), length / 2, 0.08, cz); // base
+  add(matBox(length + 2.2, 0.16, width + 2.2, body), length / 2, 0.08, cz); // base
   // two insulating blocks
   for (const bx of [length * 0.28, length * 0.72]) {
     add(matBox(0.8, 0.7, width + 0.7, insulator), bx, 0.51, cz);
@@ -370,7 +361,7 @@ export function createMultimeterMachine(opts: { length: number; width: number })
   }
   return {
     group,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
@@ -381,7 +372,7 @@ function boxScreen(w: number, h: number): THREE.Mesh {
 // P5 rigs: testbed, drop tower, container.
 
 const glass = new THREE.MeshStandardMaterial({ color: "#cfe4ee", transparent: true, opacity: 0.22, roughness: 0.1 });
-const slabDark = new THREE.MeshStandardMaterial({ color: "#2e3237", roughness: 0.7 });
+const slabDark = dark;
 const buildingMat = new THREE.MeshStandardMaterial({ color: "#c9a25a", roughness: 0.8 });
 
 /** Testbed: a clear-sided box around the bed. The walls are glass; the
@@ -394,9 +385,8 @@ export function createTestbedMachine(opts: { size: number }): {
 } {
   const { size } = opts;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
-    m.position.set(x, y, z); group.add(m); pieces.push(m);
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
+    m.position.set(x, y, z); group.add(m);
   };
   const cz = (size - 1) / 2;
   // tray under the bed
@@ -409,10 +399,10 @@ export function createTestbedMachine(opts: { size: number }): {
   add(box(t, wallH, size * 1.25, glass), -t / 2, wallH / 2, cz);
   add(box(t, wallH, size * 1.25, glass), size - 1 + t / 2, wallH / 2, cz);
   const building = box(2.0, 4.5, 2.0, buildingMat);
-  group.add(building); pieces.push(building);
+  group.add(building);
   return {
     group, building,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
@@ -426,12 +416,11 @@ export function createDropMachine(opts: { length: number; depth: number; lift: n
 } {
   const { length, depth, lift } = opts;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
   const cz = (depth - 1) / 2;
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
-    m.position.set(x, y, z); group.add(m); pieces.push(m);
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
+    m.position.set(x, y, z); group.add(m);
   };
-  add(box(length * 1.2, 0.16, depth * 2.0, slabDark), (length - 1) / 2, 0.08, cz); // base slab
+  add(box(length * 1.2, 0.16, depth * 2.0, body), (length - 1) / 2, 0.08, cz); // base slab
   // two supports (the plate sits on these)
   for (const rx of [1, length - 2]) {
     add(box(0.9, lift, depth * 1.15, steel), rx, 0.16 + lift / 2, cz);
@@ -440,12 +429,12 @@ export function createDropMachine(opts: { length: number; depth: number; lift: n
   for (const rx of [1, length - 2]) {
     add(box(0.28, top, 0.28, steel), rx, top / 2, cz);
   }
-  add(box(length + 0.8, 0.3, depth + 0.8, steel), (length - 1) / 2, top, cz); // crossbar
+  add(box(length + 0.8, 0.3, depth + 0.8, body), (length - 1) / 2, top, cz); // crossbar
   const weight = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 1.6, 20), dark);
-  group.add(weight); pieces.push(weight);
+  group.add(weight);
   return {
     group, weight,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }
 
@@ -457,13 +446,12 @@ export function createContainerMachine(opts: { size: [number, number, number] })
 } {
   const [nx, _ny, nz] = opts.size;
   const group = new THREE.Group();
-  const pieces: THREE.Mesh[] = [];
-  const add = (m: THREE.Mesh, x: number, y: number, z: number) => {
-    m.position.set(x, y, z); group.add(m); pieces.push(m);
+  const add = (m: THREE.Object3D, x: number, y: number, z: number) => {
+    m.position.set(x, y, z); group.add(m);
   };
   add(box(nx * 1.3, 0.16, nz * 1.3, slabDark), (nx - 1) / 2, -0.08, (nz - 1) / 2);
   return {
     group,
-    dispose() { pieces.forEach((p) => p.geometry.dispose()); },
+    dispose() { disposeGeometries(group); },
   };
 }

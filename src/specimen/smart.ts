@@ -6,11 +6,11 @@ import * as THREE from "three";
 import rigs from "../../data/rigs.json";
 import { SMART, type SmartExperiment } from "../sim/smart";
 import { waterTintRgb, spikeLayout, hexToRgb } from "./maths";
+import { paint, roundedBox } from "./parts";
 
 const s = rigs.smart as any;
 
-const dark = new THREE.MeshStandardMaterial({ color: "#2e3237", roughness: 0.7 });
-const steel = new THREE.MeshStandardMaterial({ color: "#5c636b", roughness: 0.6, metalness: 0.4 });
+const steel = paint("frame");
 const brass = new THREE.MeshStandardMaterial({ color: "#c9a24a", roughness: 0.5, metalness: 0.3 });
 
 export interface SmartRigShape { maxX: number; maxY: number; maxZ: number }
@@ -22,8 +22,7 @@ export interface SmartRig {
   dispose(): void;
 }
 
-const box = (w: number, h: number, d: number, mat: THREE.Material) =>
-  new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+const box = roundedBox;
 
 function piece(group: THREE.Group, pieces: THREE.Mesh[], m: THREE.Mesh, x: number, y: number, z: number) {
   m.position.set(x, y, z);
@@ -63,7 +62,7 @@ export function createSmartRig(exp: SmartExperiment, dims: SmartRigShape): Smart
 function buildPiezo(group: THREE.Group, pieces: THREE.Mesh[], dims: SmartRigShape, cx: number, cz: number): SmartRig {
   const d = s.piezo;
   const darkMat = new THREE.MeshStandardMaterial({ color: "#26282c", roughness: 0.8 });
-  piece(group, pieces, box(d.baseW, d.baseH, d.baseD, dark), cx, -d.baseH / 2, cz);
+  piece(group, pieces, box(d.baseW, d.baseH, d.baseD, paint("body")), cx, -d.baseH / 2, cz);
   const colH = Math.max(dims.maxY * 2.2, dims.maxY + 4);
   for (const side of [-1, 1]) {
     piece(group, pieces, box(0.9, colH, 0.9, steel), cx + side * (d.baseW / 2 - 0.8), colH / 2, cz);
@@ -230,7 +229,7 @@ function buildThermoelectric(group: THREE.Group, pieces: THREE.Mesh[], dims: Sma
   }
   const meterX = cx + dims.maxX / 2 + s.meter.side;
   const meterY = dims.maxY / 2;
-  piece(group, pieces, box(s.meter.w, s.meter.h, s.meter.d, dark), meterX, meterY, cz);
+  piece(group, pieces, box(s.meter.w, s.meter.h, s.meter.d, paint("body")), meterX, meterY, cz);
   for (const zc of [cz - 1.2, cz + 1.2]) {
     leadTo(new THREE.Vector3(cx, meterY, zc), new THREE.Vector3(meterX, meterY, zc), s.lead.radius, brass, group, pieces);
   }

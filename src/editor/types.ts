@@ -55,6 +55,9 @@ export type EditorEvent = "change" | "select" | "tool";
 /** The one object every editor module is given. */
 export interface Editor {
   readonly doc: FacilityDoc;
+  /** Model files imported into this room, by path: saved and exported with
+   *  it (src/model/embed.ts). */
+  readonly models: Record<string, string>;
   /** The stored room id (IndexedDB key) being edited. */
   roomId: string;
   readonly selection: readonly EntryRef[];

@@ -1,0 +1,4 @@
+{
+  "_note": "The room editor's own numbers. maxModelBytes: the largest model file Import model takes, in bytes. The file is kept with the room in the browser and in the exported room file, which grows by about a third more than this.",
+  "maxModelBytes": 25000000
+}

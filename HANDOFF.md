@@ -2,6 +2,21 @@
 
 Newest entry first.
 
+## 2026-12-17: editor File menu, blank start, models kept with the room
+
+**Asked (Paul):** the editor lacks things DART's builder has: no File menu, model import hidden, and every session starts with a full room instead of a canvas. A new room: floor, light, start. Plan: `docs/plan/editor-files.md`.
+
+**Built:**
+- **E1 Blank start:** `newFacility` is a floor, one shadow spot and the player start. The editor opens the room saved last, or a new one (`src/editor/files/open.ts`); the training room opens only from Open, as a copy, so visiting no longer copies it. `hasCeiling` (`src/level/validate.ts`): a room with no ceiling is seen from outside on opening, and benches may stand above its floor.
+- **E2 File menu:** New, Open, Export, Import, Import model, as in DART (`src/editor/files/index.ts`). Model import is one function (`src/editor/files/model.ts`), also behind the outliner's "+ Add model".
+- **E3 Models kept:** an imported model's bytes are kept beside the room in IndexedDB (`StoredRoom.models`) and inside an exported file as `modelData`, read back by Import (`src/model/embed.ts`, `src/editor/files/file.ts`). The editor and the game load them before drawing. Limit 25 MB a file (`data/editor.json`).
+
+**Decided:** model bytes are not in the room itself: the editor keeps a full copy of the room per undo step (up to 200).
+
+**Checked:** tests `tests/editor/files/open.test.ts`, `tests/model/embed.test.ts`. Browser, on an empty browser store: first visit makes one blank room, a second visit reopens it; Open from a built-in copies it; File menu New and Open; Import model (file handed in from the console) kept through a reload and in Play, drawn in the game. No console errors. `npm run check` green.
+
+**Not done:** Export and Import were not clicked (unchanged code, now in the menu; the model round trip is tested headless). The file picker itself was not used. A new room has no walls, so in Play the player can walk off the floor. Saved rooms and the training room are all named "[Paul]" on the Rooms screen, so they are hard to tell apart. Models already placed from `public/models/` are not copied into the room.
+
 ## 2026-12-17: Escape and E leave a bench
 
 **Asked (Paul):** Escape or E at a bench should go back, not pause.

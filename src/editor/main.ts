@@ -7,6 +7,7 @@ import { createView } from "./view/index";
 import { createPanels } from "./panels/index";
 import { createFiles } from "./files/index";
 import { openChoice } from "./files/open";
+import { registerModels } from "../model/embed";
 import { placeTools } from "./tools/index";
 import { voxelTools } from "./voxel/index";
 
@@ -18,7 +19,8 @@ import { voxelTools } from "./voxel/index";
 // blank one (src/editor/files/open.ts).
 
 const params = new URLSearchParams(location.search);
-const { facility, roomId } = await openRoom(params.get("room"));
+const { facility, roomId, models } = await openRoom(params.get("room"));
+await registerModels(models);
 
 const listeners: Record<EditorEvent, (() => void)[]> = { change: [], select: [], tool: [] };
 const emit = (e: EditorEvent) => listeners[e].forEach((fn) => fn());
@@ -30,6 +32,7 @@ const tools = [...placeTools(), ...voxelTools()];
 const editor: Editor = {
   doc,
   roomId,
+  models,
   get selection() { return selection; },
   select(refs) { selection = refs; emit("select"); },
   tools,
@@ -59,16 +62,16 @@ history.replaceState(null, "", `?room=${encodeURIComponent(roomId)}`);
 // Test hook, as on the game page.
 (window as unknown as { editor: Editor }).editor = editor;
 
-async function openRoom(param: string | null): Promise<{ facility: Facility; roomId: string }> {
+async function openRoom(param: string | null): Promise<{ facility: Facility; roomId: string; models: Record<string, string> }> {
   const stored = (await listRooms().catch(() => [])).sort((a, b) => b.updated - a.updated);
   const choice = openChoice(param, stored.map((r) => r.id), Object.keys(BUILTIN_ROOMS));
   if (choice.kind === "stored") {
     const room = stored.find((r) => r.id === choice.id)!;
-    return { facility: room.facility, roomId: room.id };
+    return { facility: room.facility, roomId: room.id, models: room.models ?? {} };
   }
   const id = `room-${Date.now().toString(36)}`;
   const base = choice.kind === "builtIn" ? BUILTIN_ROOMS[choice.id]! : newFacility(id);
   const copy = JSON.parse(JSON.stringify(base)) as Facility;
   copy.meta.id = id;
-  return { facility: copy, roomId: id };
+  return { facility: copy, roomId: id, models: {} };
 }

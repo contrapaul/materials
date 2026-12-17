@@ -1,5 +1,6 @@
 import type { Facility } from "../../core/types";
 import { validateFacility } from "../../level/validate";
+import { keptModels, type ModelData } from "../../model/embed";
 
 // Pure helpers for the rooms screen and export/import. No DOM, tested headless.
 
@@ -12,7 +13,17 @@ export function exportFileName(facility: Facility): string {
 export interface ImportResult {
   /** The facility, or undefined when errors says why not. */
   facility?: Facility;
+  /** Model files the room file carried (`modelData`), by path. */
+  models?: ModelData;
   errors: string[];
+}
+
+/** The exported file: the room, plus the model files it places as
+ *  `modelData`. */
+export function roomFileText(facility: Facility, models: ModelData): string {
+  const modelData = keptModels(models, facility);
+  const out = Object.keys(modelData).length ? { ...facility, modelData } : facility;
+  return JSON.stringify(out, null, 2);
 }
 
 /** Reads an imported file's text. Structural problems are one error each;
@@ -27,7 +38,8 @@ export function readRoomFile(text: string): ImportResult {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     return { errors: ["not a room file: it is not an object"] };
   }
-  const f = data as Partial<Facility>;
+  const { modelData, ...rest } = data as Partial<Facility> & { modelData?: ModelData };
+  const f = rest as Partial<Facility>;
   const errors: string[] = [];
   if (!f.meta || typeof f.meta !== "object") errors.push("missing meta");
   else {
@@ -42,5 +54,5 @@ export function readRoomFile(text: string): ImportResult {
   if (errors.length) return { errors };
   const problems = validateFacility(f as Facility);
   if (problems.length) return { errors: problems };
-  return { facility: f as Facility, errors: [] };
+  return { facility: f as Facility, models: modelData ?? {}, errors: [] };
 }

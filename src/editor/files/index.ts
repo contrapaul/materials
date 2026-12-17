@@ -1,8 +1,8 @@
 import { BUILTIN_ROOMS, deleteRoom, listRooms, putRoom, type StoredRoom } from "../../core/room-store";
-import type { Facility } from "../../core/types";
 import { newFacility } from "../doc";
 import type { Editor } from "../types";
-import { exportFileName, readRoomFile } from "./file";
+import { exportFileName, readRoomFile, roomFileText } from "./file";
+import { keptModels } from "../../model/embed";
 import { importModel } from "./model";
 
 // The File menu (as in DART's builder), help and play, as one bar group. Every change
@@ -19,7 +19,7 @@ export function createFiles(editor: Editor, bar: HTMLElement) {
   let saving = Promise.resolve();
   const save = () => {
     status.textContent = "Saving";
-    saving = putRoom({ id: editor.roomId, facility: editor.facility, updated: Date.now() })
+    saving = putRoom({ id: editor.roomId, facility: editor.facility, updated: Date.now(), models: keptModels(editor.models, editor.facility) })
       .then(() => { status.textContent = "Saved"; })
       .catch(() => { status.textContent = "Save failed"; });
     return saving;
@@ -41,7 +41,7 @@ export function createFiles(editor: Editor, bar: HTMLElement) {
   items.append(
     button("New", () => newRoom()),
     button("Open", () => openDialog("Rooms", renderRooms)),
-    button("Export", () => exportRoom(editor.facility)),
+    button("Export", () => exportRoom()),
     button("Import", () => pickImportFile()),
     button("Import model", () => importModel(editor)),
   );
@@ -143,8 +143,9 @@ export function createFiles(editor: Editor, bar: HTMLElement) {
     });
   }
 
-  function exportRoom(facility: Facility) {
-    const blob = new Blob([JSON.stringify(facility, null, 2)], { type: "application/json" });
+  function exportRoom() {
+    const facility = editor.facility;
+    const blob = new Blob([roomFileText(facility, editor.models)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -180,7 +181,7 @@ export function createFiles(editor: Editor, bar: HTMLElement) {
       const id = `room-${Date.now().toString(36)}`;
       r.facility.meta.id = id;
       r.facility.meta.name = r.facility.meta.name || file.name.replace(/\.json$/, "");
-      await putRoom({ id, facility: r.facility, updated: Date.now() });
+      await putRoom({ id, facility: r.facility, updated: Date.now(), models: r.models });
       location.href = `editor.html?room=${encodeURIComponent(id)}`;
     });
     input.click();

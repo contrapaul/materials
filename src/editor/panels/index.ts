@@ -145,7 +145,7 @@ export function createPanels(editor: Editor, roots: PanelRoots) {
       case "lighting": lightingFields(inspector, f, (p) => editor.doc.change(sel, p)); break;
       case "meta": metaFields(inspector, f, (p) => editor.doc.change(sel, p)); break;
       case "voxels": voxelFields(inspector, f); break;
-      case "model": { const e = (f.models ?? []).find((m) => m.id === sel.id); if (e) modelFields(inspector, e, (p) => editor.doc.change(sel, p)); break; }
+      case "model": { const e = (f.models ?? []).find((m) => m.id === sel.id); if (e) modelFields(inspector, e, e.file in editor.models, (p) => editor.doc.change(sel, p)); break; }
     }
   }
 
@@ -410,7 +410,7 @@ function metaFields(host: HTMLElement, f: Facility, change: (p: object) => void)
   row(host, "name", textInput(f.meta.name, (v) => v && change({ name: v })));
 }
 
-function modelFields(host: HTMLElement, e: { id: string; file: string; pos: [number, number, number]; rotY?: number; scale?: number; upAxis?: "y" | "z"; collide?: boolean }, change: (p: object) => void) {
+function modelFields(host: HTMLElement, e: { id: string; file: string; pos: [number, number, number]; rotY?: number; scale?: number; upAxis?: "y" | "z"; collide?: boolean }, kept: boolean, change: (p: object) => void) {
   row(host, "file", textInput(e.file, (v) => v && change({ file: v })));
   row(host, "pos", vec3Input(e.pos, 0.1, (v) => change({ pos: v })));
   row(host, "turn (deg)", numInput(round3(e.rotY ?? 0), 1, (n) => change({ rotY: n })));
@@ -435,7 +435,8 @@ function modelFields(host: HTMLElement, e: { id: string; file: string; pos: [num
   } else {
     host.append(emptyNote("Loading..."));
   }
-  host.append(emptyNote("To load next time, copy the file into public/models/."));
+  // Imported here: kept with the room. Otherwise a file under public/models/.
+  if (!kept) host.append(emptyNote("To load next time, copy the file into public/models/."));
 }
 
 function voxelFields(host: HTMLElement, f: Facility) {

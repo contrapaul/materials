@@ -1,4 +1,5 @@
 import type { Facility } from "./types";
+import { registerModels, type ModelData } from "../model/embed";
 
 // Rooms Paul builds in the editor live in this browser's IndexedDB until he
 // exports them as JSON files and commits them to data/rooms/. Built-in
@@ -9,6 +10,8 @@ export interface StoredRoom {
   facility: Facility;
   /** Date.now() of the last save. */
   updated: number;
+  /** Model files imported in the editor, by path (src/model/embed.ts). */
+  models?: ModelData;
 }
 
 const DB = "materials-lab";
@@ -44,12 +47,13 @@ export const getRoom = (id: string) => run<StoredRoom | undefined>("readonly", (
 export const putRoom = (r: StoredRoom) => run("readwrite", (s) => s.put(r));
 export const deleteRoom = (id: string) => run("readwrite", (s) => s.delete(id));
 
-/** `?room=` value: a built-in id, or `local:<id>` for a stored room.
+/** `?room=` value: a built-in id, or `local:<id>` for a stored room (its
+ *  imported models are loaded too).
  *  Missing or unknown: the training room. */
 export async function loadRoom(param: string | null): Promise<Facility> {
   if (param?.startsWith("local:")) {
     const r = await getRoom(param.slice(6)).catch(() => undefined);
-    if (r) return r.facility;
+    if (r) { await registerModels(r.models); return r.facility; }
   } else if (param && BUILTIN_ROOMS[param]) return BUILTIN_ROOMS[param]!;
   return BUILTIN_ROOMS.training!;
 }

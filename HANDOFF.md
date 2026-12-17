@@ -2,6 +2,16 @@
 
 Newest entry first.
 
+## 2026-12-17: Escape and E leave a bench
+
+**Asked (Paul):** Escape or E at a bench should go back, not pause.
+
+**Built:** `backKey` in `src/bench/camera.ts` (Escape, or the use key unless a menu or text field has focus). The bench calls the game's `leaveBench` (`src/game/main.ts`). E takes the mouse again at once. Escape cannot (browsers refuse a mouse grab from Escape), so the room shows with its hint line and no pause screen until the next click (`ui.waitForClick`).
+
+**Checked:** a test for `backKey`. Browser: E at the press bench leaves and asks for the mouse once; Escape leaves with no pause screen; E with a bench menu focused stays at the bench. `npm run check`: 703 tests passed. The real mouse grab could not be tried: the browser pane refuses it.
+
+**Not done:** not tried with a gamepad (its use button goes through the same `leaveBench`).
+
 ## 2026-12-17: light, reflections and machines on every bench (graphics G1 to G3)
 
 **Asked (Paul):** make the graphics less flat and more realistic. Plan first (`docs/plan/graphics.md`), then "Start, clean lab": steps G1 to G3, then stop and look together.

@@ -72,6 +72,16 @@ benches.onFinish = (run) => handle(training.runFinished(notebook.add(run)));
 renderer.shadowMap.autoUpdate = false;
 let moved = true, moving = true;
 
+/** Back from a bench to walking. The mouse is taken again at once, except
+ *  after Escape: browsers refuse that, so the player clicks first. */
+function leaveBench(byEscape: boolean) {
+  benches.exit();
+  hud.bench(null);
+  if (byEscape) ui.waitForClick();
+  else input.requestLock();
+}
+benches.onBack = leaveBench;
+
 const loop = startLoop({
   frame(dt) {
     input.poll();
@@ -88,7 +98,7 @@ const loop = startLoop({
     const locked = near ? training.benchLocked(near.id) : [];
     if (input.wasPressed("notebook")) { notebookView.toggle(); if (notebookView.open) document.exitPointerLock(); }
     if (input.wasPressed("use") && !notebookView.open) {
-      if (benches.active) { benches.exit(); hud.bench(null); }
+      if (benches.active) leaveBench(false);
       else if (near && !locked.length) {
         benches.enter(near, camera);
         document.exitPointerLock();

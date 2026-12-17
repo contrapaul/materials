@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { easeInOutCubic, interpolatePose, ENTER_SECONDS } from "../../src/bench/camera";
+import { easeInOutCubic, interpolatePose, ENTER_SECONDS, backKey } from "../../src/bench/camera";
 
 describe("easeInOutCubic", () => {
   it("clamps and runs 0..1", () => {
@@ -47,5 +47,15 @@ describe("viewKey", () => {
   it("ignores other keys", () => {
     expect(viewKey("KeyW")).toBeNull();
     expect(viewKey("KeyE")).toBeNull();
+  });
+});
+
+describe("backKey", () => {
+  it("leaves the bench on Escape, and on E unless typing in a field", () => {
+    expect(backKey("Escape", "Escape", "select")).toBe(true);
+    expect(backKey("e", "KeyE", "canvas")).toBe(true);
+    expect(backKey("e", "KeyE", "select")).toBe(false); // picks an option starting with e
+    expect(backKey("e", "KeyE", "input")).toBe(false);
+    expect(backKey("w", "KeyW", "canvas")).toBe(false);
   });
 });

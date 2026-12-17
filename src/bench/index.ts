@@ -21,7 +21,7 @@ import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu
 import { createRigView } from "../specimen/index";
 import { stillRig } from "../specimen/still";
 import { BenchPanel, defaultMaterialId } from "./panel";
-import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
+import { BENCH_VIEW, ENTER_SECONDS, backKey, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
 import { HARDNESS_TESTS, DEFAULT_HARDNESS_TEST, SIZES, DEFAULT_FURNACE_T, DEFAULT_HOTPLATE_T, PROJECTILE_BALLS, DEFAULT_PROJECTILE_BALL, DEFAULT_PROJECTILE_SPEED, DEFAULT_TESTBED_FOUNDATION, DEFAULT_TESTBED_PRESSURE, DEFAULT_DROP_HEIGHT, DEFAULT_DROP_MASS, DEFAULT_CONTAINER_CONTENTS, DEFAULT_LAYUP_FIBRE, DEFAULT_LAYUP, DEFAULT_SMART_BEHAVIOUR, smartMaterials, smartDefaultChoice, DEFAULT_WORKING_LOAD, DEFAULT_MECHANISM_LOAD, DEFAULT_BRIDGE_LOAD, BUILT_DESIGN, RISING_LOAD, DEFAULT_HELMET_LINER, DEFAULT_HELMET_THICKNESS, DEFAULT_HELMET_HEIGHT, DEFAULT_VEHICLE_FRONT, DEFAULT_VEHICLE_CABIN, DEFAULT_VEHICLE_SPEED, DEFAULT_CHAIR, type ChairChoice } from "./options";
 import type { Layup } from "../sim/experiments";
@@ -38,7 +38,7 @@ import renderJson from "../../data/render.json";
 
 // The bench keeper: tracks the active bench, moves the camera smoothly to its
 // locked view, and runs the solver (WebGPU with a CPU fallback) behind the
-// panel. The game loop handles E; Escape leaves too.
+// panel. Escape or E goes back (onBack).
 
 const DEFAULT_REACH = 1.6;
 
@@ -171,6 +171,8 @@ export class Benches {
   private toFreeze: BenchDef[];
   /** Something on a bench moved or changed since the last frame. */
   moving = false;
+  /** Escape or E at a bench. The game sets this to leave and walk on. */
+  onBack: (byEscape: boolean) => void = () => this.exit();
 
   constructor(
     readonly defs: BenchDef[],
@@ -180,7 +182,10 @@ export class Benches {
     this.toFreeze = [...defs];
     scene.add(this.group, this.lamp, this.lamp.target);
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.active) this.exit();
+      if (this.active && !e.repeat && backKey(e.key, e.code, (e.target as Element)?.tagName?.toLowerCase() ?? "")) {
+        e.preventDefault();
+        this.onBack(e.key === "Escape");
+      }
       else if (this.controls && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement)) {
         const step = viewKey(e.code);
         if (!step) return;

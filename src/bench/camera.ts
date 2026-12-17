@@ -1,5 +1,7 @@
 // Pure camera easing for bench enter/exit. No DOM.
 
+import inputJson from "../../data/input.json";
+
 export interface Pose {
   pos: [number, number, number];
   target: [number, number, number];
@@ -52,4 +54,12 @@ export function viewKey(code: string): ViewStep | null {
     case "Minus": case "NumpadSubtract": return { turn: 0, tilt: 0, zoom: 1 / BENCH_VIEW.keyZoom };
     default: return null;
   }
+}
+
+/** True for a key that takes the player back from a bench: Escape, or the
+ *  use key (E) unless it is typing into a field. `tag` is the focused
+ *  element's tag name, lower case. */
+export function backKey(key: string, code: string, tag: string): boolean {
+  if (key === "Escape") return true;
+  return inputJson.keyboard.use.includes(code) && !["input", "select", "textarea"].includes(tag);
 }

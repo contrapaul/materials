@@ -13,6 +13,9 @@ import "./ui.css";
 export interface Ui {
   readonly paused: boolean;
   update(inBench: boolean): void;
+  /** No pause screen until the next click takes the mouse: the player has
+   *  just left a bench with Escape. */
+  waitForClick(): void;
 }
 
 const STICK_RADIUS = 56;
@@ -36,6 +39,7 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
 
   let started = false;
   let paused = false;
+  let waiting = false;
   const isTouch = isTouchDevice();
 
   function overlay(parent: HTMLElement, cls: string) {
@@ -192,6 +196,7 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
 
   return {
     get paused() { return paused; },
+    waitForClick() { waiting = true; },
     update(b: boolean) {
       const touch = isTouch;
       if (b) {
@@ -209,6 +214,7 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
         return;
       }
       if (input.locked) {
+        waiting = false;
         startOverlay.hidden = true;
         pauseOverlay.hidden = true;
         if (touch) touchLayer.style.display = "block";
@@ -225,7 +231,7 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
         return;
       }
       startOverlay.hidden = true;
-      pauseOverlay.hidden = false;
+      pauseOverlay.hidden = waiting;
       if (touch) touchLayer.style.display = "none";
       paused = true;
     },

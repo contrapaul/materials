@@ -2,11 +2,13 @@
   "_note": "Look of foam surfaces (ENG-07). Colours stay in materials.json. Pore cells are per voxel, so smaller voxels get finer pores.",
   "quality": {
     "default": "high",
+    "touchDefault": "medium",
     "presets": {
       "low": {
         "pixelRatioMax": 1,
         "antialias": false,
         "shadows": false,
+        "roomShadows": false,
         "shadowMapMax": 512,
         "debrisMax": 60,
         "breakoffMaxPieces": 8
@@ -15,6 +17,7 @@
         "pixelRatioMax": 1.5,
         "antialias": true,
         "shadows": true,
+        "roomShadows": false,
         "shadowMapMax": 1024,
         "debrisMax": 100,
         "breakoffMaxPieces": 12
@@ -23,6 +26,7 @@
         "pixelRatioMax": 2,
         "antialias": true,
         "shadows": true,
+        "roomShadows": true,
         "shadowMapMax": 2048,
         "debrisMax": 150,
         "breakoffMaxPieces": 16
@@ -45,10 +49,38 @@
     "levels": [0.5, 0.68, 0.84, 1.0]
   },
   "look": {
-    "_note": "Look defaults for the lab: ACES tone mapping, one key light plus soft fill. Background is set in src/render/scene.ts.",
+    "_note": "Look defaults for the lab: ACES tone mapping. fill: the light every room gets from above (sky) and below (floor), kept low so shadows show; more from below, as a pale floor lights the ceiling. Background is set in src/render/scene.ts.",
     "toneMapping": "aces",
     "exposure": 1.1,
-    "skyLight": 0,
-    "bounce": "#c9cfd6"
+    "fill": { "sky": "#5a5d62", "floor": "#ffffff", "intensity": 0.55 }
+  },
+  "voxels": {
+    "_note": "Specimens and broken pieces. plainRoughness: used while colours show stress or temperature. tintVariation: how much one voxel's brightness differs from the next, so the cubes can be seen.",
+    "plainRoughness": 0.65,
+    "tintVariation": 0.08
+  },
+  "environment": {
+    "_note": "The picture shiny things reflect, drawn in code (src/render/environment.ts). Greys only: a colour here tints every metal. Dark walls and bright panels: a pale room here washes the shadows out. panels: centre around (0 to 1), centre down (0 straight up, 1 straight down), width, height.",
+    "intensity": 0.42,
+    "ceiling": 0.45,
+    "wall": 0.3,
+    "floor": 0.08,
+    "panel": 8,
+    "panels": [[0.1, 0.3, 0.1, 0.12], [0.4, 0.22, 0.12, 0.12], [0.75, 0.32, 0.14, 0.1], [0.25, 0.45, 0.08, 0.1], [0.6, 0.45, 0.08, 0.1], [0.92, 0.45, 0.08, 0.1]]
+  },
+  "lamp": {
+    "_note": "The lamp over the bench in use. offset: metres to the right of, above and in front of the bench's spot, so shadows fall back and to the left. angle: half the cone, radians.",
+    "colour": "#ffe9c9",
+    "intensity": 8,
+    "offset": [0.4, 1.25, 0.35],
+    "range": 4,
+    "angle": 0.6,
+    "penumbra": 0.7
+  },
+  "shadow": {
+    "_note": "Spot lights' shadows. radius: softness. bias and normalBias stop surfaces shading themselves.",
+    "radius": 4,
+    "bias": -0.0004,
+    "normalBias": 0.01
   }
 }

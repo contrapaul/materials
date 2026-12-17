@@ -108,6 +108,10 @@ export interface FacilityLight {
   range: number;
   /** rect only: width and height, metres. */
   rectSize?: [number, number];
+  /** spot only: half the cone in radians (0.5 if left out), and how much of
+   *  it fades out, 0 to 1 (0.4 if left out). */
+  angle?: number;
+  penumbra?: number;
   castShadow?: boolean;
 }
 
@@ -246,8 +250,9 @@ export interface VoiceLine {
 /** What the room builder returns. */
 export interface BuiltFacility {
   group: THREE.Group;
-  /** Called every frame (voxel remesh polling and similar). */
-  update(dt: number): void;
+  /** Called every frame (voxel remesh polling and similar). True while
+   *  something in the room is moving, so its shadows need drawing again. */
+  update(dt: number): boolean;
   /** Open a locked door: its box and collider go (P7). */
   openDoor(id: string): void;
   dispose(): void;

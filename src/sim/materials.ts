@@ -7,10 +7,15 @@ import tuning from "../../data/tuning.json";
 export const FAMILIES = ["metal", "timber", "plastic", "glass and ceramic", "composite", "smart", "natural"] as const;
 export type Family = (typeof FAMILIES)[number];
 
+/** How a material looks in the light: roughness (0 mirror to 1 matt),
+ *  metalness (0 to 1) and opacity (1 solid). Drawing only. */
+export type Finish = [roughness: number, metalness: number, opacity: number];
+
 export interface Material {
   id: number;
   name: string;
   color: string;
+  finish: Finish;
   /** kg/m3 */
   density: number;
   /** Young's modulus, GPa */

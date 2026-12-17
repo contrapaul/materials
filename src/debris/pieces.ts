@@ -6,11 +6,15 @@
 // sits at the body's origin, each part is offset from it, and the bench's
 // world matrix (scale + turn) is applied to the body, not to every part.
 
+import type { Finish } from "../sim/materials";
+
 export interface DebrisPiece {
   /** Each voxel's position when released, lattice units (one voxel = 1). */
   positions: [number, number, number][];
   /** Each voxel's colour, 0..1. */
   colours: [number, number, number][];
+  /** Each voxel's finish; solid and matt if left out. */
+  finishes?: Finish[];
   /** True mass, kg. */
   mass: number;
   /** Speed at release, lattice units per second (already rescaled to the

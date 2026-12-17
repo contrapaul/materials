@@ -6,6 +6,8 @@ import { TransformControls } from "three/examples/jsm/controls/TransformControls
 import type RAPIER from "@dimforge/rapier3d-compat";
 import type { Rapier } from "../../physics/world";
 import { buildFacility } from "../../level/build";
+import { addBaseLights, setLook } from "../../render/scene";
+import { QUALITY } from "../../render/quality";
 import { modelReady, modelMatrix, preloadModels } from "../../model/index";
 import { MesherPool } from "../../voxel/mesher-pool";
 import type { BuiltFacility } from "../../core/types";
@@ -24,11 +26,9 @@ export function createView(editor: Editor, host: HTMLElement, rapier: Rapier, wo
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.append(renderer.domElement);
+  setLook(renderer, QUALITY.preset);
   const scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight(0xfff0e0, 0x3a2a60, 1.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 2);
-  sun.position.set(6, 12, 4);
-  scene.add(sun);
+  addBaseLights(scene, { sun: editor.facility.lighting?.sun }, QUALITY.preset);
 
   // Open inside the room: pull back along the direction the start faces,
   // but not past the room's edge, so a small room still opens in frame.

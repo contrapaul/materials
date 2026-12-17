@@ -382,7 +382,7 @@ export function requiresEditor(requires: string[], onChange: (ids: string[]) => 
   return host;
 }
 
-function lightFields(host: HTMLElement, e: { kind: string; pos: Vec3; rot?: Vec3; colour: string; intensity: number; range: number; rectSize?: [number, number]; castShadow?: boolean }, change: (p: object) => void) {
+function lightFields(host: HTMLElement, e: { kind: string; pos: Vec3; rot?: Vec3; colour: string; intensity: number; range: number; rectSize?: [number, number]; angle?: number; penumbra?: number; castShadow?: boolean }, change: (p: object) => void) {
   row(host, "kind", selectInput(["point", "spot", "rect"], e.kind, (v) => change({ kind: v })));
   row(host, "pos", vec3Input(e.pos, 0.1, (v) => change({ pos: v })));
   row(host, "rot (deg)", vec3Input(e.rot ?? [0, 0, 0], 1, (v) => change({ rot: v })));
@@ -392,6 +392,10 @@ function lightFields(host: HTMLElement, e: { kind: string; pos: Vec3; rot?: Vec3
   if (e.kind === "rect") {
     const rs = e.rectSize ?? [2, 1];
     row(host, "rect size", vec2Input(rs, 0.1, (w, h) => change({ rectSize: [w, h] })));
+  }
+  if (e.kind === "spot") {
+    row(host, "angle", numInput(e.angle ?? 0.5, 0.05, (n) => change({ angle: n })));
+    row(host, "penumbra", numInput(e.penumbra ?? 0.4, 0.1, (n) => change({ penumbra: n })));
   }
   row(host, "castShadow", checkbox(!!e.castShadow, (v) => change({ castShadow: v })));
 }

@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import type RAPIER from "@dimforge/rapier3d-compat";
+import type { Finish } from "../sim/materials";
 import { GROUP_DEBRIS, GROUP_WORLD, groups } from "../physics/world";
 import { Grains } from "./grains";
 import { grainColour, pieceDensity, pieceFrame, pieceParts, planRelease, voxelOffsets, worldPoint, type DebrisPiece, type Part, type Quat, type Vec3 } from "./pieces";
 import { DEBRIS } from "./tuning";
+import { createVoxels } from "../render/voxels";
 
 // P11: pieces cut free of a specimen become solid chunks in the room's
 // physics, thrown with the motion they had (see src/sim/islands.ts).
@@ -43,6 +45,8 @@ export interface Debris {
 const PIECE_GROUPS = groups(GROUP_DEBRIS, GROUP_WORLD | GROUP_DEBRIS);
 /** The bench top this adds: world geometry that debris is allowed to hit. */
 const TOP_GROUPS = groups(GROUP_WORLD, GROUP_WORLD | GROUP_DEBRIS);
+
+const MATT: Finish = [0.65, 0, 1];
 
 interface Chunk {
   body: RAPIER.RigidBody;
@@ -100,11 +104,8 @@ export function createDebris(
   const group = new THREE.Group();
   scene.add(group);
 
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.65 });
-  const mesh = new THREE.InstancedMesh(geo, mat, DEBRIS.maxVoxels);
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.frustumCulled = false;
+  const voxels = createVoxels(DEBRIS.maxVoxels);
+  const mesh = voxels.mesh;
   mesh.matrixAutoUpdate = false;
   mesh.count = 0;
   group.add(mesh);
@@ -116,6 +117,7 @@ export function createDebris(
   grainMesh.frustumCulled = false;
   grainMesh.matrixAutoUpdate = false;
   grainMesh.count = 0;
+  grainMesh.castShadow = grainMesh.receiveShadow = true;
   group.add(grainMesh);
 
   // The bench top: a thin fixed box under the specimen.
@@ -157,6 +159,7 @@ export function createDebris(
     for (const ch of chunks) world.removeRigidBody(ch.body);
     chunks.length = 0;
     mesh.count = 0;
+    voxels.clear();
     grainMesh.count = 0;
     grains.clear();
   };
@@ -204,6 +207,7 @@ export function createDebris(
         const count = piece.positions.length;
         for (let i = 0; i < count; i++) {
           const c = piece.colours[i] ?? piece.colours[0] ?? [0.7, 0.7, 0.7];
+          voxels.setFinish(mesh.count + i, piece.finishes?.[i] ?? MATT);
           mesh.setColorAt(mesh.count + i, _c.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace));
         }
         chunks.push({ body, count, offsets, asleepSince: 0, frozen: false });
@@ -282,10 +286,8 @@ export function createDebris(
       clear();
       world.removeRigidBody(topBody);
       scene.remove(group);
-      mesh.dispose();
+      voxels.dispose();
       grainMesh.dispose();
-      geo.dispose();
-      mat.dispose();
       grainGeo.dispose();
       grainMat.dispose();
     },

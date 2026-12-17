@@ -2,6 +2,33 @@
 
 Newest entry first.
 
+## 2026-12-17: light, reflections and machines on every bench (graphics G1 to G3)
+
+**Asked (Paul):** make the graphics less flat and more realistic. Plan first (`docs/plan/graphics.md`), then "Start, clean lab": steps G1 to G3, then stop and look together.
+
+**Built, on `feat/graphics`:**
+- **Light and shadow:** three ceiling spots that cast shadows (room file), a lamp over the bench in use, and far less fill. Rigs, specimens and broken pieces cast and receive. `src/render/scene.ts` now lights the game and the editor alike; `src/render/spot.ts` makes every spot. Lights have `angle` and `penumbra`, also in the editor.
+- **Finishes:** `finish` (roughness, metalness, opacity) for all 38 materials in `data/materials.json`, drawn per voxel in one mesh (`src/render/voxels.ts`). Clear materials are see-through. `src/render/environment.ts` draws the grey room that shiny things reflect. Stress and temperature colours use a plain matt finish, so they read as before.
+- **Still machines:** each bench shows its rig with the default settings, frozen into one mesh with only its outside faces (`src/specimen/still.ts`), and hidden while the live one is in use. All 21 come to about 92,000 triangles.
+- Shadow maps are redrawn only while a bench is in use, a door moves or the voxel layer changes.
+- Presets: `low` no shadows, `medium` the bench lamp's only, `high` all. Touch devices now start on `medium` (`touchDefault` in `data/render.json`).
+
+**Decided:**
+- The reflected room is dark with bright panels. A pale one washed the shadows out.
+- No metal has metalness over 0.8: a full metal shows only reflections and went nearly black.
+- See-through specimens cast no shadow; a solid one under glass looked wrong.
+- Each voxel's brightness differs by up to 4%, so the cubes can be seen (not in the plan).
+
+**Checked:**
+- `npm run check`: 76 files, 702 tests passed, no em dashes, no remote fetches. New: `tests/render/finish.test.ts`.
+- Browser, WebGPU, `high`: the room, car before and after a crash, press with five materials, tensile, bridge, helmet, hot plate, furnace, test bed, bending with Show stress, projectile through glass, smart, mechanism, chair. Leaving a bench brings its still rig back. `low`, `medium` and the editor also viewed. No console errors. Every bench kind except hardness, impact, scale, expansion, multimeter and lay-up has been opened.
+- Draw time on this Mac at 2560x1600, car bench / room: `low` 4.2 / 3.9 ms, `medium` 4.0 / 4.7 ms, `high` 4.8 / 5.5 ms (car bench before: 3.0 ms). Noisy figures. 15 rebuilds of a rig: no growth in geometries, textures or programs.
+- Qwen judged before and after pictures: clearly better. Its fair points are under "Not done".
+- Inkling's finish values are not a second opinion: it read the file after my values were in it. The finishes are my judgement, by eye.
+- Inkling reviewed the code from the diff. One real fault, now fixed with a test: a still glass block (drop tower) was drawn solid. Wrong claims: rigs frozen before being painted, and shadows checked before the benches update.
+
+**Not done:** not measured on a phone or a school laptop, nor with 40,000 voxels. Machines still look small on the big benches. The ceiling lights have no visible fittings yet (G6), so the pale patch on the ceiling looks like a stain. The helmet hangs with no visible hook. The dots on the green mat stand out more than before. A specimen that mixes clear and solid materials (polycarbonate shell with a foam liner) casts no shadow at all. G4 to G7 wait for Paul.
+
 ## 2026-12-16: wood tops under the dark machines
 
 **Asked (Paul):** change the black bench tops under the dark machines to wood.

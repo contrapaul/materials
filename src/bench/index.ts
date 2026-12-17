@@ -19,6 +19,7 @@ import { CpuSolver } from "../sim/cpu";
 import { smartTest } from "../sim/smart";
 import { createGpuSolver, MAX_STEPS_PER_BATCH, type GpuSolver } from "../sim/gpu";
 import { createRigView } from "../specimen/index";
+import { stillRig } from "../specimen/still";
 import { BenchPanel, defaultMaterialId } from "./panel";
 import { BENCH_VIEW, ENTER_SECONDS, interpolatePose, viewKey, type Pose } from "./camera";
 import { readoutRows } from "./readouts";
@@ -27,10 +28,13 @@ import type { Layup } from "../sim/experiments";
 import { scratchTest } from "../sim/scratch";
 import type { Behaviour } from "../sim/smart";
 import type { StepParams } from "../sim/params";
-import { materialById } from "../sim/materials";
+import { materialById, type Finish } from "../sim/materials";
 import { SAMPLE_UNITS } from "../sim/experiments";
 import { measuresOf } from "../training/measures";
 import type { FinishedRun } from "../training/notebook";
+import { spotLight } from "../render/spot";
+import { QUALITY } from "../render/quality";
+import renderJson from "../../data/render.json";
 
 // The bench keeper: tracks the active bench, moves the camera smoothly to its
 // locked view, and runs the solver (WebGPU with a CPU fallback) behind the
@@ -111,6 +115,41 @@ const FREE_CHECK_MS = 100;
  *  stiffness readout. */
 const FINE_STEPS = 10;
 
+/** What a bench is set to when you walk up to it. */
+function defaultSetup(def: BenchDef) {
+  return {
+    materialId: defaultMaterialId(def.kind),
+    sizeIndex: 0,
+    fibreId: DEFAULT_LAYUP_FIBRE,
+    layup: DEFAULT_LAYUP,
+    hardnessTest: DEFAULT_HARDNESS_TEST,
+    behaviour: DEFAULT_SMART_BEHAVIOUR,
+    smartMaterial: smartMaterials(DEFAULT_SMART_BEHAVIOUR)[0]!,
+    smartChoice: smartDefaultChoice(DEFAULT_SMART_BEHAVIOUR),
+    furnaceT: DEFAULT_FURNACE_T,
+    plateT: DEFAULT_HOTPLATE_T,
+    ballIndex: DEFAULT_PROJECTILE_BALL,
+    ballSpeed: DEFAULT_PROJECTILE_SPEED,
+    beamSection: 0,
+    workingLoad: DEFAULT_WORKING_LOAD,
+    mechSetup: 0,
+    mechLoad: DEFAULT_MECHANISM_LOAD,
+    bridgeDesign: 0,
+    bridgeLoad: DEFAULT_BRIDGE_LOAD,
+    liner: DEFAULT_HELMET_LINER,
+    linerThickness: DEFAULT_HELMET_THICKNESS,
+    front: DEFAULT_VEHICLE_FRONT,
+    cabin: DEFAULT_VEHICLE_CABIN,
+    carSpeed: DEFAULT_VEHICLE_SPEED,
+    chair: { ...DEFAULT_CHAIR },
+    foundation: DEFAULT_TESTBED_FOUNDATION,
+    pressure: DEFAULT_TESTBED_PRESSURE,
+    dropHeight: def.kind === "helmet" ? DEFAULT_HELMET_HEIGHT : DEFAULT_DROP_HEIGHT,
+    dropMass: DEFAULT_DROP_MASS,
+    contents: DEFAULT_CONTAINER_CONTENTS,
+  };
+}
+
 export class Benches {
   active: ActiveBench | null = null;
   readonly group = new THREE.Group();
@@ -121,13 +160,25 @@ export class Benches {
   /** Stress colours on or off; kept from bench to bench. */
   private showStress = false;
   private cut = true;
+  /** Over the bench in use. Always in the scene, dark when no bench is in
+   *  use: adding a light would rebuild every shader as the bench opens. */
+  private lamp = spotLight({ ...renderJson.lamp, intensity: 0 }, QUALITY.preset.shadows);
+
+  /** Every bench's rig, frozen, so the room is not empty. The one in use is
+   *  hidden while its live rig stands there. */
+  private stills = new Map<string, THREE.Group>();
+  /** The benches whose still rig is not made yet. */
+  private toFreeze: BenchDef[];
+  /** Something on a bench moved or changed since the last frame. */
+  moving = false;
 
   constructor(
     readonly defs: BenchDef[],
     private scene: THREE.Scene,
     private physics: { world: RAPIER.World; rapier: typeof RAPIER; prims: readonly Prim[] },
   ) {
-    scene.add(this.group);
+    this.toFreeze = [...defs];
+    scene.add(this.group, this.lamp, this.lamp.target);
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.active) this.exit();
       else if (this.controls && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement)) {
@@ -251,37 +302,15 @@ export class Benches {
       enterStart: performance.now(),
       fromPose: from,
       toPose: to,
-      materialId: defaultMaterialId(def.kind),
-      sizeIndex: 0,
-      fibreId: DEFAULT_LAYUP_FIBRE,
-      layup: DEFAULT_LAYUP,
-      hardnessTest: DEFAULT_HARDNESS_TEST,
-      behaviour: DEFAULT_SMART_BEHAVIOUR,
-      smartMaterial: smartMaterials(DEFAULT_SMART_BEHAVIOUR)[0]!,
-      smartChoice: smartDefaultChoice(DEFAULT_SMART_BEHAVIOUR),
-      furnaceT: DEFAULT_FURNACE_T,
-      plateT: DEFAULT_HOTPLATE_T,
-      ballIndex: DEFAULT_PROJECTILE_BALL,
-      ballSpeed: DEFAULT_PROJECTILE_SPEED,
-      beamSection: 0,
-      workingLoad: DEFAULT_WORKING_LOAD,
-      mechSetup: 0,
-      mechLoad: DEFAULT_MECHANISM_LOAD,
-      bridgeDesign: 0,
-      bridgeLoad: DEFAULT_BRIDGE_LOAD,
-      liner: DEFAULT_HELMET_LINER,
-      linerThickness: DEFAULT_HELMET_THICKNESS,
-      front: DEFAULT_VEHICLE_FRONT,
-      cabin: DEFAULT_VEHICLE_CABIN,
-      carSpeed: DEFAULT_VEHICLE_SPEED,
-      chair: { ...DEFAULT_CHAIR },
-      foundation: DEFAULT_TESTBED_FOUNDATION,
-      pressure: DEFAULT_TESTBED_PRESSURE,
-      dropHeight: def.kind === "helmet" ? DEFAULT_HELMET_HEIGHT : DEFAULT_DROP_HEIGHT,
-      dropMass: DEFAULT_DROP_MASS,
-      contents: DEFAULT_CONTAINER_CONTENTS,
+      ...defaultSetup(def),
       debris: createDebris(this.physics.world, this.physics.rapier, this.scene, benchTopFor(def, this.physics.prims)),
     };
+    const [right, up, front] = renderJson.lamp.offset as [number, number, number];
+    const c = Math.cos(def.facing), s = Math.sin(def.facing);
+    this.lamp.position.set(def.pos[0] + right * c + front * s, def.pos[1] + up, def.pos[2] - right * s + front * c);
+    this.lamp.target.position.set(...def.pos);
+    this.lamp.intensity = renderJson.lamp.intensity;
+    this.showStill(def.id, false);
     document.body.classList.add("in-bench");
     document.body.append(panel.element);
     this.rebuild();
@@ -294,6 +323,8 @@ export class Benches {
     if (a.view) { this.group.remove(a.view.group); a.view.dispose(); }
     a.debris.dispose();
     a.panel.hide();
+    this.lamp.intensity = 0;
+    this.showStill(a.def.id, true);
     document.body.classList.remove("in-bench");
     this.controls?.dispose();
     this.controls = null;
@@ -303,7 +334,8 @@ export class Benches {
   /** Steps the active test; call once per render frame. */
   update() {
     const a = this.active;
-    if (!a) return;
+    this.moving = a !== null || this.toFreeze.length > 0;
+    if (!a) { this.freezeNext(); return; }
     if (a.exp.solverless) {
       if (a.running && !a.exp.done) {
         a.exp.next();
@@ -353,6 +385,28 @@ export class Benches {
     c.maxPolarAngle = BENCH_VIEW.maxPolarAngle;
     c.update();
     this.controls = c;
+  }
+
+  /** Makes one bench's still rig; one a frame, so the game starts at once.
+   *  Never while a bench is in use: the car's and the chair's made-up sheet
+   *  materials share ids. */
+  private freezeNext() {
+    const def = this.toFreeze.shift();
+    if (!def) return;
+    const setup = defaultSetup(def);
+    const exp = this.makeExperiment(def, setup.materialId, setup.sizeIndex, setup.furnaceT, setup);
+    const view = createRigView(exp);
+    const still = stillRig(view, exp.lattice);
+    view.dispose();
+    still.position.set(...def.pos);
+    still.rotation.y = def.facing;
+    this.group.add(still);
+    this.stills.set(def.id, still);
+  }
+
+  private showStill(id: string, on: boolean) {
+    const still = this.stills.get(id);
+    if (still) still.visible = on;
   }
 
   private benchPose(def: BenchDef): Pose {
@@ -458,11 +512,13 @@ export class Benches {
         if (!all && (isl.pinned || k === 0)) return;
         const positions: [number, number, number][] = [];
         const colours: [number, number, number][] = [];
+        const finishes: Finish[] = [];
         for (const i of isl.nodes) {
           const b = i * STATE_STRIDE;
           const m = materialById(L.nodeU[i * 4]!);
           positions.push([L.state[b]!, L.state[b + 1]!, L.state[b + 2]!]);
           colours.push(hexToRgb(m.color));
+          finishes.push(m.finish);
           hidden[i] = 1;
           // Cracked (some bonds broken) and brittle: chips fly off the face.
           if (m.elongation === 0 && L.state[b + 3]! > 0) {
@@ -474,7 +530,7 @@ export class Benches {
         const v = a.exp.throw?.(isl) ?? isl.velocity;
         a.exp.detach?.(isl.nodes);
         pieces.push({
-          positions, colours, mass: isl.mass,
+          positions, colours, finishes, mass: isl.mass,
           velocity: [v[0] * toLattice, v[1] * toLattice, v[2] * toLattice],
           spin: isl.spin,
         });
@@ -515,7 +571,7 @@ export class Benches {
     }
   }
 
-  private makeExperiment(def: BenchDef, materialId: number, sizeIndex: number, furnaceT = DEFAULT_FURNACE_T, opts?: ActiveBench): Experiment {
+  private makeExperiment(def: BenchDef, materialId: number, sizeIndex: number, furnaceT = DEFAULT_FURNACE_T, opts?: ReturnType<typeof defaultSetup>): Experiment {
     if (def.kind === "tensile") {
       const pick = (SIZES.tensile[sizeIndex] ?? SIZES.tensile[0]);
       return tensileTest({ materialId, width: pick[1][0], length: pick[1][1] });

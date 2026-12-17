@@ -14,6 +14,7 @@ import {
   createTestbedMachine, createDropMachine, createContainerMachine,
 } from "./machines";
 import { eatenFraction, streamSpawnCount, capStream, tintContents, lensTintRgb } from "./maths";
+import { createVoxels } from "../render/voxels";
 import { prng } from "../sim/container";
 import { createSmartRig, type SmartRig } from "./smart";
 import type { SmartExperiment } from "../sim/smart";
@@ -79,11 +80,9 @@ export function createRigView(exp: Experiment): RigView {
   const group = new THREE.Group();
   group.scale.setScalar(scale);
 
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.65 });
-  const mesh = new THREE.InstancedMesh(geo, mat, L.n);
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.frustumCulled = false;
+  const voxels = createVoxels(L.n);
+  const mesh = voxels.mesh;
+  for (let i = 0; i < L.n; i++) voxels.setFinish(i, materialById(L.nodeU[i * 4]!).finish);
   group.add(mesh);
 
   let puddleCentre: [number, number] | null = null;
@@ -345,6 +344,8 @@ export function createRigView(exp: Experiment): RigView {
       }
       if (sink === Infinity) sink = 0;
     }
+    // Colours that stand for stress or temperature are drawn plain.
+    voxels.setPlain(showStress || thermalCamera || sm?.behaviour === "thermoelectric");
     let lastR = -1, lastG = -1, lastB = -1;
     for (let i = 0; i < L.n; i++) {
       nodePos(i, tmpPos, exaggeration);
@@ -615,6 +616,13 @@ export function createRigView(exp: Experiment): RigView {
   inner.position.set(-ex / 2, 0, -ez / 2);
   inner.add(...group.children);
   group.add(inner);
+  // See-through parts (glass walls, water) would cast a solid shadow.
+  inner.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || m === mesh || m.parent === mesh) return;
+    m.receiveShadow = true;
+    m.castShadow = !(m.material as THREE.Material).transparent;
+  });
 
   return {
     group,
@@ -626,7 +634,7 @@ export function createRigView(exp: Experiment): RigView {
     get cut() { return cut; },
     set cut(on: boolean) { cut = on; },
     dispose() {
-      geo.dispose(); mat.dispose();
+      voxels.dispose();
       tension?.dispose(); press?.dispose(); impact?.dispose(); hardness?.dispose(); scaleRig?.dispose();
       furnaceRig?.dispose(); expansionRig?.dispose(); hotplateRig?.dispose(); multimeterRig?.dispose();
       testbedRig?.dispose(); dropRig?.dispose(); launcherRig?.dispose(); containerRig?.dispose(); smartRig?.dispose(); mechRig?.dispose(); bridgeRig?.dispose(); helmetRig?.dispose(); vehicleRig?.dispose(); furnitureRig?.dispose();

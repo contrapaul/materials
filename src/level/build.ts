@@ -8,6 +8,8 @@ import { MesherPool } from "../voxel/mesher-pool";
 import { VoxelVolume } from "../voxel/chunk";
 import { VolumeMesh } from "../voxel/volume-mesh";
 import { boxGeometry, surfaceMaterial } from "../render/surfaces";
+import { QUALITY } from "../render/quality";
+import { spotLight } from "../render/spot";
 import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
 import { modelReady, modelTriangles, placeModel } from "../model/index";
 import { createDoorView, type DoorView } from "../doors/index";
@@ -169,8 +171,10 @@ export function buildFacility(
   return {
     group,
     update(dt) {
+      const moving = opening.size > 0 || (voxelMesh?.busy ?? false);
       if (voxelMesh) voxelMesh.update();
       for (const v of opening) if (!v.update(dt)) opening.delete(v);
+      return moving;
     },
     openDoor(id) {
       const d = doors.get(id);
@@ -201,10 +205,9 @@ function buildLight(l: FacilityLight, dir: THREE.Vector3): THREE.Object3D {
     return rect;
   }
   if (l.kind === "spot") {
-    const spot = new THREE.SpotLight(l.colour, l.intensity, l.range, 0.5, 0.4, 1.6);
+    const spot = spotLight({ ...l, angle: l.angle ?? 0.5, penumbra: l.penumbra ?? 0.4 }, (l.castShadow ?? false) && QUALITY.preset.roomShadows);
     spot.position.set(...l.pos);
     spot.target.position.set(l.pos[0] + dir.x * 5, l.pos[1] + dir.y * 5, l.pos[2] + dir.z * 5);
-    spot.castShadow = l.castShadow ?? false;
     const holder = new THREE.Group();
     holder.add(spot);
     holder.add(spot.target);
@@ -212,6 +215,6 @@ function buildLight(l: FacilityLight, dir: THREE.Vector3): THREE.Object3D {
   }
   const pt = new THREE.PointLight(l.colour, l.intensity, l.range, 1.6);
   pt.position.set(...l.pos);
-  pt.castShadow = l.castShadow ?? false;
+  pt.castShadow = (l.castShadow ?? false) && QUALITY.preset.roomShadows;
   return pt;
 }

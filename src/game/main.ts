@@ -67,10 +67,15 @@ function handle(ev: TrainingEvent[]) {
 }
 benches.onFinish = (run) => handle(training.runFinished(notebook.add(run)));
 
+// Shadows are only drawn again when something in them can have moved: a
+// bench in use, a door, the voxel layer. Then one frame more, to settle.
+renderer.shadowMap.autoUpdate = false;
+let moved = true, moving = true;
+
 const loop = startLoop({
   frame(dt) {
     input.poll();
-    facility.update(dt);
+    moving = facility.update(dt);
     ui.update(benches.active !== null || notebookView.open); // no pause overlay over the notebook
     if (benches.active || ui.paused || notebookView.open) return;
     const look = input.takeLook(dt);
@@ -104,6 +109,9 @@ const loop = startLoop({
       camera.position.copy(player.eye(alpha, eye));
       camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");
     }
+    moving ||= benches.moving;
+    renderer.shadowMap.needsUpdate = moving || moved;
+    moved = moving;
     renderer.render(scene, camera);
   },
 });

@@ -1,12 +1,12 @@
 {
-  "_note": "Lab surfaces for the materials bench room. Each is a texture drawn in code (src/render/surfaces.ts, no image files), tinted by the thing's own colour. scale: metres one repeat covers. metres true: the texture keeps its real size on every box (without it, one repeat is stretched over each face). roughness: 0 mirror to 1 fully matt, 0.9 if left out. specular: how much of a normal surface's mirror reflection it has, 1 if left out.",
+  "_note": "Lab surfaces for the materials bench room. Each is a set of textures drawn in code (src/render/surfaces.ts, no image files), tinted by the thing's own colour. scale: metres one repeat covers. metres true: the texture keeps its real size on every box (without it, one repeat is stretched over each face). roughness: 0 mirror to 1 fully matt, 0.9 if left out. specular: how much of a normal surface's mirror reflection it has, 1 if left out. bump: how tall the drawn relief reads, in texture-height units; try 1 to 3.",
   "surfaces": {
-    "sealed-concrete": { "label": "Sealed concrete", "scale": 2 },
-    "lab-tile": { "label": "Lab tile", "scale": 1 },
-    "painted-wall": { "label": "Painted wall", "scale": 2 },
-    "brushed-steel": { "label": "Brushed steel", "scale": 2 },
-    "laminate": { "label": "Laminate", "scale": 1 },
-    "wood-top": { "label": "Wood top", "scale": 1.2, "metres": true, "roughness": 1, "specular": 0.3 },
-    "rubber-mat": { "label": "Rubber mat", "scale": 0.32, "metres": true, "roughness": 1, "specular": 0.1 }
+    "sealed-concrete": { "label": "Sealed concrete", "scale": 3, "metres": true, "bump": 1.6 },
+    "lab-tile": { "label": "Lab tile", "scale": 1.2, "metres": true, "bump": 2.4 },
+    "painted-wall": { "label": "Painted wall", "scale": 2, "metres": true, "bump": 1 },
+    "brushed-steel": { "label": "Brushed steel", "scale": 0.5, "metres": true, "bump": 1.2 },
+    "laminate": { "label": "Laminate", "scale": 1, "metres": true, "bump": 1 },
+    "wood-top": { "label": "Wood top", "scale": 1.2, "metres": true, "roughness": 1, "specular": 0.3, "bump": 2 },
+    "rubber-mat": { "label": "Rubber mat", "scale": 0.32, "metres": true, "roughness": 1, "specular": 0.1, "bump": 3 }
   }
 }

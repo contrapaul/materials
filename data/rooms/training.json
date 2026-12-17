@@ -1,12 +1,12 @@
 {
   "meta": { "id": "training", "name": "[Paul]", "author": "[Paul]" },
   "shell": [
-    { "id": "floor", "pos": [0, -0.1, 0], "size": [14, 0.2, 10], "material": "floor-concrete" },
+    { "id": "floor", "pos": [0, -0.1, 0], "size": [14, 0.2, 10], "material": "floor-concrete", "surface": "sealed-concrete" },
     { "id": "ceiling", "pos": [0, 3.5, 0], "size": [14, 0.2, 10], "material": "ceiling" },
-    { "id": "wall-n", "pos": [0, 1.7, -5.1], "size": [14.4, 3.6, 0.2], "material": "wall-white" },
-    { "id": "wall-s", "pos": [0, 1.7, 5.1], "size": [14.4, 3.6, 0.2], "material": "wall-white" },
-    { "id": "wall-w", "pos": [-7.1, 1.7, 0], "size": [0.2, 3.6, 10], "material": "wall-white" },
-    { "id": "wall-e", "pos": [7.1, 1.7, 0], "size": [0.2, 3.6, 10], "material": "wall-white" }
+    { "id": "wall-n", "pos": [0, 1.7, -5.1], "size": [14.4, 3.6, 0.2], "material": "wall-white", "surface": "painted-wall" },
+    { "id": "wall-s", "pos": [0, 1.7, 5.1], "size": [14.4, 3.6, 0.2], "material": "wall-white", "surface": "painted-wall" },
+    { "id": "wall-w", "pos": [-7.1, 1.7, 0], "size": [0.2, 3.6, 10], "material": "wall-white", "surface": "painted-wall" },
+    { "id": "wall-e", "pos": [7.1, 1.7, 0], "size": [0.2, 3.6, 10], "material": "wall-white", "surface": "painted-wall" }
   ],
   "prims": [
     { "id": "wall-stripe-n", "shape": "box", "pos": [0, 1.5, -4.96], "size": [13.9, 0.7, 0.08], "colour": "#2f7fd1", "behaviour": "decor" },

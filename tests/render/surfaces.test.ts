@@ -1,6 +1,15 @@
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
-import { boxGeometry, drawSurface, surfaceMaterial, isSurface, SURFACE_NAMES } from "../../src/render/surfaces";
+import {
+  boxGeometry,
+  drawSurface,
+  drawSurfaceMaps,
+  surfaceMaterial,
+  isSurface,
+  SURFACES,
+  SURFACE_NAMES,
+  type CanvasImage,
+} from "../../src/render/surfaces";
 
 describe("drawSurface", () => {
   it("is deterministic for the same surface and size", () => {
@@ -61,5 +70,87 @@ describe("surfaceMaterial", () => {
   it("caches materials per (surface, colour)", () => {
     expect(surfaceMaterial("lab-tile", "#00ff00")).toBe(surfaceMaterial("lab-tile", "#00ff00"));
     expect(surfaceMaterial("lab-tile", "#00ff00")).not.toBe(surfaceMaterial("lab-tile", "#0000ff"));
+  });
+});
+
+describe("drawSurfaceMaps", () => {
+  it("is deterministic and gives three maps of the asked size", () => {
+    for (const name of SURFACE_NAMES) {
+      const a = drawSurfaceMaps(name, 64)!;
+      const b = drawSurfaceMaps(name, 64)!;
+      for (const img of [a.colour, a.height, a.rough]) expect(img.width).toBe(64);
+      expect(Array.from(a.colour.data)).toEqual(Array.from(b.colour.data));
+      expect(Array.from(a.height.data)).toEqual(Array.from(b.height.data));
+      expect(Array.from(a.rough.data)).toEqual(Array.from(b.rough.data));
+    }
+  });
+
+  it("returns null for an unknown name", () => {
+    expect(drawSurfaceMaps("does-not-exist")).toBeNull();
+  });
+
+  it("tiles: the first and last columns and rows are close", () => {
+    for (const name of SURFACE_NAMES) {
+      const maps = drawSurfaceMaps(name, 256)!;
+      for (const [what, img] of [["colour", maps.colour], ["height", maps.height], ["rough", maps.rough]] as const) {
+        expect(edgeDiff(img, "col"), `${name} ${what} columns`).toBeLessThan(12);
+        expect(edgeDiff(img, "row"), `${name} ${what} rows`).toBeLessThan(12);
+      }
+    }
+  });
+});
+
+/** Mean absolute difference between opposite edges of a tiling image. For
+ *  "col" it compares the left column with the right one, row by row; for
+ *  "row" the top row with the bottom one, column by column. */
+function edgeDiff(img: CanvasImage, axis: "col" | "row"): number {
+  const n = axis === "col" ? img.height : img.width;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const a = axis === "col" ? (i * img.width) * 4 : i * 4;
+    const b = axis === "col" ? (i * img.width + img.width - 1) * 4 : ((img.height - 1) * img.width + i) * 4;
+    sum += Math.abs(img.data[a]! - img.data[b]!);
+  }
+  return sum / n;
+}
+
+describe("relief", () => {
+  it("rubber mat studs carry no painted top light in the colour", () => {
+    const colour = drawSurfaceMaps("rubber-mat", 256)!.colour;
+    const d = colour.width / 16, r = d * 0.32;
+    const cx = d / 2 - 0.5, cy = d / 2 - 0.5;
+    let up = 0, upN = 0, dn = 0, dnN = 0;
+    for (let y = 0; y < colour.height; y++) for (let x = 0; x < colour.width; x++) {
+      const dx = (x % d) - cx, dy = (y % d) - cy;
+      if (Math.hypot(dx, dy) > r) continue;
+      const v = colour.data[(y * colour.width + x) * 4]!;
+      if (dy < 0) { up += v; upN++; } else { dn += v; dnN++; }
+    }
+    expect(Math.abs(up / upN - dn / dnN)).toBeLessThan(4);
+  });
+
+  it("rubber mat and lab tile height maps are not flat", () => {
+    for (const name of ["rubber-mat", "lab-tile"]) {
+      const h = drawSurfaceMaps(name, 256)!.height;
+      let lo = 255, hi = 0;
+      for (let i = 0; i < h.data.length; i += 4) { lo = Math.min(lo, h.data[i]!); hi = Math.max(hi, h.data[i]!); }
+      expect(hi - lo, name).toBeGreaterThan(40);
+    }
+  });
+});
+
+describe("real size", () => {
+  it("every surface keeps its real size on a box", () => {
+    for (const name of SURFACE_NAMES) expect(SURFACES[name]!.metres, name).toBe(true);
+  });
+
+  it("brushed steel grain is the same size on a leg and a shelf", () => {
+    const perMetre = (size: [number, number, number]) => {
+      const uv = boxGeometry(size, "brushed-steel").getAttribute("uv");
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < uv.count; i++) { lo = Math.min(lo, uv.getX(i)); hi = Math.max(hi, uv.getX(i)); }
+      return (hi - lo) / Math.max(...size);
+    };
+    expect(perMetre([0.1, 0.8, 0.1])).toBeCloseTo(perMetre([2.3, 0.05, 0.8]), 6);
   });
 });

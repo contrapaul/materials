@@ -17,6 +17,8 @@ export interface SurfaceSpec {
   roughness?: number;
   /** Share of the usual mirror reflection, 0 to 1; 1 if left out. */
   specular?: number;
+  /** How tall the height map's relief reads, in texture-height units. */
+  bump?: number;
 }
 
 export const SURFACES = (surfaceData as { surfaces: Record<string, SurfaceSpec> }).surfaces;
@@ -33,6 +35,15 @@ export interface CanvasImage {
   width: number;
   height: number;
   data: Uint8ClampedArray;
+}
+
+/** The three greys one painter draws in a single pass: the colour image, the
+ *  height (128 flat, higher raised) and the roughness (255 the surface's own,
+ *  lower shinier). All are the same size and tile. */
+export interface SurfaceMaps {
+  colour: CanvasImage;
+  height: CanvasImage;
+  rough: CanvasImage;
 }
 
 /** A tiny seeded PRNG (mulberry32). No Math.random anywhere here. */
@@ -60,44 +71,84 @@ function newImage(w: number, h: number): CanvasImage {
   return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
 }
 
-const PAINTERS: Record<string, (img: CanvasImage, rng: () => number) => void> = { ...LAB_PAINTERS };
+const PAINTERS: Record<string, (maps: SurfaceMaps, rng: () => number) => void> = { ...LAB_PAINTERS };
 
-/** Draws one surface's texture into an ImageData-like array. Same surface
- *  and size always give the same bytes (the PRNG seed is a hash of the name).
+/** Draws one surface's colour, height and roughness maps. Same surface and
+ *  size always give the same bytes (the PRNG seed is a hash of the name), and
+ *  the three maps line up because one painter pass and one rng draw them all.
  *  Returns null for unknown names. */
-export function drawSurface(name: string, size = SURFACE_SIZE): CanvasImage | null {
+export function drawSurfaceMaps(name: string, size = SURFACE_SIZE): SurfaceMaps | null {
   const paint = PAINTERS[name];
   if (!paint) return null;
-  const img = newImage(size, size);
-  paint(img, prng(hashName(name)));
-  return img;
+  const maps: SurfaceMaps = {
+    colour: newImage(size, size),
+    height: newImage(size, size),
+    rough: newImage(size, size),
+  };
+  paint(maps, prng(hashName(name)));
+  return maps;
+}
+
+/** Draws one surface's colour texture. Kept for old callers and tests. */
+export function drawSurface(name: string, size = SURFACE_SIZE): CanvasImage | null {
+  return drawSurfaceMaps(name, size)?.colour ?? null;
 }
 
 const texCache = new Map<string, THREE.CanvasTexture>();
 
-export function surfaceTexture(name: string, size = SURFACE_SIZE): THREE.CanvasTexture | null {
-  if (!PAINTERS[name]) return null;
-  const key = `${name}|${size}`;
+/** A canvas texture from an ImageData-like array, or null headless. Mipmaps
+ *  stay on and anisotropy is up so walking past a wall does not shimmer. */
+function canvasTexture(img: CanvasImage, srgb: boolean, key: string): THREE.CanvasTexture | null {
   let tex = texCache.get(key);
   if (tex) return tex;
-  const img = drawSurface(name, size);
-  if (!img) return null;
   // Headless (tests): no canvas. The material falls back to plain colour.
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
+  canvas.width = img.width;
+  canvas.height = img.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  const image = ctx.createImageData(size, size);
+  const image = ctx.createImageData(img.width, img.height);
   image.data.set(img.data);
   ctx.putImageData(image, 0, 0);
   tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.anisotropy = 4;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
   tex.needsUpdate = true;
   texCache.set(key, tex);
   return tex;
+}
+
+export function surfaceTexture(name: string, size = SURFACE_SIZE): THREE.CanvasTexture | null {
+  if (!PAINTERS[name]) return null;
+  return canvasTexture(cachedMaps(name, size)!.colour, true, `colour|${name}|${size}`);
+}
+
+const mapCache = new Map<string, SurfaceMaps | null>();
+
+/** One painter pass per surface and size, shared by the bump and rough maps. */
+function cachedMaps(name: string, size: number): SurfaceMaps | null {
+  const key = `${name}|${size}`;
+  if (!mapCache.has(key)) mapCache.set(key, drawSurfaceMaps(name, size));
+  return mapCache.get(key)!;
+}
+
+/** The height map, in linear colour space: it carries shape, not colour. */
+function bumpTexture(name: string, size = SURFACE_SIZE): THREE.CanvasTexture | null {
+  const maps = cachedMaps(name, size);
+  if (!maps) return null;
+  return canvasTexture(maps.height, false, `height|${name}|${size}`);
+}
+
+/** The roughness map, in linear colour space. Three reads the green channel,
+ *  so the painter writes a grey. */
+function roughTexture(name: string, size = SURFACE_SIZE): THREE.CanvasTexture | null {
+  const maps = cachedMaps(name, size);
+  if (!maps) return null;
+  return canvasTexture(maps.rough, false, `rough|${name}|${size}`);
 }
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
@@ -110,7 +161,15 @@ export function surfaceMaterial(surface: string | undefined, colour: string | nu
   if (!m) {
     const spec = surface ? SURFACES[surface] : undefined;
     const map = surface && spec ? surfaceTexture(surface) : null;
-    const look = { color: colour, roughness: spec?.roughness ?? 0.9, ...(map ? { map } : {}) };
+    const bumpMap = surface && spec ? bumpTexture(surface) : null;
+    const roughnessMap = surface && spec ? roughTexture(surface) : null;
+    const look = {
+      color: colour,
+      roughness: spec?.roughness ?? 0.9,
+      ...(map ? { map } : {}),
+      ...(bumpMap ? { bumpMap, bumpScale: spec?.bump ?? 1.5 } : {}),
+      ...(roughnessMap ? { roughnessMap } : {}),
+    };
     // Only the physical material can turn the mirror reflection down.
     m = spec?.specular === undefined
       ? new THREE.MeshStandardMaterial(look)

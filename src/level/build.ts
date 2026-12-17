@@ -39,7 +39,7 @@ export function buildFacility(
   // Shell: fixed boxes, rotated about Y then the given rot.
   for (const b of f.shell) {
     const colour = material(materialId(b.material))?.color ?? 0x6f6788;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...b.size), surfaceMaterial(b.surface, colour));
+    const mesh = new THREE.Mesh(boxGeometry(b.size, b.surface), surfaceMaterial(b.surface, colour));
     mesh.userData.entry = { kind: "shell", id: b.id };
     mesh.position.set(...b.pos);
     if (b.rotY) mesh.rotation.y = b.rotY * DEG;

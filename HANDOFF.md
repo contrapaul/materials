@@ -2,6 +2,22 @@
 
 Newest entry first.
 
+## 2026-12-17: surfaces with depth (graphics G4)
+
+**Asked (Paul):** start graphics step 4. Plan: `docs/plan/graphics.md`.
+
+**Built (Qwen on dgx-spark, in its own worktree; read, tuned and checked by Claude):**
+- Each surface painter draws three maps from one pass: colour, height and roughness (`drawSurfaceMaps` in `src/render/surfaces.ts`, `src/render/painters-lab.ts`). The materials use them as `bumpMap` and `roughnessMap`; how strong the bump is per surface is `bump` in `data/surfaces.json`.
+- Relief: trowel arcs and grit on concrete, recessed grout on tile, roller stipple on paint, streaks on steel, grooves and grain on wood, raised studs on the rubber mat. The light painted into the mat studs and tile edges is gone; the bump does it now.
+- Every surface keeps its real size (`metres: true`), floor and walls included (`src/level/build.ts`). Steel grain is the same size on a leg and a shelf.
+- The training room floor is sealed concrete and its walls painted wall.
+
+**Decided:** concrete and wall paint are drawn near white, so the floor and walls keep their own colour and only gain relief (the first try made the room grey and dirty, not a clean lab). Each surface is painted once and its three maps cached.
+
+**Checked:** new tests in `tests/render/surfaces.test.ts` (maps tile, mat colour has no painted light, all surfaces in metres, steel grain size on leg and shelf). Browser, before and after from the same spot: room colour unchanged, studs lit by the lamp, wood board grooves, wall and floor relief faint. No console errors. `npm run check`: 722 tests passed.
+
+**Not done:** no model review: both Inkling servers refused connections. Walking past a wall for shimmer was not seen (the pane cannot grab the mouse); mipmaps are on and nothing in a map is under 2 px. Frame time not measured. The floor relief is faint under the soft fill; `bump` can go up if Paul wants it rougher.
+
 ## 2026-12-17: editor File menu, blank start, models kept with the room
 
 **Asked (Paul):** the editor lacks things DART's builder has: no File menu, model import hidden, and every session starts with a full room instead of a canvas. A new room: floor, light, start. Plan: `docs/plan/editor-files.md`.

@@ -154,3 +154,28 @@ describe("real size", () => {
     expect(perMetre([0.1, 0.8, 0.1])).toBeCloseTo(perMetre([2.3, 0.05, 0.8]), 6);
   });
 });
+
+describe("room dressing surfaces (G6)", () => {
+  it("light panels glow and nothing else does", () => {
+    const panel = surfaceMaterial("light-panel", "#ffffff");
+    expect(panel.emissiveIntensity).toBeGreaterThan(0);
+    expect(panel.emissive.getHexString()).toBe("ffffff");
+    for (const name of SURFACE_NAMES) {
+      if (name === "light-panel") continue;
+      expect(surfaceMaterial(name, "#ffffff").emissive.getHexString(), name).toBe("000000");
+    }
+  });
+
+  it("hazard stripes are yellow and black, about half each", () => {
+    const img = drawSurface("hazard-stripe", 64)!;
+    let yellow = 0, black = 0;
+    for (let i = 0; i < img.data.length; i += 4) {
+      const [r, g, b] = [img.data[i]!, img.data[i + 1]!, img.data[i + 2]!];
+      if (r > 200 && g > 150 && b < 60) yellow++;
+      else if (r < 40 && g < 40 && b < 40) black++;
+    }
+    const n = img.data.length / 4;
+    expect(yellow + black).toBe(n);
+    expect(Math.abs(yellow - black) / n).toBeLessThan(0.1);
+  });
+});

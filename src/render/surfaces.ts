@@ -19,6 +19,8 @@ export interface SurfaceSpec {
   specular?: number;
   /** How tall the height map's relief reads, in texture-height units. */
   bump?: number;
+  /** Lights itself: emissive strength, its own colour times this. */
+  glow?: number;
 }
 
 export const SURFACES = (surfaceData as { surfaces: Record<string, SurfaceSpec> }).surfaces;
@@ -169,6 +171,7 @@ export function surfaceMaterial(surface: string | undefined, colour: string | nu
       ...(map ? { map } : {}),
       ...(bumpMap ? { bumpMap, bumpScale: spec?.bump ?? 1.5 } : {}),
       ...(roughnessMap ? { roughnessMap } : {}),
+      ...(spec?.glow ? { emissive: colour, emissiveIntensity: spec.glow, ...(map ? { emissiveMap: map } : {}) } : {}),
     };
     // Only the physical material can turn the mirror reflection down.
     m = spec?.specular === undefined

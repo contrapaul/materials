@@ -2,6 +2,21 @@
 
 Newest entry first.
 
+## 2026-12-18: a room with a story (graphics G6)
+
+**Asked (Paul):** start graphics step 6. Plan: `docs/plan/graphics.md`.
+
+**Built:**
+- 38 dressing prims in `data/rooms/training.json` (ids start `dress-`), all decor: a steel housing and glowing panel at each of the three ceiling lights; a green pipe and a grey pipe along the north wall and a red fire main and cable tray along the west wall, with brackets; three wall shelves and one high steel shelf with tubs and offcuts; yellow walkway lines along the main aisle to the door; a hatched hazard area in front of the furnace bench, a stripe in front of the yellow block, and stripes on the door frame; four blank sign boards (safety green and blue). Sign wording is Paul's: the boards are blank until then.
+- Two new surfaces (`data/surfaces.json`, `src/render/painters-lab.ts`): `light-panel`, which lights itself through a new `glow` value (`src/render/surfaces.ts`), and `hazard-stripe`, yellow and black bands that paint their own colour.
+- The three ceiling spots moved from 3.35 m to 3.22 m, just under the new panels, so the housings do not shadow the room.
+
+**Decided:** Qwen drafted the layout from a brief in 4 minutes. Claude fixed it before placing it: the walkway was 0.3 m wide and now follows the real aisle to the door; brackets, signs and stripes that floated off the wall now touch it; shelves were raised to 2.0 m; the four furnace bars became one hatched area; the white sign became green (it vanished on the white wall). The plan said room data only: the glow and the stripes needed the two small surface additions above.
+
+**Checked:** `tests/level/dressing.test.ts`: dressing is decor, inside the room, anything below 2 m is against a wall and clear of every bench and the door (0.6 m), and each ceiling spot has a lit panel. Surface tests cover the glow and the stripe colours, and the new surfaces tile. Browser, before and after from the door and at a bench: fittings, pipes, shelves, signs and floor lines show; lighting at the bench is unchanged; no console errors. `npm run check`: 763 tests passed.
+
+**Not done:** draw calls in the room went from about 107 to 132 a frame on this Mac (about 23% more). Frame time could not be measured in the hidden browser pane, and phone frame time is not measured, so the plan's "within 10%" is unverified. If it is too costly, the dressing could be merged into one mesh per surface, or kept out of the shadow maps. The editor's other rooms were not dressed.
+
 ## 2026-12-18: machines with shape (graphics G5)
 
 **Asked (Paul):** start graphics step 5. Inkling is offline; Qwen on dgx-spark is the model being tried. Plan: `docs/plan/graphics.md`.

@@ -220,6 +220,40 @@ function paintRubberMat(maps: SurfaceMaps, rng: Rng) {
   softNoise(rng, rough, 10, 16);
 }
 
+// Light panel: a near white prismatic diffuser, a faint square grid. Its
+// glow comes from the surface's glow value, not from the painted greys.
+function paintLightPanel(maps: SurfaceMaps, rng: Rng) {
+  const { colour, height, rough } = maps;
+  const w = colour.width, h = colour.height, d = fitCell(w, 16);
+  fill(colour, 255); fill(height, FLAT); fill(rough, 200);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const line = (v: number) => v % d === 0 || v % d === d - 1;   // 2 px, across the wrap
+    if (line(x) || line(y)) { setPx(colour, x, y, 236); setPx(height, x, y, FLAT - 20); }
+  }
+  softNoise(rng, rough, 6, 16);
+}
+
+/** Writes one RGB pixel; the colour map is the only one with hue. */
+function setRgb(img: CanvasImage, x: number, y: number, rgb: readonly [number, number, number]) {
+  const i = (y * img.width + x) * 4;
+  img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = 255;
+}
+
+// Hazard stripes: yellow and black bands at 45 degrees. This one paints its
+// own colours (use it with white), since a grey cannot make yellow. The
+// period divides the size, so the bands run on across the wrap.
+function paintHazardStripe(maps: SurfaceMaps, rng: Rng) {
+  const { colour, height, rough } = maps;
+  const w = colour.width, h = colour.height, period = fitCell(w, w / 4);
+  const yellow = [232, 182, 24] as const, black = [28, 28, 30] as const;
+  fill(height, FLAT); fill(rough, 235);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    setRgb(colour, x, y, (x + y) % period < period / 2 ? yellow : black);
+  }
+  softNoise(rng, height, 4, 4);   // worn paint, nearly flat
+  softNoise(rng, rough, 12, 16);
+}
+
 export const LAB_PAINTERS: Record<string, (maps: SurfaceMaps, rng: Rng) => void> = {
   "sealed-concrete": paintSealedConcrete,
   "lab-tile": paintLabTile,
@@ -228,4 +262,6 @@ export const LAB_PAINTERS: Record<string, (maps: SurfaceMaps, rng: Rng) => void>
   "laminate": paintLaminate,
   "wood-top": paintWoodTop,
   "rubber-mat": paintRubberMat,
+  "light-panel": paintLightPanel,
+  "hazard-stripe": paintHazardStripe,
 };

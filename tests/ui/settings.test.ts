@@ -26,14 +26,14 @@ describe("settings", () => {
 
   it("saves and loads", () => {
     const s = memStorage();
-    saveSettings(s, { mouseSensitivity: 0.004, invertY: true });
-    expect(loadSettings(s)).toEqual({ mouseSensitivity: 0.004, invertY: true });
+    saveSettings(s, { mouseSensitivity: 0.004, invertY: true, effects: true });
+    expect(loadSettings(s)).toEqual({ mouseSensitivity: 0.004, invertY: true, effects: true });
   });
 
   it("save clamps and coerces, and never throws", () => {
     const s = memStorage();
-    saveSettings(s, { mouseSensitivity: 99, invertY: "yes" as unknown as boolean });
-    expect(loadSettings(s)).toEqual({ mouseSensitivity: MAX_SENS, invertY: false });
+    saveSettings(s, { mouseSensitivity: 99, invertY: "yes" as unknown as boolean, effects: false });
+    expect(loadSettings(s)).toEqual({ mouseSensitivity: MAX_SENS, invertY: false, effects: false });
     expect(() => saveSettings(null, DEFAULT_SETTINGS)).not.toThrow();
     expect(() => saveSettings({ setItem: () => { throw new Error("quota"); } }, DEFAULT_SETTINGS)).not.toThrow();
   });

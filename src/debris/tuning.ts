@@ -48,6 +48,10 @@ export interface DebrisTuning {
   grainKick: number;
   /** Chips thrown from each cracked voxel of a brittle piece. */
   chipsPerVoxel: number;
+  /** Sparks from metal pieces and dust puffs from the rest (G7); see the
+   *  "_effects" note in data/debris.json. */
+  sparks: { max: number; perPiece: number; speed: number; gravity: number; life: [number, number]; size: number; colour: string; glow: number };
+  puffs: { max: number; radius: [number, number]; life: number; rise: number; opacity: number; lighten: number };
 }
 
-export const DEBRIS: DebrisTuning = data;
+export const DEBRIS: DebrisTuning = data as unknown as DebrisTuning;

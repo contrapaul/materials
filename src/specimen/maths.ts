@@ -279,3 +279,10 @@ export function fitTurn(
   out[0] = x / n; out[1] = y / n; out[2] = z / n; out[3] = w / n;
   return out;
 }
+
+/** How much a voxel at temp (C) lights itself (G7): none below start, rising
+ *  to strength at full and staying there. */
+export function glowAmount(temp: number, start: number, full: number, strength: number): number {
+  if (!(temp > start)) return 0;
+  return strength * Math.min(1, (temp - start) / Math.max(1e-6, full - start));
+}

@@ -6,6 +6,7 @@ import { Grains } from "./grains";
 import { grainColour, pieceDensity, pieceFrame, pieceParts, planRelease, voxelOffsets, worldPoint, type DebrisPiece, type Part, type Quat, type Vec3 } from "./pieces";
 import { DEBRIS } from "./tuning";
 import { createVoxels } from "../render/voxels";
+import { createEffectsView } from "./effects-view";
 
 // P11: pieces cut free of a specimen become solid chunks in the room's
 // physics, thrown with the motion they had (see src/sim/islands.ts).
@@ -134,6 +135,20 @@ export function createDebris(
   const topY = benchTop.centre[1] + benchTop.size[1] / 2;
   const cosT = Math.cos(benchTop.rotY), sinT = Math.sin(benchTop.rotY);
 
+  // G7: sparks from metal pieces, dust puffs from the rest and from chips.
+  const effects = createEffectsView(23);
+  group.add(effects.group);
+  /** Sparks or a puff where a piece broke free, at its middle. */
+  const burst = (piece: DebrisPiece, turn: Quat, origin: Vec3) => {
+    const n = piece.positions.length;
+    if (!n) return;
+    const mid: Vec3 = [0, 0, 0];
+    for (const q of piece.positions) { mid[0] += q[0] / n; mid[1] += q[1] / n; mid[2] += q[2] / n; }
+    const w = worldPoint(mid, turn, origin, scale);
+    if ((piece.finishes?.[0]?.[1] ?? 0) >= 0.5) effects.sparks(w[0], w[1], w[2]);
+    else effects.puff(w[0], w[1], w[2], piece.colours[0] ?? [0.7, 0.7, 0.7]);
+  };
+
   const chunks: Chunk[] = [];
   /** Model scale of the last release, metres per lattice unit. */
   let scale = 0;
@@ -162,6 +177,7 @@ export function createDebris(
     voxels.clear();
     grainMesh.count = 0;
     grains.clear();
+    effects.clear();
   };
 
   /** Takes up the rig view's placement and scale (lattice units to world). */
@@ -224,7 +240,8 @@ export function createDebris(
           grains.spawn(w[0], w[1], w[2], grainColour(c, DEBRIS.grainDarken), DEBRIS.grainsPerVoxel);
         }
       }
-      if (chunks.length) last = performance.now();
+      for (const piece of [...plan.solids, ...plan.dust]) burst(piece, turn, origin);
+      if (chunks.length || pieces.length) last = performance.now();
     },
 
     chip(points, colours, toWorld) {
@@ -233,6 +250,10 @@ export function createDebris(
         const w = worldPoint(pt, turn, origin, scale);
         grains.spawn(w[0], w[1], w[2], grainColour(colours[i]!, DEBRIS.grainDarken), DEBRIS.chipsPerVoxel);
       });
+      if (points.length) {
+        const w = worldPoint(points[0]!, turn, origin, scale);
+        effects.puff(w[0], w[1], w[2], colours[0]!);
+      }
     },
 
     update() {
@@ -276,6 +297,7 @@ export function createDebris(
         k++;
       }
       grainMesh.count = k;
+      effects.update(dt, topY);
       grainMesh.instanceMatrix.needsUpdate = true;
       if (grainMesh.instanceColor) grainMesh.instanceColor.needsUpdate = true;
     },
@@ -290,6 +312,7 @@ export function createDebris(
       grainMesh.dispose();
       grainGeo.dispose();
       grainMat.dispose();
+      effects.dispose();
     },
   };
 }

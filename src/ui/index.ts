@@ -20,7 +20,10 @@ export interface Ui {
 
 const STICK_RADIUS = 56;
 
-export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
+/** onEffects: given only where the preset has effects; the settings then
+ *  show an Effects switch, and it is called with the stored choice at once
+ *  and on every change. */
+export function createUi(input: Input, canvas: HTMLCanvasElement, onEffects?: (on: boolean) => void): Ui {
   const doc = canvas.ownerDocument;
   const root = doc.createElement("div");
   root.className = "lab-ui";
@@ -68,11 +71,19 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
     check.checked = stored.invertY;
     invert.appendChild(check);
     invert.appendChild(doc.createTextNode(" Invert Y"));
+    const effects = doc.createElement("label");
+    effects.className = "lab-check";
+    const fx = doc.createElement("input");
+    fx.type = "checkbox";
+    fx.checked = stored.effects;
+    effects.appendChild(fx);
+    effects.appendChild(doc.createTextNode(" Effects"));
 
     const apply = () => {
       const s: UiSettings = {
         mouseSensitivity: Number(slider.value),
         invertY: check.checked,
+        effects: fx.checked,
       };
       inputSettings.mouseSensitivity = s.mouseSensitivity;
       inputSettings.invertY = s.invertY;
@@ -80,10 +91,12 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
     };
     slider.addEventListener("input", apply);
     check.addEventListener("change", apply);
+    fx.addEventListener("change", () => { apply(); onEffects?.(fx.checked); });
 
     wrap.appendChild(label);
     wrap.appendChild(slider);
     wrap.appendChild(invert);
+    if (onEffects) wrap.appendChild(effects);
     parent.appendChild(wrap);
   }
 
@@ -98,6 +111,7 @@ export function createUi(input: Input, canvas: HTMLCanvasElement): Ui {
   hint.textContent = isTouch ? "Tap to start" : "Click to start";
   startOverlay.append(title, controls, hint);
   settingsPanel(startOverlay);
+  onEffects?.(stored.effects);
 
   const pauseHint = doc.createElement("p");
   pauseHint.className = "lab-hint";

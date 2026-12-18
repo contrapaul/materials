@@ -17,5 +17,8 @@
   "maxGrains": 1500,
   "grainGravity": 80,
   "grainKick": 20,
-  "chipsPerVoxel": 2
+  "chipsPerVoxel": 2,
+  "_effects": "G7. sparks: metal pieces (metalness 0.5 or more) throw this many each when they break free, capped at max alive; speed m/s, gravity m/s2, life [shortest, longest] s, size m (the streak's width), colour, and glow: how much brighter than white, so bloom picks them up. puffs: other pieces and chips raise a dust puff each, capped at max; radius [start, end] m, life s, rise m/s, opacity at its thickest, and lighten: share of the way from the material's colour to white.",
+  "sparks": { "max": 240, "perPiece": 10, "speed": 2.4, "gravity": 7, "life": [0.25, 0.6], "size": 0.004, "colour": "#ffc46b", "glow": 5 },
+  "puffs": { "max": 40, "radius": [0.015, 0.09], "life": 1.2, "rise": 0.05, "opacity": 0.45, "lighten": 0.55 }
 }

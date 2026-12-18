@@ -1,13 +1,15 @@
-// Settings storage: mouse sensitivity and invert Y, saved to localStorage.
+// Settings storage: mouse sensitivity, invert Y and effects, saved to localStorage.
 // Pure functions with an injected storage so tests run headless.
 
 export interface UiSettings {
   mouseSensitivity: number;
   invertY: boolean;
+  /** Contact shading and bloom, where the preset has them (G7). */
+  effects: boolean;
 }
 
 export const SETTINGS_KEY = "materials-lab-settings";
-export const DEFAULT_SETTINGS: UiSettings = { mouseSensitivity: 0.0022, invertY: false };
+export const DEFAULT_SETTINGS: UiSettings = { mouseSensitivity: 0.0022, invertY: false, effects: true };
 export const MIN_SENS = 0.0005;
 export const MAX_SENS = 0.01;
 
@@ -25,6 +27,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | null): UiSettin
     return {
       mouseSensitivity: clampSensitivity(typeof parsed.mouseSensitivity === "number" ? parsed.mouseSensitivity : DEFAULT_SETTINGS.mouseSensitivity),
       invertY: parsed.invertY === true,
+      effects: parsed.effects !== false,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -37,6 +40,7 @@ export function saveSettings(storage: Pick<Storage, "setItem"> | null, s: UiSett
     storage.setItem(SETTINGS_KEY, JSON.stringify({
       mouseSensitivity: clampSensitivity(s.mouseSensitivity),
       invertY: s.invertY === true,
+      effects: s.effects !== false,
     }));
   } catch {
     // Private mode or quota: settings just do not persist.

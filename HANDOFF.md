@@ -2,6 +2,22 @@
 
 Newest entry first.
 
+## 2026-12-18: break it with style (graphics G7)
+
+**Asked (Paul):** start graphics step 7. Plan: `docs/plan/graphics.md`.
+
+**Built:**
+- Sparks and dust puffs. A metal piece (metalness 0.5 or more) that breaks free throws a shower of short bright streaks that arc and bounce. Any other piece, and every batch of chips, raises a soft puff that grows, rises and fades. Pure pools in `src/debris/effects.ts` (written by Qwen from a brief), drawn by `src/debris/effects-view.ts` (one draw call each), hooked into `src/debris/index.ts`. Hard caps of 240 sparks and 40 puffs; numbers in `data/debris.json`.
+- Hot things glow. On the heat rigs a voxel above 500 C lights itself a little with its own heat colour, up to full at 1300 C (`glow` in `data/render.json`, `glowAmount` in `src/specimen/maths.ts`, a per-voxel `aGlow` in `src/render/voxels.ts`). The thermal camera view does not glow.
+- Contact shading and bloom on `high` only (`src/render/post.ts`, `src/render/post-passes.ts`): three's GTAOPass at half resolution, then a bloom on what is brighter than white (sparks, hot metal, the G6 light panels), then OutputPass. The passes are in their own file, loaded by a dynamic import only when wanted, so `low` and `medium` never fetch them. An "Effects" switch on the start screen (shown on `high` only, saved with the other settings) and `?effects=off` turn them off.
+- Chips were already there (P11) and are unchanged.
+
+**Decided:** the first contact shading left a bright halo band along bench edges where the wall or floor behind was far away; a small thickness (0.12 m) fixed it. The first glow made melted steel a white blob with no shape; glow strength went from 1.6 to 0.6 and bloom from 0.6 to 0.35, so it is "a little glow". Qwen wrote the pure sparks and puffs module and its 10 tests in a few minutes from a typed brief; it checked its work by stashing in the shared git stash (it left nothing behind), which a future brief should forbid.
+
+**Checked:** `tests/debris/effects.test.ts` (caps hold, newest kept, deterministic, sparks start upward and bounce, puffs grow and fade), `tests/render/post.test.ts` (effects on `high` only; the URL and the switch turn them off; no file but post-passes.ts touches the passes, and only by a dynamic import), a glow test in `tests/specimen/maths.test.ts`, and the settings tests. Browser: on `high` the passes load and the shading darkens contacts (press base, figure, bench feet) with no halo; `?effects=off`, `low` and `medium` fetch none of it and show no switch; mild steel at 1100 C reads lit, not blown out; sparks and puffs drawn at the impact bench. No console errors. `npm run check`: 777 tests passed.
+
+**Not done:** sparks and puffs were checked by spawning them in the page, not from a real break: the browser pane was hidden, so the impact run was too slow to reach a break while watched. Frame cost on `high` with the effects (and on a phone) is not measured. The editor view does not use the effects. A spark does not light the room around it.
+
 ## 2026-12-18: a room with a story (graphics G6)
 
 **Asked (Paul):** start graphics step 6. Plan: `docs/plan/graphics.md`.

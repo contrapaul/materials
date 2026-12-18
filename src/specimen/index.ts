@@ -7,7 +7,7 @@ import type { RigView } from "../core/types";
 import type { Experiment } from "../sim/experiments";
 import { materialById } from "../sim/materials";
 import rigs from "../../data/rigs.json";
-import { blendColourRgb, hexToRgb, instanceScale, isBroken, temperatureColourRgb, thermalColourRgb, puddlePosition, fitTurn } from "./maths";
+import { blendColourRgb, glowAmount, hexToRgb, instanceScale, isBroken, temperatureColourRgb, thermalColourRgb, puddlePosition, fitTurn } from "./maths";
 import {
   createPressMachine, createImpactMachine, createHardnessMachine, createScaleMachine,
   createFurnaceMachine, createExpansionMachine, createHotplateMachine, createMultimeterMachine,
@@ -20,6 +20,7 @@ import { createSmartRig, type SmartRig } from "./smart";
 import type { SmartExperiment } from "../sim/smart";
 import type { ContainerExperiment } from "../sim/experiments";
 import tuning from "../../data/tuning.json";
+import renderJson from "../../data/render.json";
 import { Dust } from "./dust";
 import { createTensileRig } from "./tensile";
 import { SCRATCH, type ScratchExperiment } from "../sim/scratch";
@@ -44,6 +45,7 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _col = new THREE.Color();
 const _hotRgb = hexToRgb(rigs.hotColour);
+const GLOW = renderJson.glow;
 // The 18 rest bond vectors, flattened (3 floats per slot, lattice SLOTS order),
 // used by fitTurn to recover each cube's rotation. Built once.
 const REST54 = new Float32Array(54);
@@ -447,6 +449,7 @@ export function createRigView(exp: Experiment): RigView {
           const [r, g, bl] = temperatureColourRgb(rgb, temp, rigs.heatStops);
           cr = r; cg = g; cb = bl;
         }
+        voxels.setGlow(i, thermalCamera ? 0 : glowAmount(temp, GLOW.start, GLOW.full, GLOW.strength));
       } else {
         [cr, cg, cb] = blendColourRgb(rgb, _hotRgb, held || !showStress ? 0 : L.out[i * 4 + 3], L.state[b + 3]);
       }

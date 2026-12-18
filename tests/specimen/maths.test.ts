@@ -126,3 +126,16 @@ describe("puddle placement", () => {
     expect(puddlePosition(3, 9, 3, 3, 3, 1.5)).toEqual([3, 0, 3]);
   });
 });
+
+import { glowAmount } from "../../src/specimen/maths";
+
+describe("glowAmount (G7 hot glow)", () => {
+  it("is none below start, rises to strength at full, then holds", () => {
+    expect(glowAmount(20, 500, 1300, 1.6)).toBe(0);
+    expect(glowAmount(500, 500, 1300, 1.6)).toBe(0);
+    expect(glowAmount(900, 500, 1300, 1.6)).toBeCloseTo(0.8);
+    expect(glowAmount(1300, 500, 1300, 1.6)).toBeCloseTo(1.6);
+    expect(glowAmount(3000, 500, 1300, 1.6)).toBeCloseTo(1.6);
+    expect(glowAmount(NaN, 500, 1300, 1.6)).toBe(0);
+  });
+});

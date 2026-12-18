@@ -2,6 +2,8 @@ import { gpuParity } from "../sim/parity";
 import { hints, isTouchDevice } from "../ui/hints";
 import * as THREE from "three";
 import { createRenderer } from "../render/scene";
+import { QUALITY } from "../render/quality";
+import { loadPost, wantEffects, type Post } from "../render/post";
 import { createPhysics } from "../physics/world";
 import { Input } from "../core/input";
 import { startLoop } from "../core/loop";
@@ -49,7 +51,22 @@ const benches = new Benches(room.benches, scene, { world, rapier, prims: room.pr
 const eye = new THREE.Vector3();
 const feet = new THREE.Vector3();
 
-const ui = createUi(input, canvas);
+// G7: contact shading and bloom, loaded only where the preset has them and
+// the player has not switched them off; otherwise the plain render.
+let post: Post | null = null;
+let effectsOn = false, effectsLoading = false;
+function setEffects(on: boolean) {
+  effectsOn = wantEffects(QUALITY.preset, location.search, on);
+  if (!effectsOn || post || effectsLoading) return;
+  effectsLoading = true;
+  loadPost(renderer, scene, camera)
+    .then((p) => { post = p; })
+    .catch((e) => console.warn("[effects] not loaded", e))
+    .finally(() => { effectsLoading = false; });
+}
+window.addEventListener("resize", () => post?.setSize(window.innerWidth, window.innerHeight));
+
+const ui = createUi(input, canvas, QUALITY.preset.effects ? setEffects : undefined);
 input.lockAllowed = () => !benches.active && !notebookView.open;
 
 // P7: the notebook and the intern checklist. ?unlock=1 opens everything.
@@ -122,7 +139,8 @@ const loop = startLoop({
     moving ||= benches.moving;
     renderer.shadowMap.needsUpdate = moving || moved;
     moved = moving;
-    renderer.render(scene, camera);
+    if (post && effectsOn) post.render();
+    else renderer.render(scene, camera);
   },
 });
 input.setReady();
@@ -130,4 +148,4 @@ status.textContent = controlHints.status;
 handle(training.start());
 
 // Test hook, as in the spike page.
-(window as unknown as { lab: unknown }).lab = { player, benches, loop, room, input, training, notebook, hud, notebookView, facility, parity: gpuParity };
+(window as unknown as { lab: unknown }).lab = { player, benches, loop, room, input, training, notebook, hud, notebookView, facility, parity: gpuParity, effects: () => ({ on: effectsOn, loaded: post !== null }) };

@@ -14,6 +14,9 @@ export interface Voxels {
   /** On: one plain matt finish, nothing see-through, so colours that mean
    *  something (stress, temperature) read true. */
   setPlain(on: boolean): void;
+  /** How much a cube lights itself, times its own colour: 0 for none.
+   *  Hot metal (G7). */
+  setGlow(i: number, glow: number): void;
   /** Back to solid, before a new set of finishes. */
   clear(): void;
   dispose(): void;
@@ -29,10 +32,13 @@ export function finishMaterial(options: THREE.MeshStandardMaterialParameters = {
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
 attribute vec3 aFinish;
+attribute float aGlow;
 varying vec3 vFinish;
-varying float vTint;`)
+varying float vTint;
+varying float vGlow;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
 vFinish = aFinish;
+vGlow = aGlow;
 #ifdef USE_INSTANCING
 vTint = fract(sin(float(gl_InstanceID) * 12.9898) * 43758.5453) - 0.5;
 #else
@@ -42,14 +48,17 @@ vTint = 0.0;
       .replace("#include <common>", `#include <common>
 uniform float uPlain;
 varying vec3 vFinish;
-varying float vTint;`)
+varying float vTint;
+varying float vGlow;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 diffuseColor.rgb *= 1.0 + vTint * ${look.tintVariation.toFixed(3)} * (1.0 - uPlain);
 diffuseColor.a *= mix(vFinish.z, 1.0, uPlain);`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
 roughnessFactor = mix(vFinish.x, roughnessFactor, uPlain);`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
-metalnessFactor = mix(vFinish.y, 0.0, uPlain);`);
+metalnessFactor = mix(vFinish.y, 0.0, uPlain);`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * vGlow;`);
   };
   return { mat, plain };
 }
@@ -58,6 +67,9 @@ export function createVoxels(count: number): Voxels {
   const geo = new THREE.BoxGeometry(1, 1, 1);
   const finishes = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);
   geo.setAttribute("aFinish", finishes);
+  // Geometry without aGlow (the still rigs) reads 0: no glow.
+  const glows = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
+  geo.setAttribute("aGlow", glows);
   const { mat, plain } = finishMaterial();
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -99,6 +111,11 @@ export function createVoxels(count: number): Voxels {
       if (f[2] < 1 && !skin) addSkin();
     },
     setPlain(on) { plain.value = on ? 1 : 0; },
+    setGlow(i, g) {
+      if (glows.getX(i) === g) return;
+      glows.setX(i, g);
+      glows.needsUpdate = true;
+    },
     clear: dropSkin,
     dispose() {
       dropSkin();

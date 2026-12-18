@@ -11,7 +11,8 @@
         "roomShadows": false,
         "shadowMapMax": 512,
         "debrisMax": 60,
-        "breakoffMaxPieces": 8
+        "breakoffMaxPieces": 8,
+        "effects": false
       },
       "medium": {
         "pixelRatioMax": 1.5,
@@ -20,7 +21,8 @@
         "roomShadows": false,
         "shadowMapMax": 1024,
         "debrisMax": 100,
-        "breakoffMaxPieces": 12
+        "breakoffMaxPieces": 12,
+        "effects": false
       },
       "high": {
         "pixelRatioMax": 2,
@@ -29,7 +31,8 @@
         "roomShadows": true,
         "shadowMapMax": 2048,
         "debrisMax": 150,
-        "breakoffMaxPieces": 16
+        "breakoffMaxPieces": 16,
+        "effects": true
       }
     }
   },
@@ -47,6 +50,18 @@
   "pausedFrame": 0.25,
   "ao": {
     "levels": [0.5, 0.68, 0.84, 1.0]
+  },
+  "effects": {
+    "_note": "G7, on presets with effects only, and the player can switch them off. ao: soft contact shading (three's GTAOPass): radius metres, distance exponent, thickness metres (how deep a thing in front may be and still shade what is behind it: small, or edges leave a dark band on the wall far behind), distance fall-off, scale, samples, blend 0 to 1. bloom: only what is brighter than white glows (threshold, in linear light before tone mapping), strength and radius as in UnrealBloomPass. resolution: share of the screen the shading is worked out at.",
+    "resolution": 0.5,
+    "ao": { "radius": 0.2, "distanceExponent": 1, "thickness": 0.12, "distanceFallOff": 1, "scale": 1, "samples": 16, "blend": 0.85 },
+    "bloom": { "threshold": 1.0, "strength": 0.35, "radius": 0.3 }
+  },
+  "glow": {
+    "_note": "Hot things glow (G7): from start (degrees C, about where steel first shows red) to full, the heat colour also lights itself, up to strength times that colour.",
+    "start": 500,
+    "full": 1300,
+    "strength": 0.6
   },
   "look": {
     "_note": "Look defaults for the lab: ACES tone mapping. fill: the light every room gets from above (sky) and below (floor), kept low so shadows show; more from below, as a pale floor lights the ceiling. Background is set in src/render/scene.ts.",

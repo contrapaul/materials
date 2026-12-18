@@ -12,6 +12,8 @@ export interface QualityPreset {
   shadowMapMax: number;
   debrisMax: number;
   breakoffMaxPieces: number;
+  /** Contact shading and bloom (G7). Off: their code is never loaded. */
+  effects: boolean;
 }
 
 export interface QualityData {

@@ -52,7 +52,7 @@ pictures from the same five spots (room, car, helmet, tensile, bridge), on
 | G4 Surfaces with depth (built 2026-12-17) | Grain, tile seams, trowel marks, studs that catch the light | Bump and roughness maps drawn in code from the painters we have; real size on every surface | Steel grain is the same size on a leg and a shelf; nothing shimmers when walking |
 | G5 Machines with shape (built 2026-12-18) | Rounded edges, feet, bolts, screens, painted bodies | Shared machine parts with `RoundedBoxGeometry`; a small set of machine paints | Each machine is recognisable in silhouette and stands out from its top |
 | G6 A room with a story (built 2026-12-18) | Visible light fittings, shelves, pipes, floor markings, warning stripes | Room data only; signs say `[Paul]` | Benches all reachable; phone frame time unchanged within 10% |
-| G7 Break it with style | Dust puffs, chips, sparks from metal, soft contact shading, a little glow on hot things | Extend the capped dust and debris; contact shading (`GTAOPass`) and bloom on `high` only, with a switch | Caps hold; `medium` and `low` never load the effects |
+| G7 Break it with style (built 2026-12-18) | Dust puffs, chips, sparks from metal, soft contact shading, a little glow on hot things | Extend the capped dust and debris; contact shading (`GTAOPass`) and bloom on `high` only, with a switch | Caps hold; `medium` and `low` never load the effects |
 
 G1 to G3 fix the causes and come first. Stop and look together after G3:
 it may change what G4 to G7 need to be.
@@ -85,6 +85,8 @@ G5. Qwen built G4. On G5 Qwen hit its hour limit early on, so Claude built
 it and Qwen judged the pictures. On G6 Qwen drafted the room dressing in
 4 minutes and Claude placed it. G6 needed two small additions to the
 surface code beyond room data: a glowing light panel and hazard stripes.
+On G7 Qwen wrote the pure sparks and puffs module and its tests from a
+typed brief; Claude built the glow, the effects passes and the wiring.
 
 ## What the three reviews said (2026-12-16)
 
